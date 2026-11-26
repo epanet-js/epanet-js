@@ -30,6 +30,7 @@ const nextConfig = {
   },
   webpack(config, { webpack }) {
     config.resolve.fallback = { ...config.resolve.fallback, fs: false };
+    config.module.noParse = /[\\/]typescript[\\/]lib[\\/]typescript\.js$/;
     config.module.rules.push({
       test: /\.sql$/,
       resourceQuery: /raw/,
