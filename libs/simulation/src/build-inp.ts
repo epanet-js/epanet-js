@@ -397,21 +397,61 @@ export type SimulationInpOptions = {
   headlossFormula: HeadlossFormula;
 };
 
+export type SimulationInp = string | Uint8Array;
+
+const simulationBuildOptions = ({
+  simulationSettings,
+  units,
+  headlossFormula,
+}: SimulationInpOptions): BuildOptions => ({
+  customerDemands: true,
+  usedPatterns: true,
+  usedCurves: true,
+  includeQuality:
+    simulationSettings.qualitySimulationType === "age" ||
+    simulationSettings.qualitySimulationType === "chemical",
+  simulationSettings,
+  units,
+  headlossFormula,
+});
+
 export const buildSimulationInp = (
   hydraulicModel: HydraulicModel,
-  { simulationSettings, units, headlossFormula }: SimulationInpOptions,
-): string =>
-  buildInp(hydraulicModel, {
-    customerDemands: true,
-    usedPatterns: true,
-    usedCurves: true,
-    includeQuality:
-      simulationSettings.qualitySimulationType === "age" ||
-      simulationSettings.qualitySimulationType === "chemical",
-    simulationSettings,
-    units,
-    headlossFormula,
-  });
+  options: SimulationInpOptions,
+): string => buildInp(hydraulicModel, simulationBuildOptions(options));
+
+export const buildSimulationInpBytes = (
+  hydraulicModel: HydraulicModel,
+  options: SimulationInpOptions,
+): Uint8Array =>
+  encodeChunks(generateInp(hydraulicModel, simulationBuildOptions(options)));
+
+const ENCODE_BATCH_SIZE = 64 * 1024;
+const INITIAL_BYTES_SIZE = 1024 * 1024;
+const MAX_BYTES_PER_UTF16_UNIT = 3;
+
+const encodeChunks = (chunks: Iterable<string>): Uint8Array => {
+  const encoder = new TextEncoder();
+  let bytes = new Uint8Array(INITIAL_BYTES_SIZE);
+  let length = 0;
+  let pending = "";
+  const flush = () => {
+    const required = length + pending.length * MAX_BYTES_PER_UTF16_UNIT;
+    if (required > bytes.length) {
+      const grown = new Uint8Array(Math.max(bytes.length * 2, required));
+      grown.set(bytes.subarray(0, length));
+      bytes = grown;
+    }
+    length += encoder.encodeInto(pending, bytes.subarray(length)).written;
+    pending = "";
+  };
+  for (const chunk of chunks) {
+    pending += chunk;
+    if (pending.length >= ENCODE_BATCH_SIZE) flush();
+  }
+  flush();
+  return bytes.slice(0, length);
+};
 
 const FILE_WRITE_BUFFER_SIZE = 64 * 1024;
 

@@ -7,7 +7,7 @@ import type {
 } from "@epanet-js/hydraulic-model";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import type { Projection } from "@epanet-js/projections";
-import type { SimulationSettings } from "@epanet-js/simulation";
+import type { SimulationInp, SimulationSettings } from "@epanet-js/simulation";
 import type { HydraulicModel } from "src/hydraulic-model";
 
 export type ScriptConsoleLevel = "log" | "warn" | "error";
@@ -174,14 +174,18 @@ export type Scripting = {
     viewport: ScriptViewport | null;
     project: ScriptProject;
     simulation: ScriptSimulationSettings;
-    inp: { simulationSettings: SimulationSettings; projection: Projection };
+    inp: {
+      simulationSettings: SimulationSettings;
+      projection: Projection;
+      isInpBufferOn: boolean;
+    };
     lastResults: ScriptLastResults | null;
     hasScenarios: boolean;
     isDeleteZoneOn: boolean;
     isModelValidationsOn: boolean;
     isScriptingSimulationsOn: boolean;
     editsBlockedReason: string | null;
-    simulate: (inp: string) => Promise<ScriptSimulationRun>;
+    simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
     onEvent: (event: ScriptEvent) => void;
   }) => ScriptRunHandle;
   exampleScriptsFor: (candidates: { simulations: boolean }) => ExampleScript[];

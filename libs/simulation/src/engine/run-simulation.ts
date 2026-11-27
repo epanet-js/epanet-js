@@ -11,6 +11,7 @@ import {
 import { Workspace } from "epanet-js/slim";
 import { EpanetEngine as EpanetEngineWithLsx } from "epanet-js/engines/v2.3.5-lsx";
 import type { SimulationStatus } from "../result";
+import type { SimulationInp } from "../build-inp";
 import { PROLOG_SIZE, EPILOG_SIZE } from "../simulation-metadata";
 import {
   type IKeyBufferStore,
@@ -78,7 +79,7 @@ const cleanupWorkspaceFiles = (ws: Workspace): void => {
 };
 
 export const runSimulation = async (
-  inp: string,
+  inp: SimulationInp,
   {
     store,
     onProgress,

@@ -1,7 +1,10 @@
 import { useSetAtom } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { useCallback, useRef } from "react";
-import { buildSimulationInp } from "src/simulation/build-inp";
+import {
+  buildSimulationInp,
+  buildSimulationInpBytes,
+} from "src/simulation/build-inp";
 import { dialogAtom } from "src/state/dialog";
 import {
   stagingModelDerivedAtom,
@@ -21,6 +24,7 @@ import { getAppId } from "src/infra/app-instance";
 import { worktreeAtom } from "src/state/scenarios";
 import { nanoid } from "src/lib/id";
 import { useUserTracking } from "src/infra/user-tracking";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useShowNetworkReview } from "src/commands/show-network-review";
 import { selectedReviewCheckAtom } from "src/state/network-review";
 import {
@@ -45,6 +49,7 @@ export const useRunSimulation = () => {
   const { ensureFresh } = useReviewChecks();
   const isCheckingRef = useRef(false);
   const recordSimulationRun = useRecordSimulationRun();
+  const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
 
   const runSimulation = useAtomCallback(
     useCallback(
@@ -74,11 +79,14 @@ export const useRunSimulation = () => {
           }
           const currentSimulation = get(simulationDerivedAtom);
           setSimulationState({ ...currentSimulation, status: "running" });
-          const inp = buildSimulationInp(hydraulicModel, {
+          const inpOptions = {
             simulationSettings,
             units: projectSettings.units,
             headlossFormula: projectSettings.headlossFormula,
-          });
+          };
+          const inp = isInpBufferOn
+            ? buildSimulationInpBytes(hydraulicModel, inpOptions)
+            : buildSimulationInp(hydraulicModel, inpOptions);
           const start = performance.now();
 
           let isCompleted = false;
@@ -295,6 +303,7 @@ export const useRunSimulation = () => {
         showNetworkReview,
         ensureFresh,
         recordSimulationRun,
+        isInpBufferOn,
       ],
     ),
   );

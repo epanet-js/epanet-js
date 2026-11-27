@@ -29,7 +29,11 @@ import { useBookmarksTransaction } from "src/hooks/persistence/use-bookmarks-tra
 import { newBookmark, setPath } from "src/lib/collections";
 import { USelection, type Sel } from "src/selection";
 import type { Zones } from "@epanet-js/hydraulic-model";
-import { chooseUnitSystem, defaultAccuracy } from "src/simulation/build-inp";
+import {
+  chooseUnitSystem,
+  defaultAccuracy,
+  type SimulationInp,
+} from "src/simulation/build-inp";
 import {
   defaultHydraulicsValues,
   type SimulationSettings,
@@ -98,6 +102,7 @@ export const useRunScript = () => {
   const isDeleteZoneOn = useFeatureFlag("FLAG_DELETE_ZONE");
   const isScriptingSimulationsOn = useFeatureFlag("FLAG_SCRIPTING_SIMULATIONS");
   const isModelValidationsOn = useFeatureFlag("FLAG_MODEL_VALIDATIONS");
+  const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
   const { transact } = useModelTransaction();
   const editionBlock = useEditionBlock();
   const editionBlockRef = useRef(editionBlock);
@@ -330,6 +335,7 @@ export const useRunScript = () => {
         inp: {
           simulationSettings,
           projection: store.get(projectSettingsAtom).projection,
+          isInpBufferOn,
         },
         lastResults: lastResultsOf(store.get),
         hasScenarios: store.get(hasScenariosAtom),
@@ -434,6 +440,7 @@ export const useRunScript = () => {
       isDeleteZoneOn,
       isModelValidationsOn,
       isScriptingSimulationsOn,
+      isInpBufferOn,
       showScriptOutput,
       keepScriptRun,
     ],
@@ -454,7 +461,7 @@ const simulateForScript =
     runs: Map<string, ScriptSimulationRecord>,
     onProgress: (progress: SimulationProgress | null) => void,
   ) =>
-  async (inp: string): Promise<ScriptSimulationRun> => {
+  async (inp: SimulationInp): Promise<ScriptSimulationRun> => {
     if (
       store.get(isScriptSimulatingAtom) ||
       store.get(simulationDerivedAtom).status === "running"
