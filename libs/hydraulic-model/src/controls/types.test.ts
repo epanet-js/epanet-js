@@ -282,14 +282,14 @@ describe("controls helpers", () => {
   });
 
   describe("level-opening controls", () => {
-    it("builds a continuous control spanning the tank's levels", () => {
+    it("builds a non-continuous control spanning the tank's levels", () => {
       expect(buildDefaultLevelOpening(IDS.P1, 12, 2, 9, "ctrl-1")).toEqual({
         id: "ctrl-1",
         type: "level-opening",
         linkId: IDS.P1,
         tankId: 12,
         level: { open: 2, close: 9 },
-        continuous: true,
+        continuous: false,
       });
     });
 

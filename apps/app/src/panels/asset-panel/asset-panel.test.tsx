@@ -761,7 +761,7 @@ describe("AssetPanel", () => {
           })
           .build();
 
-      it("locks the setting to a continuous control and frees it when regulation is not continuous", async () => {
+      it("leaves the setting free by default and locks it when regulation is continuous", async () => {
         stubFeatureOn("FLAG_PCV_LEVEL_CONTROLS");
         const store = setInitialState({
           hydraulicModel: aPcvModel(),
@@ -782,21 +782,21 @@ describe("AssetPanel", () => {
             linkId: IDS.V1,
             tankId: IDS.T1,
             level: { open: 1, close: 6 },
-            continuous: true,
+            continuous: false,
           },
         ]);
-        const setting = screen.getByRole("textbox", { name: /setting/i });
-        expect(setting).toBeDisabled();
-        expect(setting).toHaveAttribute("placeholder", "Set by control");
+        expect(screen.getByRole("textbox", { name: /setting/i })).toBeEnabled();
+        expect(screen.getByRole("textbox", { name: /setting/i })).toHaveValue(
+          "40",
+        );
 
         await user.click(
           screen.getByRole("checkbox", { name: "Continuous regulation" }),
         );
 
-        expect(screen.getByRole("textbox", { name: /setting/i })).toBeEnabled();
-        expect(screen.getByRole("textbox", { name: /setting/i })).toHaveValue(
-          "40",
-        );
+        const setting = screen.getByRole("textbox", { name: /setting/i });
+        expect(setting).toBeDisabled();
+        expect(setting).toHaveAttribute("placeholder", "Set by control");
       });
     });
 

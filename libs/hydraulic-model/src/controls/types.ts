@@ -276,7 +276,7 @@ export const buildDefaultLevelOpening = (
   linkId,
   tankId,
   level: { open: minLevel, close: maxLevel },
-  continuous: true,
+  continuous: false,
 });
 
 export const setAssetControl = (
