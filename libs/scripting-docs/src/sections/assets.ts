@@ -568,6 +568,38 @@ console.log(pump.startNode.label, pump.endNode.label);`,
       "The point on the pipe it connects at.",
     ),
     memberOf("CustomerPoint")({
+      name: "disconnect",
+      signature: "disconnect(): void",
+      summary:
+        "Disconnects the customer point from its pipe, as the app's disconnect action does.",
+      description:
+        "The point keeps its place and its demands, which reach no junction until it is connected again. Disconnecting a point that is not connected changes nothing. The point reads the change straight away, and the change reaches the network with the other changes.",
+      examples: [
+        {
+          code: `const point = network.getCustomerPoint("CP1");
+point.disconnect();
+console.log(point.isConnected, point.junction);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("CustomerPoint")({
+      name: "delete",
+      signature: "delete(): void",
+      summary:
+        "Deletes the customer point and its demands, as the app's delete action does.",
+      description:
+        "The point leaves the network's lists and lookups straight away, and the change reaches the network with the other changes. Reading or changing it after deleting it throws.",
+      examples: [
+        {
+          code: `for (const point of network.customerPoints) {
+  if (!point.isConnected) point.delete();
+}`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("CustomerPoint")({
       name: "getCustom",
       signature: "getCustom(name: string): string | number | null",
       summary: "A custom attribute's value by its name, or `null`.",
