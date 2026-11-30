@@ -316,7 +316,7 @@ console.log(\`Deleted \${short.length} pipes\`);`,
       description: [
         "A tank or reservoir is kept over a junction; otherwise `source` is kept. The kept node keeps its label and attributes, and takes the target's coordinates and elevation; the other node is deleted, and reading it afterwards throws.",
         "The links of both nodes end at the kept node, and their `length` is measured again along the line, replacing a length that was set by hand.",
-        "Two junctions' demands are joined on the kept one; a junction merged into a tank or reservoir loses its demands. Customer points on the moved pipes snap to them again, and controls that name the deleted node name the kept one.",
+        "Two junctions' demands are joined on the kept one; a junction merged into a tank or reservoir loses its demands. Customer points on the moved pipes snap to them again, and controls that name the deleted node name the kept one; the `[CONTROLS]` lines and `[RULES]` blocks that name it go, as when deleting it.",
         "The change reaches the network with the other changes.",
       ].join(" "),
       throws: [

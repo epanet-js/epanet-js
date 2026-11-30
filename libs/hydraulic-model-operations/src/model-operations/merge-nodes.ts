@@ -24,7 +24,9 @@ import {
   putCustomerPoints,
   replaceControls,
   setDemands,
+  setRawControls,
 } from "../change-sets";
+import { removeRawControlsReferencing } from "./delete-assets";
 
 type InputData = {
   sourceNodeId: AssetId;
@@ -59,6 +61,7 @@ export const mergeNodes: ModelOperation<InputData> = (hydraulicModel, data) => {
     customerPoints,
     demands,
     controls,
+    rawControls,
   } = planMerge(hydraulicModel, data);
 
   return changeSet(hydraulicModel, note, [
@@ -67,6 +70,7 @@ export const mergeNodes: ModelOperation<InputData> = (hydraulicModel, data) => {
     putCustomerPoints(customerPoints),
     setDemands(demands),
     ...(controls ? [replaceControls(controls)] : []),
+    ...(rawControls ? [setRawControls(rawControls)] : []),
   ]);
 };
 
@@ -136,6 +140,10 @@ const planMerge = (
           mergedNode,
         ) ?? undefined)
       : undefined,
+    rawControls: removeRawControlsReferencing(
+      hydraulicModel.rawControls,
+      new Set([loserNode.id]),
+    ),
   };
 };
 

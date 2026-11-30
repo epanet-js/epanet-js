@@ -608,4 +608,69 @@ describe("mergeNodes", () => {
       expect(getLinkLevelSetting(model.controls, IDS.PU1)).toBeNull();
     });
   });
+
+  describe("raw controls", () => {
+    const IDS = { J1: 1, J2: 2, J3: 3, J4: 6, PU1: 4, P1: 5 } as const;
+
+    const buildModelWithRawControlsOnJ2 = () =>
+      HydraulicModelBuilder.with({ labelManager })
+        .aJunction(IDS.J1, { coordinates: [0, 0] })
+        .aJunction(IDS.J2, { coordinates: [10, 0] })
+        .aJunction(IDS.J3, { coordinates: [20, 0] })
+        .aJunction(IDS.J4, { coordinates: [30, 0] })
+        .aPump(IDS.PU1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+        .aPipe(IDS.P1, { startNodeId: IDS.J2, endNodeId: IDS.J3 })
+        .aSimpleControl({
+          template: "LINK {{0}} OPEN IF NODE {{1}} ABOVE 100",
+          assetReferences: [
+            { assetId: IDS.PU1, isActionTarget: true },
+            { assetId: IDS.J2 },
+          ],
+        })
+        .aSimpleControl({
+          template: "LINK {{0}} CLOSED IF NODE {{1}} BELOW 50",
+          assetReferences: [
+            { assetId: IDS.PU1, isActionTarget: true },
+            { assetId: IDS.J1 },
+          ],
+        })
+        .aRule({
+          ruleId: "1",
+          template:
+            "RULE {{id}}\nIF NODE {{0}} PRESSURE > 100\nTHEN LINK {{1}} STATUS IS CLOSED",
+          assetReferences: [
+            { assetId: IDS.J2 },
+            { assetId: IDS.PU1, isActionTarget: true },
+          ],
+        })
+        .build();
+
+    it("removes the lines and rules that name the merged-away node, as deleting it does", () => {
+      const model = buildModelWithRawControlsOnJ2();
+
+      merge(model, IDS.J4, IDS.J2);
+
+      expect(
+        model.rawControls.simple.map((control) => control.assetReferences),
+      ).toEqual([
+        [
+          { assetId: IDS.PU1, isActionTarget: true },
+          { assetId: IDS.J1, isActionTarget: false },
+        ],
+      ]);
+      expect(model.rawControls.rules).toHaveLength(0);
+    });
+
+    it("keeps the lines and rules that name the kept node", () => {
+      const model = buildModelWithRawControlsOnJ2();
+
+      const changeSet = merge(model, IDS.J2, IDS.J4);
+
+      expect(model.rawControls.simple).toHaveLength(2);
+      expect(model.rawControls.rules).toHaveLength(1);
+      expect(changedEntities(changeSet)).not.toContainEqual(
+        expect.stringMatching(/^rawControls:/),
+      );
+    });
+  });
 });

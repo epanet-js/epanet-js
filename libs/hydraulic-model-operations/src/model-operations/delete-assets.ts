@@ -126,7 +126,7 @@ const planDeletion = (
   };
 };
 
-const removeRawControlsReferencing = (
+export const removeRawControlsReferencing = (
   rawControls: HydraulicModel["rawControls"],
   deletedIds: Set<AssetId>,
 ): HydraulicModel["rawControls"] | undefined => {
