@@ -31,7 +31,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { dialogAtom } from "src/state/dialog";
 import { useBreakpoint } from "src/hooks/use-breakpoint";
 import { LanguageSelector } from "./language-selector";
-import { useScriptingDocs } from "src/hooks/use-scripting-docs";
+import { scriptingApiPath } from "src/lib/scripting-docs-links";
 import { getScripting } from "src/lib/scripting";
 import { contentViewAtom } from "src/state/content-view";
 
@@ -174,7 +174,6 @@ export function HelpDot() {
   const showWelcome = useShowWelcome();
   const showShortcuts = useShowShortcuts();
   const userTracking = useUserTracking();
-  const scriptingDocs = useScriptingDocs();
 
   return (
     <DD.Root>
@@ -237,7 +236,7 @@ export function HelpDot() {
         </a>
         {getScripting() && (
           <a
-            href={scriptingDocs.apiPath}
+            href={scriptingApiPath}
             target="_blank"
             onClick={() => {
               userTracking.capture({

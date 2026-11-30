@@ -183,12 +183,11 @@ export type Scripting = {
     hasScenarios: boolean;
     isDeleteZoneOn: boolean;
     isModelValidationsOn: boolean;
-    isScriptingSimulationsOn: boolean;
     editsBlockedReason: string | null;
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
     onEvent: (event: ScriptEvent) => void;
   }) => ScriptRunHandle;
-  exampleScriptsFor: (candidates: { simulations: boolean }) => ExampleScript[];
+  exampleScripts: ExampleScript[];
 };
 
 let scripting: Scripting | null = null;

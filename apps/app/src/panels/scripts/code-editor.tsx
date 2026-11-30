@@ -24,13 +24,11 @@ import {
   scriptCompletionSource,
   warmUpScriptCompletions,
 } from "./script-completions";
-import type { ScriptingDocsVariant } from "src/lib/script-language";
 import { useScriptEditorRegistry } from "./script-editor-context";
 
 export function CodeEditor({
   initialSource,
   locked,
-  docsVariant,
   autoFocus,
   onChange,
   onRun,
@@ -39,7 +37,6 @@ export function CodeEditor({
 }: {
   initialSource: string;
   locked: boolean;
-  docsVariant: ScriptingDocsVariant;
   autoFocus: boolean;
   onChange: (source: string) => void;
   onRun: () => void;
@@ -55,14 +52,12 @@ export function CodeEditor({
   const initialLockedRef = useRef(locked);
   const initialAutoFocusRef = useRef(autoFocus);
   const onLockedEditRef = useRef(() => callbacksRef.current.onLockedEdit());
-  const docsVariantRef = useRef(docsVariant);
-  docsVariantRef.current = docsVariant;
   const registry = useScriptEditorRegistry();
 
   useEffect(() => {
     const parent = containerRef.current;
     if (!parent) return;
-    warmUpScriptCompletions(docsVariantRef.current);
+    warmUpScriptCompletions();
     const view = new EditorView({
       state: EditorState.create({
         doc: initialSourceRef.current,
@@ -97,10 +92,7 @@ export function CodeEditor({
           ]),
           javascript(),
           autocompletion({
-            override: [
-              (context) =>
-                scriptCompletionSource(context, docsVariantRef.current),
-            ],
+            override: [scriptCompletionSource],
           }),
           placemarkTheme,
           EditorView.lineWrapping,

@@ -1,5 +1,4 @@
 import type { Locale } from "@epanet-js/i18n/locale";
-import type { ScriptingDocsVariant } from "src/lib/script-language";
 
 export type ScriptAssistantScope =
   | "script"
@@ -11,7 +10,6 @@ export type ScriptAssistantRequest = {
   prompt: string;
   source: string;
   scope: ScriptAssistantScope;
-  docsVariant: ScriptingDocsVariant;
   locale: Locale;
 };
 

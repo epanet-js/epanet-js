@@ -1,4 +1,4 @@
-import type { DocsCandidates, SectionDef } from "../types";
+import type { SectionDef } from "../types";
 
 const OUTPUT =
   "`selection.set`, `map.zoomTo`, `ui.attachFile`, `collections.saveSelectionSet`, `collections.saveBookmark`";
@@ -25,10 +25,12 @@ const introOf = (calls: string): string =>
 - **Coordinates** are \`[lng, lat]\` positions; a bounding box is \`[minLng, minLat, maxLng, maxLat]\`.
 - **Inactive assets** (\`asset.isActive === false\`) are in the lists and lookups but are left out of the simulation, the INP and the review checks.`;
 
-const SECTION: SectionDef = {
+export const SECTION: SectionDef = {
   id: "how-a-script-runs",
   title: "How a script runs",
-  intro: introOf("Every call is synchronous."),
+  intro: introOf(
+    "Every call is synchronous except `network.simulate()`, which returns a promise to `await`.",
+  ),
   types: [
     {
       name: "Position",
@@ -43,13 +45,3 @@ const SECTION: SectionDef = {
     },
   ],
 };
-
-export const sectionFor = ({ simulations }: DocsCandidates): SectionDef =>
-  simulations
-    ? {
-        ...SECTION,
-        intro: introOf(
-          "Every call is synchronous except `network.simulate()`, which returns a promise to `await`.",
-        ),
-      }
-    : SECTION;

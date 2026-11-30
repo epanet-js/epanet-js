@@ -110,7 +110,8 @@ console.table(near.nodes.map((node) => ({ node: node.label, distance: near.dista
         },
         {
           title: "Where the water from a source goes",
-          code: `if (!network.results) throw new Error("Run a simulation first");
+          code: `const run = await network.simulate();
+if (run.status === "failure") throw new Error(run.report);
 const fed = network.trace("R1", { mode: "downstream" });
 console.log(fed.nodes.length, "nodes fed from R1 at the selected timestep");
 selection.set(fed.nodes);`,

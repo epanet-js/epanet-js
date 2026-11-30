@@ -1,12 +1,10 @@
 import ts from "typescript";
-import { simulationsCandidateDocs, scriptingDocs } from "../definition";
-import type { ScriptingDocs } from "../types";
+import { scriptingDocs } from "../definition";
 import { renderDeclarations } from "./declarations";
 
-describe.each<[string, ScriptingDocs]>([
-  ["scriptingDocs", scriptingDocs],
-  ["simulationsCandidateDocs", simulationsCandidateDocs],
-])("renderDeclarations(%s)", (_name, docs) => {
+describe("renderDeclarations(scriptingDocs)", () => {
+  const docs = scriptingDocs;
+
   it("compiles against the ES2020 library with no errors", () => {
     const fileName = "/scripting.d.ts";
     const source = renderDeclarations(docs);

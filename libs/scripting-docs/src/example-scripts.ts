@@ -1,4 +1,189 @@
-import type { DocsCandidates, ExampleScript } from "./types";
+import type { ExampleScript } from "./types";
+
+const CURRENT_OR_NEW_RESULTS = `// Runs a simulation, or returns the app's results when they are current.
+const before = await network.simulate();
+if (before.stepCount === 0) throw new Error(before.report);`;
+
+const upsizeFastestPipes: ExampleScript = {
+  id: "upsize-fastest-pipes",
+  name: "Upsize the fastest pipes",
+  paid: false,
+  source: `const COUNT = 5; // how many of the fastest pipes to upsize, when no pipe is selected
+const SIZES = network.units.diameter === "mm"
+  ? [50, 80, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200]
+  : [2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 36, 42, 48];
+
+${CURRENT_OR_NEW_RESULTS}
+
+const peakVelocity = (pipe) =>
+  (pipe.results?.series("velocity") ?? []).reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
+
+const byVelocity = (pipes) =>
+  pipes
+    .map((pipe) => ({ pipe, velocity: peakVelocity(pipe) }))
+    .filter(({ velocity }) => velocity > 0)
+    .sort((a, b) => b.velocity - a.velocity);
+
+// The selected pipes that carry water, or else the fastest in the network.
+const selected = byVelocity(selection.pipes);
+if (selection.pipes.length > 0 && selected.length === 0) {
+  console.warn("The selected pipes carry no flow, so this uses the fastest pipes in the network");
+}
+const fastest = selected.length > 0 ? selected : byVelocity(network.pipes).slice(0, COUNT);
+if (fastest.length === 0) throw new Error("No pipe has flow in the results");
+
+const upsized = [];
+for (const { pipe, velocity } of fastest) {
+  const size = SIZES.find((s) => s > pipe.diameter);
+  if (size === undefined) continue;
+  upsized.push({ pipe, from: pipe.diameter, velocity });
+  pipe.set({ diameter: size });
+}
+
+// Runs the simulation again on the upsized network: the table shows the real
+// change, and the app shows these results when the script ends.
+const after = upsized.length > 0 ? await network.simulate() : before;
+const hasAfter = after.stepCount > 0;
+if (!hasAfter) console.warn(\`The simulation after upsizing did not run: \${after.report}\`);
+
+const round = (value) => Math.round(value * 100) / 100;
+console.log(\`\${upsized.length} pipes upsized · diameter in \${network.units.diameter}, velocity in \${network.units.velocity}\`);
+console.table(
+  upsized.map(({ pipe, from, velocity }) => ({
+    pipe,
+    from,
+    to: pipe.diameter,
+    "peak velocity before": round(velocity),
+    after: hasAfter ? round(peakVelocity(pipe)) : null,
+  })),
+);
+selection.set(upsized.map(({ pipe }) => pipe));
+map.zoomTo(upsized.map(({ pipe }) => pipe));
+`,
+};
+
+const closePipesImpact: ExampleScript = {
+  id: "close-pipes-impact",
+  name: "Impact of closing the selected pipes",
+  paid: false,
+  source: `const COUNT = 10; // how many of the most affected nodes to list and select
+
+if (selection.pipes.length === 0) throw new Error("Select the pipes to close");
+const pipes = selection.pipes.filter((pipe) => pipe.status !== "closed");
+if (pipes.length === 0) throw new Error("The selected pipes are already closed");
+
+${CURRENT_OR_NEW_RESULTS}
+const lowestBefore = before.minValues("pressure");
+
+// Closes the pipes for one run, then puts their status back: the network is
+// left as it was, and the app keeps its own results.
+const statuses = pipes.map((pipe) => [pipe, pipe.status]);
+for (const pipe of pipes) pipe.set({ status: "closed" });
+const after = await network.simulate();
+if (after.stepCount === 0) throw new Error(after.report);
+const lowestAfter = after.minValues("pressure");
+for (const [pipe, status] of statuses) pipe.set({ status });
+
+const round = (value) => Math.round(value * 100) / 100;
+const affected = [...lowestAfter]
+  .filter(([node]) => lowestBefore.has(node))
+  .map(([node, pressure]) => ({ node, before: lowestBefore.get(node), after: pressure }))
+  .filter(({ before, after }) => after < before)
+  .sort((a, b) => b.before - b.after - (a.before - a.after))
+  .slice(0, COUNT);
+
+console.log(\`Closing \${pipes.length} pipes · lowest pressure over the run, in \${network.units.pressure}\`);
+if (affected.length === 0) {
+  console.log("No node loses pressure");
+} else {
+  console.table(
+    affected.map(({ node, before, after }) => ({
+      node,
+      before: round(before),
+      after: round(after),
+      drop: round(before - after),
+    })),
+  );
+}
+const assets = [...pipes, ...affected.map(({ node }) => network.getNode(node))];
+selection.set(assets);
+map.zoomTo(assets);
+`,
+};
+
+const renewOldestPipes: ExampleScript = {
+  id: "renew-oldest-pipes",
+  name: "Renew the oldest pipes",
+  paid: false,
+  source: `const COUNT = 20; // how many of the oldest pipes to renew, when no pipe is selected
+const NEW_MATERIAL = "uPVC"; // must be in the pipe library
+const RENEWAL_YEAR = 2026;
+
+if (!network.getPipeMaterial(NEW_MATERIAL)) {
+  throw new Error(\`\${NEW_MATERIAL} is not in the pipe library — change NEW_MATERIAL\`);
+}
+
+// The selected pipes, or the oldest ones that have an install year.
+const pipes = selection.pipes.length > 0
+  ? selection.pipes
+  : network.pipes
+      .filter((pipe) => pipe.year !== null)
+      .sort((a, b) => a.year - b.year)
+      .slice(0, COUNT);
+if (pipes.length === 0) throw new Error("No pipe has an install year — select the pipes to renew");
+
+// The lowest pressure at any junction over the run, to compare before and after.
+const lowestPressure = (results) => {
+  if (results.stepCount === 0) return null;
+  let lowest = Infinity;
+  for (const [label, pressure] of results.minValues("pressure")) {
+    if (network.getNode(label).type === "junction") lowest = Math.min(lowest, pressure);
+  }
+  return lowest === Infinity ? null : lowest;
+};
+
+// Runs a simulation, or returns the app's results when they are current.
+const before = await network.simulate();
+const lowestBefore = lowestPressure(before);
+
+const rows = new Map();
+for (const pipe of pipes) {
+  const material = pipe.material ?? "(none)";
+  const before = pipe.appliedRoughness;
+  // A new material and year, and no roughness of its own: the library sets the rest.
+  pipe.set({ material: NEW_MATERIAL, year: RENEWAL_YEAR, roughness: null });
+  const row = rows.get(material) ?? { material, pipes: 0, length: 0, before: 0, after: 0 };
+  row.pipes += 1;
+  row.length += pipe.length;
+  row.before += before ?? pipe.appliedRoughness;
+  row.after += pipe.appliedRoughness;
+  rows.set(material, row);
+}
+
+// Runs the simulation on the renewed network: the app shows these results when the script ends.
+const after = await network.simulate();
+const lowestAfter = lowestPressure(after);
+
+console.log(\`\${pipes.length} pipes renewed as \${NEW_MATERIAL} · length in \${network.units.length}\`);
+console.table(
+  [...rows.values()].map(({ material, pipes, length, before, after }) => ({
+    material,
+    pipes,
+    length: Math.round(length),
+    "mean roughness before": Math.round(before / pipes),
+    "mean roughness after": Math.round(after / pipes),
+  })),
+);
+if (lowestBefore === null || lowestAfter === null) {
+  console.warn(\`The simulation did not run, so there is no pressure to compare: \${(lowestBefore === null ? before : after).report}\`);
+} else {
+  const round = (value) => Math.round(value * 100) / 100;
+  console.log(\`Lowest junction pressure: \${round(lowestBefore)} → \${round(lowestAfter)} \${network.units.pressure}\`);
+}
+selection.set(pipes);
+map.zoomTo(pipes);
+`,
+};
 
 export const exampleScripts: ExampleScript[] = [
   {
@@ -315,60 +500,8 @@ if (findings.length === 0) {
 }
 `,
   },
-  {
-    id: "upsize-fastest-pipes",
-    name: "Upsize the fastest pipes",
-    paid: false,
-    source: `const COUNT = 5; // how many of the fastest pipes to upsize, when no pipe is selected
-const SIZES = network.units.diameter === "mm"
-  ? [50, 80, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200]
-  : [2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 36, 42, 48];
-
-if (!network.results) throw new Error("Run a simulation first");
-if (network.results.isStale) console.warn("The results are from before the last change to the model");
-
-const peakVelocity = (pipe) =>
-  (pipe.results?.series("velocity") ?? []).reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
-
-const byVelocity = (pipes) =>
-  pipes
-    .map((pipe) => ({ pipe, velocity: peakVelocity(pipe) }))
-    .filter(({ velocity }) => velocity > 0)
-    .sort((a, b) => b.velocity - a.velocity);
-
-// The selected pipes that carry water, or else the fastest in the network.
-const selected = byVelocity(selection.pipes);
-if (selection.pipes.length > 0 && selected.length === 0) {
-  console.warn("The selected pipes carry no flow, so this uses the fastest pipes in the network");
-}
-const fastest = selected.length > 0 ? selected : byVelocity(network.pipes).slice(0, COUNT);
-if (fastest.length === 0) throw new Error("No pipe has flow in the results");
-
-const rows = [];
-const upsized = [];
-for (const { pipe, velocity } of fastest) {
-  const size = SIZES.find((s) => s > pipe.diameter);
-  if (size === undefined) continue;
-  // The same flow through a wider pipe: velocity falls with the square of the diameter.
-  const estimate = velocity * (pipe.diameter / size) ** 2;
-  rows.push({
-    pipe,
-    from: pipe.diameter,
-    to: size,
-    "peak velocity": Math.round(velocity * 100) / 100,
-    estimated: Math.round(estimate * 100) / 100,
-  });
-  pipe.set({ diameter: size });
-  upsized.push(pipe);
-}
-
-console.log(\`\${upsized.length} pipes upsized · diameter in \${network.units.diameter}, velocity in \${network.units.velocity}\`);
-console.table(rows);
-console.log("Run the simulation again to see the effect");
-selection.set(upsized);
-map.zoomTo(upsized);
-`,
-  },
+  upsizeFastestPipes,
+  closePipesImpact,
   {
     id: "water-source",
     name: "Where does this node get its water?",
@@ -415,56 +548,7 @@ selection.set(assets);
 map.zoomTo(assets);
 `,
   },
-  {
-    id: "renew-oldest-pipes",
-    name: "Renew the oldest pipes",
-    paid: false,
-    source: `const COUNT = 20; // how many of the oldest pipes to renew, when no pipe is selected
-const NEW_MATERIAL = "uPVC"; // must be in the pipe library
-const RENEWAL_YEAR = 2026;
-
-if (!network.getPipeMaterial(NEW_MATERIAL)) {
-  throw new Error(\`\${NEW_MATERIAL} is not in the pipe library — change NEW_MATERIAL\`);
-}
-
-// The selected pipes, or the oldest ones that have an install year.
-const pipes = selection.pipes.length > 0
-  ? selection.pipes
-  : network.pipes
-      .filter((pipe) => pipe.year !== null)
-      .sort((a, b) => a.year - b.year)
-      .slice(0, COUNT);
-if (pipes.length === 0) throw new Error("No pipe has an install year — select the pipes to renew");
-
-const rows = new Map();
-for (const pipe of pipes) {
-  const material = pipe.material ?? "(none)";
-  const before = pipe.appliedRoughness;
-  // A new material and year, and no roughness of its own: the library sets the rest.
-  pipe.set({ material: NEW_MATERIAL, year: RENEWAL_YEAR, roughness: null });
-  const row = rows.get(material) ?? { material, pipes: 0, length: 0, before: 0, after: 0 };
-  row.pipes += 1;
-  row.length += pipe.length;
-  row.before += before ?? pipe.appliedRoughness;
-  row.after += pipe.appliedRoughness;
-  rows.set(material, row);
-}
-
-console.log(\`\${pipes.length} pipes renewed as \${NEW_MATERIAL} · length in \${network.units.length}\`);
-console.table(
-  [...rows.values()].map(({ material, pipes, length, before, after }) => ({
-    material,
-    pipes,
-    length: Math.round(length),
-    "mean roughness before": Math.round(before / pipes),
-    "mean roughness after": Math.round(after / pipes),
-  })),
-);
-console.log("Run the simulation again to see the effect");
-selection.set(pipes);
-map.zoomTo(pipes);
-`,
-  },
+  renewOldestPipes,
   {
     id: "infer-pipe-attributes",
     name: "Infer missing pipe attributes",
@@ -735,205 +819,3 @@ ui.attachFile("pattern-and-curve-usage.csv", rows.join("\\n"));
 `,
   },
 ];
-
-const CURRENT_OR_NEW_RESULTS = `// Runs a simulation, or returns the app's results when they are current.
-const before = await network.simulate();
-if (before.stepCount === 0) throw new Error(before.report);`;
-
-const upsizeFastestPipesSimulating: ExampleScript = {
-  id: "upsize-fastest-pipes",
-  name: "Upsize the fastest pipes",
-  paid: false,
-  source: `const COUNT = 5; // how many of the fastest pipes to upsize, when no pipe is selected
-const SIZES = network.units.diameter === "mm"
-  ? [50, 80, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 800, 900, 1000, 1200]
-  : [2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 36, 42, 48];
-
-${CURRENT_OR_NEW_RESULTS}
-
-const peakVelocity = (pipe) =>
-  (pipe.results?.series("velocity") ?? []).reduce((peak, v) => Math.max(peak, Math.abs(v)), 0);
-
-const byVelocity = (pipes) =>
-  pipes
-    .map((pipe) => ({ pipe, velocity: peakVelocity(pipe) }))
-    .filter(({ velocity }) => velocity > 0)
-    .sort((a, b) => b.velocity - a.velocity);
-
-// The selected pipes that carry water, or else the fastest in the network.
-const selected = byVelocity(selection.pipes);
-if (selection.pipes.length > 0 && selected.length === 0) {
-  console.warn("The selected pipes carry no flow, so this uses the fastest pipes in the network");
-}
-const fastest = selected.length > 0 ? selected : byVelocity(network.pipes).slice(0, COUNT);
-if (fastest.length === 0) throw new Error("No pipe has flow in the results");
-
-const upsized = [];
-for (const { pipe, velocity } of fastest) {
-  const size = SIZES.find((s) => s > pipe.diameter);
-  if (size === undefined) continue;
-  upsized.push({ pipe, from: pipe.diameter, velocity });
-  pipe.set({ diameter: size });
-}
-
-// Runs the simulation again on the upsized network: the table shows the real
-// change, and the app shows these results when the script ends.
-const after = upsized.length > 0 ? await network.simulate() : before;
-const hasAfter = after.stepCount > 0;
-if (!hasAfter) console.warn(\`The simulation after upsizing did not run: \${after.report}\`);
-
-const round = (value) => Math.round(value * 100) / 100;
-console.log(\`\${upsized.length} pipes upsized · diameter in \${network.units.diameter}, velocity in \${network.units.velocity}\`);
-console.table(
-  upsized.map(({ pipe, from, velocity }) => ({
-    pipe,
-    from,
-    to: pipe.diameter,
-    "peak velocity before": round(velocity),
-    after: hasAfter ? round(peakVelocity(pipe)) : null,
-  })),
-);
-selection.set(upsized.map(({ pipe }) => pipe));
-map.zoomTo(upsized.map(({ pipe }) => pipe));
-`,
-};
-
-const closePipesImpact: ExampleScript = {
-  id: "close-pipes-impact",
-  name: "Impact of closing the selected pipes",
-  paid: false,
-  source: `const COUNT = 10; // how many of the most affected nodes to list and select
-
-if (selection.pipes.length === 0) throw new Error("Select the pipes to close");
-const pipes = selection.pipes.filter((pipe) => pipe.status !== "closed");
-if (pipes.length === 0) throw new Error("The selected pipes are already closed");
-
-${CURRENT_OR_NEW_RESULTS}
-const lowestBefore = before.minValues("pressure");
-
-// Closes the pipes for one run, then puts their status back: the network is
-// left as it was, and the app keeps its own results.
-const statuses = pipes.map((pipe) => [pipe, pipe.status]);
-for (const pipe of pipes) pipe.set({ status: "closed" });
-const after = await network.simulate();
-if (after.stepCount === 0) throw new Error(after.report);
-const lowestAfter = after.minValues("pressure");
-for (const [pipe, status] of statuses) pipe.set({ status });
-
-const round = (value) => Math.round(value * 100) / 100;
-const affected = [...lowestAfter]
-  .filter(([node]) => lowestBefore.has(node))
-  .map(([node, pressure]) => ({ node, before: lowestBefore.get(node), after: pressure }))
-  .filter(({ before, after }) => after < before)
-  .sort((a, b) => b.before - b.after - (a.before - a.after))
-  .slice(0, COUNT);
-
-console.log(\`Closing \${pipes.length} pipes · lowest pressure over the run, in \${network.units.pressure}\`);
-if (affected.length === 0) {
-  console.log("No node loses pressure");
-} else {
-  console.table(
-    affected.map(({ node, before, after }) => ({
-      node,
-      before: round(before),
-      after: round(after),
-      drop: round(before - after),
-    })),
-  );
-}
-const assets = [...pipes, ...affected.map(({ node }) => network.getNode(node))];
-selection.set(assets);
-map.zoomTo(assets);
-`,
-};
-
-const renewOldestPipesSimulating: ExampleScript = {
-  id: "renew-oldest-pipes",
-  name: "Renew the oldest pipes",
-  paid: false,
-  source: `const COUNT = 20; // how many of the oldest pipes to renew, when no pipe is selected
-const NEW_MATERIAL = "uPVC"; // must be in the pipe library
-const RENEWAL_YEAR = 2026;
-
-if (!network.getPipeMaterial(NEW_MATERIAL)) {
-  throw new Error(\`\${NEW_MATERIAL} is not in the pipe library — change NEW_MATERIAL\`);
-}
-
-// The selected pipes, or the oldest ones that have an install year.
-const pipes = selection.pipes.length > 0
-  ? selection.pipes
-  : network.pipes
-      .filter((pipe) => pipe.year !== null)
-      .sort((a, b) => a.year - b.year)
-      .slice(0, COUNT);
-if (pipes.length === 0) throw new Error("No pipe has an install year — select the pipes to renew");
-
-// The lowest pressure at any junction over the run, to compare before and after.
-const lowestPressure = (results) => {
-  if (results.stepCount === 0) return null;
-  let lowest = Infinity;
-  for (const [label, pressure] of results.minValues("pressure")) {
-    if (network.getNode(label).type === "junction") lowest = Math.min(lowest, pressure);
-  }
-  return lowest === Infinity ? null : lowest;
-};
-
-// Runs a simulation, or returns the app's results when they are current.
-const before = await network.simulate();
-const lowestBefore = lowestPressure(before);
-
-const rows = new Map();
-for (const pipe of pipes) {
-  const material = pipe.material ?? "(none)";
-  const before = pipe.appliedRoughness;
-  // A new material and year, and no roughness of its own: the library sets the rest.
-  pipe.set({ material: NEW_MATERIAL, year: RENEWAL_YEAR, roughness: null });
-  const row = rows.get(material) ?? { material, pipes: 0, length: 0, before: 0, after: 0 };
-  row.pipes += 1;
-  row.length += pipe.length;
-  row.before += before ?? pipe.appliedRoughness;
-  row.after += pipe.appliedRoughness;
-  rows.set(material, row);
-}
-
-// Runs the simulation on the renewed network: the app shows these results when the script ends.
-const after = await network.simulate();
-const lowestAfter = lowestPressure(after);
-
-console.log(\`\${pipes.length} pipes renewed as \${NEW_MATERIAL} · length in \${network.units.length}\`);
-console.table(
-  [...rows.values()].map(({ material, pipes, length, before, after }) => ({
-    material,
-    pipes,
-    length: Math.round(length),
-    "mean roughness before": Math.round(before / pipes),
-    "mean roughness after": Math.round(after / pipes),
-  })),
-);
-if (lowestBefore === null || lowestAfter === null) {
-  console.warn(\`The simulation did not run, so there is no pressure to compare: \${(lowestBefore === null ? before : after).report}\`);
-} else {
-  const round = (value) => Math.round(value * 100) / 100;
-  console.log(\`Lowest junction pressure: \${round(lowestBefore)} → \${round(lowestAfter)} \${network.units.pressure}\`);
-}
-selection.set(pipes);
-map.zoomTo(pipes);
-`,
-};
-
-const simulationExampleScripts: ExampleScript[] = exampleScripts.flatMap(
-  (example) => {
-    if (example.id === upsizeFastestPipesSimulating.id) {
-      return [upsizeFastestPipesSimulating, closePipesImpact];
-    }
-    if (example.id === renewOldestPipesSimulating.id) {
-      return [renewOldestPipesSimulating];
-    }
-    return [example];
-  },
-);
-
-export const exampleScriptsFor = ({
-  simulations,
-}: DocsCandidates): ExampleScript[] =>
-  simulations ? simulationExampleScripts : exampleScripts;

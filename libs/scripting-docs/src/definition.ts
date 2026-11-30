@@ -1,5 +1,5 @@
 import { SCRIPT_API_VERSION } from "./api-version";
-import { exampleScriptsFor } from "./example-scripts";
+import { exampleScripts } from "./example-scripts";
 import { GLOBALS, INTERFACES } from "./interfaces";
 import { SECTION as ASSETS } from "./sections/assets";
 import { SECTION as COLLECTIONS } from "./sections/collections";
@@ -19,16 +19,16 @@ import {
 } from "./sections/output";
 import { SECTION as OVERVIEW } from "./sections/overview";
 import {
-  interfacesFor as resultsInterfacesFor,
-  sectionFor as resultsFor,
+  INTERFACES as RESULTS_INTERFACES,
+  SECTION as RESULTS,
 } from "./sections/results";
 import { SECTION as REVIEW } from "./sections/review";
-import { sectionFor as scriptRunsFor } from "./sections/script-runs";
+import { SECTION as SCRIPT_RUNS } from "./sections/script-runs";
 import { SECTION as SPATIAL } from "./sections/spatial";
 import { SECTION as TOPOLOGY } from "./sections/topology";
 import { SECTION as ZONES } from "./sections/zones";
 import { numberSections } from "./outline";
-import type { DocsCandidates, ScriptingDocs } from "./types";
+import type { ScriptingDocs } from "./types";
 
 const EDITS_RULE =
   "Change assets only with `asset.set(...)` for the label and the attributes its `Changes` type lists, a customer point's label with `customerPoint.set(...)`, a zone's label with `zone.set(...)` and delete one with `zones.delete(...)`, custom attributes with `setCustom(...)`, the demands of a junction or customer point with `setDemands(...)`, a node's quality source with `setQualitySource(...)`, a tank's volume curve with `setVolumeCurve(...)`, a pump's definition with `setDefinition(...)` and its control with `setControl(...)`, and a valve's kind with `setKind(...)` and its control with `setControl(...)`. Add patterns with `network.addPattern(...)`, change one with `pattern.set(...)` and delete one with `network.deletePattern(...)`, and add curves with `network.addCurve(...)`, change one with `curve.set(...)` and delete one with `network.deleteCurve(...)`. Add pipe library materials with `network.addPipeMaterial(...)`, change one with `material.set(...)` and delete one with `network.deletePipeMaterial(...)`. Replace the `[CONTROLS]` lines with `network.setRawControls(...)` and the `[RULES]` blocks with `network.setRawRules(...)`. Define custom attributes with `network.addCustomAttribute(...)`, rename one with `attribute.set(...)` and delete one with `network.deleteCustomAttribute(...)`; all three are refused while the project has scenarios. Everything else is read-only. If the user asks for another change, say so — never assign to asset fields.";
@@ -55,16 +55,16 @@ const AGENT_RULES = [
   'When the user names a DMA or a zone, look in `zones` (the drawn polygons); `network.trace` is a different, connectivity-based "zone".',
 ];
 
-const buildDocs = (candidates: DocsCandidates): ScriptingDocs => ({
+export const scriptingDocs: ScriptingDocs = {
   title: "epanet-js scripting API",
   apiVersion: SCRIPT_API_VERSION,
-  summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, and add, rename and delete custom attributes; they cannot otherwise edit the model${candidates.simulations ? ". Scripts can also run a simulation of the network as they have changed it and read its results." : " or run a simulation."}`,
+  summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, and add, rename and delete custom attributes; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
   intro:
     "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
   globals: GLOBALS,
-  interfaces: [...INTERFACES, ...resultsInterfacesFor(candidates)],
+  interfaces: [...INTERFACES, ...RESULTS_INTERFACES],
   sections: numberSections({
-    preface: [scriptRunsFor(candidates)],
+    preface: [SCRIPT_RUNS],
     chapters: [
       {
         id: "network",
@@ -82,7 +82,7 @@ const buildDocs = (candidates: DocsCandidates): ScriptingDocs => ({
           TOPOLOGY,
           REVIEW,
           EXPORT,
-          resultsFor(candidates),
+          RESULTS,
         ],
       },
       ZONES,
@@ -94,12 +94,6 @@ const buildDocs = (candidates: DocsCandidates): ScriptingDocs => ({
       ERRORS_SECTION,
     ],
   }),
-  agentRules: candidates.simulations
-    ? [...AGENT_RULES, SIMULATE_RULE]
-    : AGENT_RULES,
-  exampleScripts: exampleScriptsFor(candidates),
-});
-
-export const scriptingDocs = buildDocs({ simulations: false });
-
-export const simulationsCandidateDocs = buildDocs({ simulations: true });
+  agentRules: [...AGENT_RULES, SIMULATE_RULE],
+  exampleScripts,
+};

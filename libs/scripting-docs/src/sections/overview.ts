@@ -95,7 +95,7 @@ Mind the mapping: a tank's \`diameter\` is in \`units.tankDiameter\`, a pipe's i
       summary:
         "The simulation settings the next run would use, with unset hydraulic options resolved to what EPANET uses.",
       description:
-        "Times are in seconds. `qualityTraceNode` is a node label and `energyGlobalPattern` a pattern label. Scripts cannot run a simulation; `network.results` reads the one the user last ran.",
+        "Times are in seconds. `qualityTraceNode` is a node label and `energyGlobalPattern` a pattern label. `network.simulate()` runs with these settings; `network.results` reads the user's last run, or the script's last `network.simulate()`.",
     },
   ],
   members: [
