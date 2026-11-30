@@ -293,6 +293,21 @@ const READS: SectionDef = {
       description:
         "`network.customAttributes(type)` lists the attributes defined for each type.",
     }),
+    memberOf("Asset")({
+      name: "delete",
+      signature: "delete(): void",
+      summary: "Deletes the asset, as the app's delete action does.",
+      description:
+        "Deleting a node deletes the links connected to it. The customer points connected to a deleted junction or pipe stay in the network, disconnected; a deleted junction's demands, the controls that name a deleted asset, and the `[CONTROLS]` lines and `[RULES]` blocks that name one go with it. A node left with only inactive links becomes inactive, and one left with no links active. The asset leaves the network's lists and lookups straight away, and the change reaches the network with the other changes. Reading or changing an asset after deleting it throws, and so does deleting a link its node already took with it.",
+      examples: [
+        {
+          code: `const short = network.pipes.filter((pipe) => pipe.length < 0.5);
+for (const pipe of short) pipe.delete();
+console.log(\`Deleted \${short.length} pipes\`);`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     node("coordinates", "Position", "Where the node is."),
     node("elevation", "number | null", "The node's elevation."),
