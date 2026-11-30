@@ -1,12 +1,19 @@
 import { SCRIPT_API_VERSION } from "./api-version";
-import { scriptingDocs } from "./definition";
+import { candidateDocs, scriptingDocs } from "./definition";
 import { objectIndexOf } from "./outline";
 import { renderLlmsTxt } from "./render/markdown";
 import { callForm, parseSignature } from "./signature";
+import type { ScriptingDocs } from "./types";
 
-describe("scriptingDocs", () => {
-  const docs = scriptingDocs;
-
+describe.each<[string, ScriptingDocs]>([
+  ["scriptingDocs", scriptingDocs],
+  ...Object.entries(candidateDocs).map(
+    ([candidate, docs]): [string, ScriptingDocs] => [
+      `candidateDocs.${candidate}`,
+      docs,
+    ],
+  ),
+])("%s", (_name, docs) => {
   const members = docs.sections.flatMap((section) => section.members ?? []);
   const pathOf = (owner: string) =>
     docs.interfaces.find((iface) => iface.name === owner)?.path;

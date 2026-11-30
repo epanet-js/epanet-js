@@ -1,3 +1,5 @@
+import type { DocsCandidate } from "./candidates";
+
 export type Markdown = string;
 
 export type Example = { title?: string; code: string };
@@ -12,6 +14,7 @@ export type Member = {
   returns?: Markdown;
   throws?: Markdown[];
   examples?: Example[];
+  candidate?: DocsCandidate;
 };
 
 export type InterfaceDef = {

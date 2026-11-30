@@ -22,7 +22,7 @@ import { useRunScript } from "src/commands/run-script";
 import { useFeatureLock } from "src/components/form/paywall";
 import { useTranslate } from "src/hooks/use-translate";
 import { useLocale } from "src/hooks/use-locale";
-import { llmsPath, scriptingApiPath } from "src/lib/scripting-docs-links";
+import { useScriptingDocs } from "src/hooks/use-scripting-docs";
 import {
   getScriptAssistant,
   type ScriptAssistantFailure,
@@ -68,7 +68,9 @@ import {
 } from "./use-script-generation";
 import { useGenerationStatus } from "./use-generation-status";
 
-const newScriptSource = `// Writing this script with AI? Give your assistant this file first:
+const newScriptSource = (
+  llmsPath: string,
+) => `// Writing this script with AI? Give your assistant this file first:
 //   https://app.epanetjs.com${llmsPath}
 // It describes the whole scripting API, so the AI can write scripts
 // that run here. If your AI can't open links, open it and paste it in.
@@ -81,6 +83,7 @@ export const ScriptsPanel = () => {
   const [isComposing, setIsComposing] = useState(false);
   const isAssistantOn = getScriptAssistant() !== null;
   const { canUseScriptAssistant } = usePermissions();
+  const { llmsPath, candidate: docsCandidate } = useScriptingDocs();
   const translate = useTranslate();
   const { locale } = useLocale();
 
@@ -107,6 +110,7 @@ export const ScriptsPanel = () => {
       prompt,
       source: "",
       scope,
+      docsCandidate,
       locale,
     });
     if (!generated) return;
@@ -114,7 +118,7 @@ export const ScriptsPanel = () => {
     setIsComposing(false);
     setIsWrittenByAssistant(true);
     setSyntaxError(generated.syntaxError);
-    const blank = newScriptDraft(translate);
+    const blank = newScriptDraft(translate, llmsPath);
     setDraft({
       ...blank,
       source: script.source,
@@ -132,6 +136,7 @@ export const ScriptsPanel = () => {
       prompt,
       source,
       scope,
+      docsCandidate,
       locale,
     });
     if (!generated) return false;
@@ -196,7 +201,7 @@ export const ScriptsPanel = () => {
             action: "writeMyself",
             attemptsCount: composerAttemptsRef.current,
           });
-          openDraft(newScriptDraft(translate));
+          openDraft(newScriptDraft(translate, llmsPath));
         }}
       />
     );
@@ -219,11 +224,12 @@ export const ScriptsPanel = () => {
 
 const newScriptDraft = (
   translate: ReturnType<typeof useTranslate>,
+  llmsPath: string,
 ): ScriptDraft => ({
   scriptId: null,
   exampleId: null,
   name: translate("scripting.untitled"),
-  source: newScriptSource,
+  source: newScriptSource(llmsPath),
   savedAs: null,
 });
 
@@ -250,6 +256,7 @@ const ScriptList = ({
   onOpen: (draft: ScriptDraft) => void;
   onCreate: (() => void) | null;
 }) => {
+  const { llmsPath } = useScriptingDocs();
   const runScript = useRunScript();
   const scripts = useAtomValue(userScriptsAtom);
   const { save: saveScript } = useScriptsTransaction();
@@ -329,8 +336,8 @@ const ScriptList = ({
   const openNew = useCallback(() => {
     if (isEditLocked) return openEditPaywall();
     if (onCreate) return onCreate();
-    onOpen(newScriptDraft(translate));
-  }, [isEditLocked, openEditPaywall, onCreate, onOpen, translate]);
+    onOpen(newScriptDraft(translate, llmsPath));
+  }, [isEditLocked, openEditPaywall, onCreate, onOpen, translate, llmsPath]);
 
   const handleActivateItem = useCallback(
     (item: NavItem<Section>) => {
@@ -542,6 +549,7 @@ const ScriptEditor = ({
 }) => {
   const runScript = useRunScript();
   const isRunning = useIsRunning();
+  const scriptingDocs = useScriptingDocs();
   const scripts = useAtomValue(userScriptsAtom);
   const { save: saveScript } = useScriptsTransaction();
   const userTracking = useUserTracking();
@@ -707,7 +715,11 @@ const ScriptEditor = ({
                 name: "scriptingApi.visited",
                 source: "editor",
               });
-              window.open(scriptingApiPath, "_blank", "noopener,noreferrer");
+              window.open(
+                scriptingDocs.apiPath,
+                "_blank",
+                "noopener,noreferrer",
+              );
             }}
           >
             <DocsIcon />
@@ -801,6 +813,7 @@ const ScriptEditor = ({
           key={assistant?.sourceVersion ?? 0}
           initialSource={draft.source}
           locked={isEditLocked || isGenerating}
+          docsCandidate={scriptingDocs.candidate}
           autoFocus={!isNewScript}
           onChange={(source) => onChange({ ...draftRef.current, source })}
           onRun={() => {

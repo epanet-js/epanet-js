@@ -3,8 +3,10 @@ import {
   objectIndexOf,
   sectionLevel,
   sectionTitle,
+  type DocsCandidate,
   type ScriptingDocs,
 } from "@epanet-js/scripting-docs";
+import { llmsPathOf } from "src/lib/scripting-docs-links";
 import { ApiIndex, indexAnchor, typesAnchor } from "./api-index";
 import { CodeBlock } from "./code-block";
 import { Prose, inline } from "./prose";
@@ -15,11 +17,12 @@ const linkClassName =
 
 export const ScriptingApiPage = ({
   docs,
-  llmsPath,
+  candidate,
 }: {
   docs: ScriptingDocs;
-  llmsPath: string;
+  candidate: DocsCandidate | null;
 }) => {
+  const llmsPath = llmsPathOf(candidate);
   const anchors = anchorsOf(docs);
   const { agentNotes, workedExamples, apiIndex } = appendixOf(docs);
   const contents = [...docs.sections, agentNotes, workedExamples];
@@ -41,6 +44,14 @@ export const ScriptingApiPage = ({
           <span className="shrink-0 whitespace-nowrap rounded-full border border-strong bg-base px-2 py-0.5 text-size-small font-medium text-default">
             API version {docs.apiVersion}
           </span>
+          {candidate && (
+            <span
+              title={`Release candidate (${candidate}) — includes unreleased API`}
+              className="min-w-0 truncate rounded bg-warning-subtle px-2 py-0.5 text-size-small text-warning"
+            >
+              Release candidate ({candidate}) — includes unreleased API
+            </span>
+          )}
           <a
             href={llmsPath}
             className={`ml-auto shrink-0 text-size-small ${linkClassName}`}

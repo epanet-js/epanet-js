@@ -5,6 +5,7 @@ import type {
   ModelFactories,
   PatternId,
 } from "@epanet-js/hydraulic-model";
+import type { DocsCandidate } from "@epanet-js/scripting-docs";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import type { Projection } from "@epanet-js/projections";
 import type { SimulationInp, SimulationSettings } from "@epanet-js/simulation";
@@ -183,6 +184,7 @@ export type Scripting = {
     hasScenarios: boolean;
     isDeleteZoneOn: boolean;
     isModelValidationsOn: boolean;
+    candidate: DocsCandidate | null;
     editsBlockedReason: string | null;
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
     onEvent: (event: ScriptEvent) => void;

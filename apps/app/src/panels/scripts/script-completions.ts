@@ -3,6 +3,7 @@ import type {
   CompletionContext,
   CompletionResult,
 } from "@codemirror/autocomplete";
+import type { DocsCandidate } from "@epanet-js/scripting-docs";
 import { canUseWorker } from "src/infra/worker";
 import {
   getScriptLanguageWorker,
@@ -11,6 +12,7 @@ import {
 
 export const scriptCompletionSource = async (
   context: CompletionContext,
+  candidate: DocsCandidate | null,
 ): Promise<CompletionResult | null> => {
   const word = context.matchBefore(/[\w$]*/);
   const from = word ? word.from : context.pos;
@@ -20,7 +22,11 @@ export const scriptCompletionSource = async (
 
   const source = context.state.doc.toString();
   const worker = getScriptLanguageWorker();
-  const completions = await worker.completionsAt(source, context.pos);
+  const completions = await worker.completionsAt(
+    candidate,
+    source,
+    context.pos,
+  );
   if (context.aborted) return null;
 
   return {
@@ -28,15 +34,22 @@ export const scriptCompletionSource = async (
     validFor: /^[\w$]*$/,
     options: completions.map((completion) =>
       toOption(completion, () =>
-        worker.completionDetails(source, context.pos, completion.name),
+        worker.completionDetails(
+          candidate,
+          source,
+          context.pos,
+          completion.name,
+        ),
       ),
     ),
   };
 };
 
-export const warmUpScriptCompletions = (): void => {
+export const warmUpScriptCompletions = (
+  candidate: DocsCandidate | null,
+): void => {
   if (!canUseWorker()) return;
-  void getScriptLanguageWorker().completionsAt("", 0);
+  void getScriptLanguageWorker().completionsAt(candidate, "", 0);
 };
 
 const toOption = (

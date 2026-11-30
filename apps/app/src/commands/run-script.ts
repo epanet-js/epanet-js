@@ -17,6 +17,7 @@ import { MapContext } from "src/map";
 import { useZoomTo } from "src/hooks/use-zoom-to";
 import { usePermissions } from "src/hooks/use-permissions";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useScriptingDocs } from "src/hooks/use-scripting-docs";
 import { useFeatureLock } from "src/components/form/paywall";
 import {
   useEditionBlock,
@@ -97,6 +98,7 @@ export const useRunScript = () => {
   const userTracking = useUserTracking();
   const isDeleteZoneOn = useFeatureFlag("FLAG_DELETE_ZONE");
   const isModelValidationsOn = useFeatureFlag("FLAG_MODEL_VALIDATIONS");
+  const { candidate } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
   const { transact } = useModelTransaction();
   const editionBlock = useEditionBlock();
@@ -336,6 +338,7 @@ export const useRunScript = () => {
         hasScenarios: store.get(hasScenariosAtom),
         isDeleteZoneOn,
         isModelValidationsOn,
+        candidate,
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
@@ -427,6 +430,7 @@ export const useRunScript = () => {
       openPaywall,
       isDeleteZoneOn,
       isModelValidationsOn,
+      candidate,
       isInpBufferOn,
       showScriptOutput,
       keepScriptRun,
