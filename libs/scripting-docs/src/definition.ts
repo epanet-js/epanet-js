@@ -39,7 +39,12 @@ const READ_ONLY_RULE =
 
 type CandidateEdits = { summary: Markdown; rule: Markdown };
 
-const CANDIDATE_EDITS: Partial<Record<DocsCandidate, CandidateEdits>> = {};
+const CANDIDATE_EDITS: Partial<Record<DocsCandidate, CandidateEdits>> = {
+  topology: {
+    summary: "activate and deactivate links",
+    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow.",
+  },
+};
 
 const SIMULATE_RULE =
   "When the task needs simulation results, call `await network.simulate()` rather than checking `network.results` first: it returns the current results without running when nothing changed. Await each call before the next, never start two at once, and check the run's `status` before reading values. When the user wants the app to show results for the changed model, end the script with `await network.simulate()`: a change after the last run leaves the app's results as they were.";

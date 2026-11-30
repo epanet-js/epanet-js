@@ -374,6 +374,23 @@ const READS: SectionDef = {
       signature: "pointAt(distance: number): Position",
       summary: "The point that far along the line, in the project length unit.",
     }),
+    memberOf("LinkAsset")({
+      name: "setActive",
+      signature: "setActive(isActive: boolean): void",
+      summary:
+        "Activates or deactivates the link, as the app's activate and deactivate actions do.",
+      description:
+        "Its end nodes follow: activating a link activates both of them, and deactivating one deactivates each end node left with no other active link. Nodes have no `setActive`; they change only through their links. The link and its nodes read the new state straight away, and the change reaches the network with the other changes.",
+      throws: ["`TypeError` when `isActive` is not a boolean."],
+      examples: [
+        {
+          code: `const pipe = network.getLink("P1");
+pipe.setActive(false);
+console.log(pipe.isActive, pipe.startNode.isActive);`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     pipe(
       "diameter",
