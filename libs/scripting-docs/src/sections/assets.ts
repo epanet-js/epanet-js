@@ -238,15 +238,22 @@ const READS: SectionDef = {
     },
     {
       name: "ValveControl",
-      definition: `type ValveControl = {
-  type: "flow-modulating-valve";
-  sensorLink: LinkAsset;
-  controlNode: NodeAsset;
-  interpolate: boolean;
-  points: { flow: number; pressure: number }[];
-};`,
+      definition: `type ValveControl =
+  | {
+      type: "flow-modulating-valve";
+      sensorLink: LinkAsset;
+      controlNode: NodeAsset;
+      interpolate: boolean;
+      points: { flow: number; pressure: number }[];
+    }
+  | {
+      type: "level-opening";
+      tank: Tank;
+      level: { open: number; close: number };
+      continuous: boolean;
+    };`,
       summary:
-        "A PRV's structured control from the app: the pressure it holds at `controlNode` for the flow through `sensorLink`. Flows are in `units.flow`, pressures in `units.pressure`.",
+        "A valve's structured control from the app. A PRV's is `flow-modulating-valve`: the pressure it holds at `controlNode` for the flow through `sensorLink`, with flows in `units.flow` and pressures in `units.pressure`. A PCV's is `level-opening`: it opens fully when `tank` falls below `level.open` and closes when it rises above `level.close`, keeping its state in between; with `continuous`, its opening instead follows the level, from 100 % at `level.open` down to 0 % at `level.close`. Levels are in `units.level`.",
     },
     ...RESULTS_TYPES,
   ],
@@ -480,7 +487,7 @@ const READS: SectionDef = {
       "control",
       "ValveControl | null",
       "The valve's structured control from the app.",
-      "Valve controls are here, not in `network.rawControls`. Only a PRV takes one.",
+      "Valve controls are here, not in `network.rawControls`. A PRV takes a `flow-modulating-valve` control and a PCV a `level-opening` one; the other kinds take none.",
     ),
     valveResults,
 
@@ -808,14 +815,22 @@ const SET_VALVE_CONTROL: Member = memberOf("Valve")({
       /** at least two; flows in units.flow from 0, each higher than the one before; pressures in units.pressure, above 0 */
       points: { flow: number; pressure: number }[];
     }
+  | {
+      type: "level-opening";
+      tank: Tank;
+      /** levels in units.level, within minLevel and maxLevel of the tank, open below close */
+      level: { open: number; close: number };
+      /** left out, false: fully open below level.open, closed above level.close; true, the opening follows the level between the two */
+      continuous?: boolean;
+    }
   | null
 ): void`,
   summary:
-    "Replaces a PRV's control as a whole, or removes it with `null`, as the controls section in the app does.",
+    "Replaces a PRV's or a PCV's control as a whole, or removes it with `null`, as the controls section in the app does.",
   description:
-    "Takes the shape `control` reads, so a script can read the control, change it and write it back. Assets are passed as the objects the network hands out. `setting` and `targetNode` keep their values. Points that break the rule in `points` are kept and reported by network review. The new control reads straight away and reaches the network with the other changes.",
+    "A PRV takes `flow-modulating-valve` and a PCV `level-opening`. Takes the shape `control` reads, so a script can read the control, change it and write it back. Assets are passed as the objects the network hands out. `setting` and `targetNode` keep their values, though a continuous `level-opening` control drives the PCV's opening in the simulation instead of `setting`. Points that break the rule in `points`, levels out of the tank's range and an open level not below the close level are kept and reported by network review. The new control reads straight away and reaches the network with the other changes.",
   throws: [
-    '`TypeError` when the valve is not a prv, `type` is not `"flow-modulating-valve"`, a field is not one it sets, `sensorLink` is not a link, or `controlNode` is not a node.',
+    "`TypeError` when the valve is neither a prv nor a pcv, `type` is not the one its kind takes, a field is not one it sets, `sensorLink` is not a link, `controlNode` is not a node, or `tank` is not a tank.",
   ],
   examples: [
     {
@@ -823,6 +838,12 @@ const SET_VALVE_CONTROL: Member = memberOf("Valve")({
 valve.setKind("prv");
 valve.setControl({ type: "flow-modulating-valve", points: [{ flow: 0, pressure: 25 }, { flow: 40, pressure: 35 }] });
 valve.setControl({ ...valve.control, controlNode: network.getNode("J1") });`,
+    },
+    {
+      code: `const inlet = network.getLink("V1");
+inlet.setKind("pcv");
+inlet.setControl({ type: "level-opening", tank: network.getNode("T1"), level: { open: 1, close: 4 } });
+inlet.setControl({ ...inlet.control, continuous: true });`,
     },
   ],
 });
