@@ -41,8 +41,8 @@ type CandidateEdits = { summary: Markdown; rule: Markdown };
 
 const CANDIDATE_EDITS: Partial<Record<DocsCandidate, CandidateEdits>> = {
   topology: {
-    summary: "activate, deactivate and delete assets",
-    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Delete an asset with `asset.delete()`; deleting a node deletes its links.",
+    summary: "activate, deactivate and reverse links, and delete assets",
+    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Reverse a link with `link.reverse()`. Delete an asset with `asset.delete()`; deleting a node deletes its links.",
   },
 };
 

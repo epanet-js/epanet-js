@@ -406,6 +406,22 @@ console.log(pipe.isActive, pipe.startNode.isActive);`,
       ],
       candidate: "topology",
     }),
+    memberOf("LinkAsset")({
+      name: "reverse",
+      signature: "reverse(): void",
+      summary:
+        "Swaps the link's start and end nodes and reverses its line, as the app's reverse action does.",
+      description:
+        "Positive flow then runs from the new start node to the new end node, so a pump, a check-valve pipe or a valve works the other way round. A valve's flow-modulating control goes back to sensing the valve itself and holding pressure at its new end node. The link reads the new ends straight away, and the change reaches the network with the other changes.",
+      examples: [
+        {
+          code: `const pump = network.getLink("PU1");
+pump.reverse();
+console.log(pump.startNode.label, pump.endNode.label);`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     pipe(
       "diameter",
