@@ -42,8 +42,8 @@ type CandidateEdits = { summary: Markdown; rule: Markdown };
 const CANDIDATE_EDITS: Partial<Record<DocsCandidate, CandidateEdits>> = {
   topology: {
     summary:
-      "activate, deactivate and reverse links, delete assets, merge nodes, and disconnect and delete customer points",
-    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Reverse a link with `link.reverse()`. Delete an asset with `asset.delete()`; deleting a node deletes its links. Merge two nodes with `network.mergeNodes(source, target)`, which returns the node it keeps. Disconnect a customer point with `customerPoint.disconnect()` and delete one with `customerPoint.delete()`.",
+      "activate, deactivate and reverse links, delete assets, merge nodes, and connect, disconnect and delete customer points",
+    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Reverse a link with `link.reverse()`. Delete an asset with `asset.delete()`; deleting a node deletes its links. Merge two nodes with `network.mergeNodes(source, target)`, which returns the node it keeps. Connect a customer point to a pipe with `customerPoint.connectTo(pipe)`, disconnect one with `customerPoint.disconnect()` and delete one with `customerPoint.delete()`.",
   },
 };
 

@@ -591,6 +591,25 @@ console.log(pump.startNode.label, pump.endNode.label);`,
       "The point on the pipe it connects at.",
     ),
     memberOf("CustomerPoint")({
+      name: "connectTo",
+      signature: "connectTo(pipe: Pipe): void",
+      summary:
+        "Connects the customer point to a pipe, at the point on the pipe nearest to it, as the app's connect action does.",
+      description:
+        "Its demand goes to the nearer of the pipe's junction ends; a pipe with one junction end sends it there. A point that is already connected moves to the new pipe. The point reads the new `pipe`, `junction` and `snapPoint` straight away, and the change reaches the network with the other changes.",
+      throws: [
+        "`TypeError` when `pipe` is not a pipe from the network, or neither of its ends is a junction.",
+      ],
+      examples: [
+        {
+          code: `const point = network.getCustomerPoint("CP2");
+point.connectTo(network.getLink("P2"));
+console.log(point.pipe.label, point.junction.label, point.snapPoint);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("CustomerPoint")({
       name: "disconnect",
       signature: "disconnect(): void",
       summary:
