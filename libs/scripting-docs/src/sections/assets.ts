@@ -308,6 +308,29 @@ console.log(\`Deleted \${short.length} pipes\`);`,
       ],
       candidate: "topology",
     }),
+    memberOf("Network")({
+      name: "mergeNodes",
+      signature: "mergeNodes(source: NodeAsset, target: NodeAsset): NodeAsset",
+      summary:
+        "Merges two nodes into one at the target's place, as dropping a node on another in the app does, and returns the node that is kept.",
+      description: [
+        "A tank or reservoir is kept over a junction; otherwise `source` is kept. The kept node keeps its label and attributes, and takes the target's coordinates and elevation; the other node is deleted, and reading it afterwards throws.",
+        "The links of both nodes end at the kept node, and their `length` is measured again along the line, replacing a length that was set by hand.",
+        "Two junctions' demands are joined on the kept one; a junction merged into a tank or reservoir loses its demands. Customer points on the moved pipes snap to them again, and controls that name the deleted node name the kept one.",
+        "The change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `source` or `target` is not a node from the network, they are the same node, or a link joins them.",
+      ],
+      examples: [
+        {
+          title: "A tank is kept over a junction",
+          code: `const kept = network.mergeNodes(network.getNode("J2"), network.getNode("T1"));
+console.log(kept.label, kept.type, kept.links.length);`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     node("coordinates", "Position", "Where the node is."),
     node("elevation", "number | null", "The node's elevation."),
