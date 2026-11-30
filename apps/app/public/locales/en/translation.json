@@ -627,6 +627,7 @@
   "restore": "Restore",
   "delete": "Delete",
   "copy": "Copy",
+  "copied": "Copied",
   "paste": "Paste",
   "selectInMap": "Select in map",
   "moreActions": "More actions",

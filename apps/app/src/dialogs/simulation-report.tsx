@@ -1,12 +1,19 @@
 import { useTranslate } from "src/hooks/use-translate";
-import {
-  BaseDialog,
-  AckDialogAction,
-  useDialogState,
-} from "../components/dialog";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { BaseDialog, useDialogState } from "../components/dialog";
+import { Button } from "src/components/elements";
+import { CheckIcon, CopyIcon } from "src/icons";
+import { writeToClipboard } from "src/lib/utils";
 import { processReportWithSlots, ReportRow } from "@epanet-js/simulation";
-import { useMemo, useCallback } from "react";
+import {
+  useMemo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { useAtomValue, useSetAtom } from "jotai";
+import clsx from "clsx";
 import { dialogAtom } from "src/state/dialog";
 import {
   stagingModelDerivedAtom,
@@ -20,9 +27,18 @@ import { useZoomTo } from "src/hooks/use-zoom-to";
 import { useUserTracking } from "src/infra/user-tracking";
 import { captureError, setErrorContext } from "src/infra/error-tracking";
 
+const COPIED_FEEDBACK_MS = 2000;
+const SLOT_PATTERN = /(\{\{\d+\}\})/;
+
+const displayText = (reportRow: ReportRow): string => {
+  const trimmedText = reportRow.text.slice(2);
+  return trimmedText.startsWith(" Error") ? trimmedText.slice(2) : trimmedText;
+};
+
 export const SimulationReportDialog = () => {
   const { closeDialog } = useDialogState();
   const translate = useTranslate();
+  const isSimReportOn = useFeatureFlag("FLAG_SIM_REPORT");
   const simulation = useAtomValue(simulationDerivedAtom);
   const hydraulicModel = useAtomValue(stagingModelDerivedAtom);
   const selection = useAtomValue(selectionAtom);
@@ -49,17 +65,14 @@ export const SimulationReportDialog = () => {
 
   const renderRowWithSlots = useCallback(
     (reportRow: ReportRow, index: number) => {
-      const trimmedText = reportRow.text.slice(2);
-      const finalText = trimmedText.startsWith(" Error")
-        ? trimmedText.slice(2)
-        : trimmedText;
+      const finalText = displayText(reportRow);
 
       if (reportRow.assetSlots.length === 0) {
         return <pre key={index}>{finalText}</pre>;
       }
 
       const parts = [];
-      const textParts = finalText.split(/(\{\{\d+\}\})/);
+      const textParts = finalText.split(SLOT_PATTERN);
       let slotIndex = 0;
 
       for (const part of textParts) {
@@ -113,17 +126,72 @@ export const SimulationReportDialog = () => {
     return processedReport;
   }, [simulation, hydraulicModel.assets]);
 
+  const reportText = useCallback(
+    () =>
+      processedReport
+        .map((reportRow) =>
+          displayText(reportRow).replace(
+            /\{\{(\d+)\}\}/g,
+            (placeholder, slotNumber: string) => {
+              const assetId = reportRow.assetSlots[parseInt(slotNumber, 10)];
+              return hydraulicModel.assets.get(assetId)?.label ?? placeholder;
+            },
+          ),
+        )
+        .join("\n"),
+    [processedReport, hydraulicModel.assets],
+  );
+
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = () => {
+    writeToClipboard(reportText())
+      .then(() => setCopied(true))
+      .catch(captureError);
+  };
+
+  const [reportEl, setReportEl] = useState<HTMLDivElement | null>(null);
+  const [isWiderThanDialog, setIsWiderThanDialog] = useState(false);
+  useLayoutEffect(() => {
+    const scrollContainer = reportEl?.parentElement;
+    if (!scrollContainer) return;
+    if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
+      setIsWiderThanDialog(true);
+    }
+  }, [reportEl, processedReport]);
+
   return (
     <BaseDialog
       title={translate("simulationReport")}
-      size="md"
+      size={isSimReportOn && isWiderThanDialog ? "xl" : "md"}
       isOpen={true}
       onClose={closeDialog}
       footer={
-        <AckDialogAction label={translate("understood")} onAck={closeDialog} />
+        <div className="flex flex-col sm:items-center sm:flex-row-reverse gap-3 px-4 py-3 border-t">
+          <Button autoFocus={true} type="button" onClick={closeDialog}>
+            {translate("understood")}
+          </Button>
+          {isSimReportOn && (
+            <Button type="button" onClick={handleCopy}>
+              {copied ? <CheckIcon /> : <CopyIcon />}
+              {translate(copied ? "copied" : "copy")}
+            </Button>
+          )}
+        </div>
       }
     >
-      <div className="flex-1 p-4 text-size-base bg-panel text-default font-mono leading-loose">
+      <div
+        ref={setReportEl}
+        className={clsx(
+          "flex-1 p-4 text-size-base bg-panel text-default font-mono leading-loose",
+          isSimReportOn && "min-w-fit",
+        )}
+      >
         {processedReport.map(renderRowWithSlots)}
       </div>
     </BaseDialog>
