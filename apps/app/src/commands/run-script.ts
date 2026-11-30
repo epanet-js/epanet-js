@@ -40,11 +40,7 @@ import {
 } from "src/simulation/simulation-settings";
 import { dialogAtom } from "src/state/dialog";
 import { hasScenariosAtom, worktreeAtom } from "src/state/scenarios";
-import {
-  cancelSimulation,
-  runSimulation,
-  type SimulationProgress,
-} from "src/simulation";
+import { cancelSimulation, runSimulation } from "src/simulation";
 import { OPFSStorage } from "src/infra/storage";
 import { getAppId } from "src/infra/app-instance";
 import { captureError } from "src/infra/error-tracking";
@@ -342,12 +338,7 @@ export const useRunScript = () => {
         isModelValidationsOn,
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
-        simulate: simulateForScript(
-          store,
-          simulationSettings,
-          scriptRuns,
-          (simulation) => updateRun((run) => ({ ...run, simulation })),
-        ),
+        simulate: simulateForScript(store, simulationSettings, scriptRuns),
         onEvent,
       });
       const startedAt = performance.now();
@@ -358,7 +349,6 @@ export const useRunScript = () => {
         lines: [],
         progress: null,
         progressMessage: null,
-        simulation: null,
         outcome: null,
         startedAt,
         finishedAt: null,
@@ -456,7 +446,6 @@ const simulateForScript =
     store: ReturnType<typeof useStore>,
     simulationSettings: SimulationSettings,
     runs: Map<string, ScriptSimulationRecord>,
-    onProgress: (progress: SimulationProgress | null) => void,
   ) =>
   async (inp: SimulationInp): Promise<ScriptSimulationRun> => {
     if (
@@ -466,7 +455,6 @@ const simulateForScript =
       throw new Error("A simulation is already running");
     }
     store.set(isScriptSimulatingAtom, true);
-    let isDone = false;
     try {
       const appId = getAppId();
       const scenarioKey = store.get(worktreeAtom).activeBranchId;
@@ -475,9 +463,7 @@ const simulateForScript =
       const { status, report, metadata } = await runSimulation(
         inp,
         appId,
-        (progress) => {
-          if (!isDone) onProgress(progress);
-        },
+        undefined,
         { runQuality },
         scenarioKey,
         runId,
@@ -497,8 +483,6 @@ const simulateForScript =
         location: hasResults ? location : null,
       };
     } finally {
-      isDone = true;
-      onProgress(null);
       store.set(isScriptSimulatingAtom, false);
     }
   };
