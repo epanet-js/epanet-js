@@ -43,7 +43,7 @@ const epanetDefaultOptions = {
   UNBALANCED: "STOP",
   "SPECIFIC GRAVITY": 1.0,
   VISCOSITY: 1.0,
-  TRIALS: 40,
+  TRIALS: 200,
   PATTERN: "1",
   "DEMAND MULTIPLIER": 1.0,
   "DEMAND MODEL": "DDA",

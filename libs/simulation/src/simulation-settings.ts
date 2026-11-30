@@ -66,10 +66,10 @@ export type SimulationSettings = {
 };
 
 export const defaultHydraulicsValues = {
-  trials: 40,
+  trials: 200,
   accuracy: 0.001,
-  unbalancedMode: "STOP" as UnbalancedMode,
-  unbalancedExtraTrials: 0,
+  unbalancedMode: "CONTINUE" as UnbalancedMode,
+  unbalancedExtraTrials: 10,
   headError: 0,
   flowChange: 0,
   checkFreq: 2,
