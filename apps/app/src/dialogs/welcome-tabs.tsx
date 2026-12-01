@@ -1,11 +1,13 @@
 import clsx from "clsx";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Callout } from "@epanet-js/ui-kit";
 import { languageConfig } from "@epanet-js/i18n/locale";
 import { useNewProject } from "src/commands/create-new-project";
+import { useUnsavedChangesCheck } from "src/commands/check-unsaved-changes";
 import { useOpenModelBuilder } from "src/commands/open-model-builder";
 import { useOpenProject } from "src/commands/open-project";
 import { useOpenRecentFile } from "src/commands/open-recent-file";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useIsDrawingAvailable } from "src/hooks/use-is-drawing-available";
 import { useIsModelBuilderAvailable } from "src/hooks/use-is-model-builder-available";
 import { LocaleProvider, useLocale } from "src/hooks/use-locale";
@@ -21,6 +23,7 @@ import {
 import { DRUMCHAPEL, WATERDOWN } from "src/demo/demo-networks";
 import {
   ArrowRightIcon,
+  ChevronRightIcon,
   FileIcon,
   FolderOpenIcon,
   GlobeIcon,
@@ -29,7 +32,12 @@ import {
 } from "src/icons";
 import iteratingLogoUrl from "src/assets/images/logos/iterating-logo-muted-padded.svg";
 import { BaseDialog, DialogCloseX, useDialogState } from "../components/dialog";
-import { Loading, LogoIconAndWordmarkIcon } from "../components/elements";
+import {
+  Button,
+  Loading,
+  LogoIconAndWordmarkIcon,
+} from "../components/elements";
+import { NewProjectForm } from "./new-project-form";
 import {
   DemoAsRecentCard,
   DemoModel,
@@ -39,10 +47,11 @@ import {
   SmallDeviceWarning,
 } from "./welcome";
 
-type Pane = "recents";
+type Pane = "recents" | "start";
 
 const paneTitleKeys: Record<Pane, string> = {
   recents: "recentNetworks",
+  start: "startBlankProject",
 };
 
 export const WelcomeTabsDialog = () => {
@@ -65,6 +74,7 @@ export const WelcomeTabsDialog = () => {
               </div>
               <div className="mt-4 flex-1 min-h-0 flex flex-col">
                 {pane === "recents" && <RecentsPane />}
+                {pane === "start" && <StartProjectPane />}
               </div>
             </section>
           </div>
@@ -89,6 +99,17 @@ const WelcomeNav = ({
   const userTracking = useUserTracking();
   const isDrawingAvailable = useIsDrawingAvailable();
   const isModelBuilderAvailable = useIsModelBuilderAvailable();
+  const isStartProjectPaneOn = useFeatureFlag("FLAG_WELCOME_EMBEDDED");
+
+  const handleStartProject = () => {
+    if (!isStartProjectPaneOn) {
+      void createNew({ source: "welcome" });
+      return;
+    }
+    if (pane === "start") return;
+    userTracking.capture({ name: "newModel.started", source: "welcome" });
+    onSelectPane("start");
+  };
 
   return (
     <div className="bg-panel sm:border-r border-b sm:border-b-0 px-4 pt-6 pb-4 flex flex-col">
@@ -97,7 +118,7 @@ const WelcomeNav = ({
       </div>
       <nav className="mt-4 flex flex-col">
         {isDrawingAvailable && (
-          <NavItem onClick={() => void createNew({ source: "welcome" })}>
+          <NavItem isCurrent={pane === "start"} onClick={handleStartProject}>
             <FileIcon />
             {translate("startBlankProject")}
           </NavItem>
@@ -158,7 +179,7 @@ const WelcomeNav = ({
 };
 
 const navItemClasses =
-  "min-h-8 w-full flex items-center gap-2 px-2 py-1.5 rounded-base font-medium text-left [&>svg]:shrink-0";
+  "min-h-8 w-full flex items-center gap-2 px-2 py-1.5 rounded-base text-size-base font-medium text-left [&>svg]:shrink-0";
 
 const NavItem = ({
   isCurrent = false,
@@ -242,7 +263,7 @@ const RecentsPane = () => {
 
   return (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -mx-1 px-1">
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -m-1 p-1">
         <div className="md:hidden mb-4">
           <SmallDeviceWarning />
         </div>
@@ -283,6 +304,32 @@ const RecentsPane = () => {
         )}
       </div>
       <FoundingPartners />
+    </>
+  );
+};
+
+const StartProjectPane = () => {
+  const translate = useTranslate();
+  const checkUnsavedChanges = useUnsavedChangesCheck();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  return (
+    <>
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -m-1 p-1">
+        <NewProjectForm
+          formRef={formRef}
+          confirmBeforeCreate={checkUnsavedChanges}
+        />
+      </div>
+      <div className="pt-4 flex justify-end shrink-0">
+        <Button
+          variant="primary"
+          onClick={() => formRef.current?.requestSubmit()}
+        >
+          {translate("createProject")}
+          <ChevronRightIcon />
+        </Button>
+      </div>
     </>
   );
 };

@@ -769,6 +769,8 @@
   "newProject.fromGIS": "From GIS data",
   "newProject.fromEpanetInp": "From EPANET INP",
   "create": "Create",
+  "createProject": "Create project",
+  "recommended": "recommended",
   "createNew": "Create new...",
   "file": "File",
   "deprecatedStartBlankProject": "Start blank project",

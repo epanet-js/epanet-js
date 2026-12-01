@@ -34,11 +34,13 @@ export const LocationSearch = ({
   onChange,
   placeholder = "Search location",
   disabled = false,
+  triggerClassName,
 }: {
   selected?: LocationData;
   onChange: (location: LocationData) => void;
   placeholder?: string;
   disabled?: boolean;
+  triggerClassName?: string;
 }) => {
   const searchLocations = useCallback(
     async (query: string): Promise<LocationOption[]> => {
@@ -95,6 +97,7 @@ export const LocationSearch = ({
       placeholder={placeholder}
       disabled={disabled}
       wrapperClassName="block"
+      triggerClassName={triggerClassName}
     />
   );
 };
