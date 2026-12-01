@@ -413,7 +413,7 @@ export type ConvertModelStarted = {
   name: "convertModel.started";
   source: string;
   vendor: ConverterVendor;
-  canImportSynergi: boolean;
+  canImport: boolean;
 };
 
 export type ConvertModelCompleted = {

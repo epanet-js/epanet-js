@@ -9,7 +9,7 @@ import { useOpenProjectFile } from "src/commands/open-project";
 import { useConvertFile } from "src/commands/convert-model";
 import { converterForFile } from "src/lib/converters";
 import { useAvailableConverters } from "src/hooks/use-available-converters";
-import { usePermissions } from "src/hooks/use-permissions";
+import { useCanImportModel } from "src/hooks/use-can-import-model";
 import { projectExtension } from "src/commands/save-project";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useUnsavedChangesCheck } from "src/commands/check-unsaved-changes";
@@ -46,7 +46,7 @@ const Drop = () => {
   const importInp = useImportInp();
   const openProjectFile = useOpenProjectFile();
   const converters = useAvailableConverters();
-  const { canImportSynergi } = usePermissions();
+  const canImportModel = useCanImportModel();
   const convertFile = useConvertFile();
   const userTracking = useUserTracking();
   const dialog = useAtomValue(dialogAtom);
@@ -76,7 +76,7 @@ const Drop = () => {
             name: "convertModel.started",
             source: "dragDrop",
             vendor: match.vendor,
-            canImportSynergi,
+            canImport: canImportModel(match.vendor),
           });
           void convertFile(match.converter, match.vendor, files[0], "dragDrop");
         },
@@ -88,7 +88,7 @@ const Drop = () => {
       converters,
       convertFile,
       userTracking,
-      canImportSynergi,
+      canImportModel,
     ],
   );
 

@@ -1,6 +1,6 @@
 import type { Converter } from "@epanet-js/converters";
 
-export type ConverterVendor = "synergi";
+export type ConverterVendor = "synergi" | "infoworks";
 
 export type RegisteredConverter = {
   vendor: ConverterVendor;

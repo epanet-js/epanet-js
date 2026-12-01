@@ -48,7 +48,7 @@ import { useImportCustomerPointsDisabled } from "src/hooks/use-import-customer-p
 import { useRecentFiles } from "src/hooks/use-recent-files";
 import { useIsDrawingAvailable } from "src/hooks/use-is-drawing-available";
 import { useIsModelBuilderAvailable } from "src/hooks/use-is-model-builder-available";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useAvailableConverters } from "src/hooks/use-available-converters";
 import {
   Button,
   DDContent,
@@ -147,11 +147,9 @@ const ConverterItem = ({ vendor }: { vendor: ConverterVendor }) => {
 
 const ConvertModelSubmenu = () => {
   const translate = useTranslate();
-  const isSynergiOn = useFeatureFlag("FLAG_SYNERGI");
+  const converters = useAvailableConverters();
 
-  const isSynergiAvailable = isSynergiOn && !!getConverter("synergi");
-
-  if (!isSynergiAvailable) return null;
+  if (converters.length === 0) return null;
 
   return (
     <DD.Sub>
@@ -162,7 +160,9 @@ const ConvertModelSubmenu = () => {
       </DDSubTriggerItem>
       <DD.Portal>
         <DDSubContent sideOffset={4} alignOffset={-4}>
-          <ConverterItem vendor="synergi" />
+          {converters.map(({ vendor }) => (
+            <ConverterItem key={vendor} vendor={vendor} />
+          ))}
         </DDSubContent>
       </DD.Portal>
     </DD.Sub>

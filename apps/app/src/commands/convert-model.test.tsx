@@ -362,7 +362,7 @@ describe("convertModel", () => {
       name: "convertModel.started",
       source: "toolbar",
       vendor: "synergi",
-      canImportSynergi: true,
+      canImport: true,
     });
     expect(userTracking.capture).toHaveBeenCalledWith({
       name: "convertModel.completed",
@@ -402,7 +402,7 @@ describe("convertModel", () => {
       name: "convertModel.started",
       source: "toolbar",
       vendor: "synergi",
-      canImportSynergi: false,
+      canImport: false,
     });
   });
 
