@@ -98,7 +98,7 @@ export const useRunScript = () => {
   const { openPaywall } = useFeatureLock("runScripts");
   const userTracking = useUserTracking();
   const isDeleteZoneOn = useFeatureFlag("FLAG_DELETE_ZONE");
-  const { fetchElevation } = useElevations(
+  const { fetchElevations } = useElevations(
     useAtomValue(projectSettingsAtom).units.elevation,
   );
   const { candidate } = useScriptingDocs();
@@ -344,7 +344,8 @@ export const useRunScript = () => {
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
-        fetchElevation: ([lng, lat]) => fetchElevation({ lng, lat }),
+        fetchElevations: (positions) =>
+          fetchElevations(positions.map(([lng, lat]) => ({ lng, lat }))),
         onEvent,
       });
       const startedAt = performance.now();
@@ -433,7 +434,7 @@ export const useRunScript = () => {
       openPaywall,
       isDeleteZoneOn,
       candidate,
-      fetchElevation,
+      fetchElevations,
       isInpBufferOn,
       showScriptOutput,
       keepScriptRun,

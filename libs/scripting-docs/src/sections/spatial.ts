@@ -66,13 +66,33 @@ export const SECTION: SectionDef = {
       summary:
         "The ground elevation at a position, in `units.elevation`, from the project's elevation sources, as the app looks it up for a node it draws.",
       description:
-        "It follows the app's elevation settings: `null` when automatic elevations are off, when no source covers the position, or when the lookup fails, as offline without a source of your own. The app warns when a lookup fails. Each call can fetch terrain over the network: await it before using the value.",
+        "It follows the app's elevation settings: `null` when automatic elevations are off, when no source covers the position, or when the lookup fails, as offline without a source of your own. The app warns when a lookup fails. Each call can fetch terrain over the network: await it before using the value. For more than a few positions, use `elevationsAt`.",
       throws: ["`TypeError` when `position` is not a `[lng, lat]` position."],
       examples: [
         {
           code: `const node = network.getNode("J1");
 const ground = await network.elevationAt(node.coordinates);
 console.log(node.elevation, ground);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    network({
+      name: "elevationsAt",
+      signature:
+        "elevationsAt(positions: Position[]): Promise<(number | null)[]>",
+      summary:
+        "The ground elevations at many positions in one lookup, in the order of `positions`, as `elevationAt` reads each one.",
+      description:
+        "One call reads each terrain tile once for all the positions on it, so it is much faster than awaiting `elevationAt` in a loop. Each value is `null` where `elevationAt` would be. An empty list returns an empty list.",
+      throws: [
+        "`TypeError` when `positions` is not an array of `[lng, lat]` positions; the message names the first entry that is not one.",
+      ],
+      examples: [
+        {
+          code: `const junctions = network.junctions;
+const ground = await network.elevationsAt(junctions.map((j) => j.coordinates));
+console.table(junctions.map((j, i) => ({ junction: j.label, stored: j.elevation, ground: ground[i] })));`,
         },
       ],
       candidate: "topology",
