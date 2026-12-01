@@ -141,7 +141,7 @@ const WelcomeNav = ({
           </NavItem>
         )}
       </nav>
-      <div className="mt-6 sm:mt-auto flex flex-col gap-2">
+      <div className="mt-6 sm:mt-auto flex flex-col">
         <a
           href={quickStartTutorialUrl}
           target="_blank"
