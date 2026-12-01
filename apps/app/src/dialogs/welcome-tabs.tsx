@@ -114,7 +114,7 @@ const WelcomeNav = ({
   return (
     <div className="bg-panel sm:border-r border-b sm:border-b-0 px-4 pt-6 pb-4 flex flex-col">
       <div className="h-8 -mt-1 pl-1 flex items-center">
-        <LogoIconAndWordmarkIcon size={147} />
+        <LogoIconAndWordmarkIcon size={112} />
       </div>
       <nav className="mt-4 flex flex-col">
         {isDrawingAvailable && (
