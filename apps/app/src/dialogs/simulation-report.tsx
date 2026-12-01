@@ -5,13 +5,7 @@ import { Button } from "src/components/elements";
 import { CheckIcon, CopyIcon } from "src/icons";
 import { writeToClipboard } from "src/lib/utils";
 import { processReportWithSlots, ReportRow } from "@epanet-js/simulation";
-import {
-  useMemo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useState,
-} from "react";
+import { useMemo, useCallback, useEffect, useState } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import clsx from "clsx";
 import { dialogAtom } from "src/state/dialog";
@@ -28,6 +22,24 @@ import { useUserTracking } from "src/infra/user-tracking";
 import { captureError, setErrorContext } from "src/infra/error-tracking";
 
 const COPIED_FEEDBACK_MS = 2000;
+
+type ReportDialogSize = "md" | "lg" | "xl" | "xxl";
+
+const MIN_LINE_CHARS_BY_SIZE: [ReportDialogSize, number][] = [
+  ["xxl", 116],
+  ["xl", 85],
+  ["lg", 70],
+];
+const LONG_LINES_SHARE = 0.3;
+
+const dialogSizeFor = (lines: string[]): ReportDialogSize => {
+  if (lines.length === 0) return "md";
+  for (const [size, minChars] of MIN_LINE_CHARS_BY_SIZE) {
+    const longLines = lines.filter((line) => line.length > minChars).length;
+    if (longLines / lines.length >= LONG_LINES_SHARE) return size;
+  }
+  return "md";
+};
 const SLOT_PATTERN = /(\{\{\d+\}\})/;
 
 const displayText = (reportRow: ReportRow): string => {
@@ -126,20 +138,23 @@ export const SimulationReportDialog = () => {
     return processedReport;
   }, [simulation, hydraulicModel.assets]);
 
-  const reportText = useCallback(
+  const reportLines = useMemo(
     () =>
-      processedReport
-        .map((reportRow) =>
-          displayText(reportRow).replace(
-            /\{\{(\d+)\}\}/g,
-            (placeholder, slotNumber: string) => {
-              const assetId = reportRow.assetSlots[parseInt(slotNumber, 10)];
-              return hydraulicModel.assets.get(assetId)?.label ?? placeholder;
-            },
-          ),
-        )
-        .join("\n"),
+      processedReport.map((reportRow) =>
+        displayText(reportRow).replace(
+          /\{\{(\d+)\}\}/g,
+          (placeholder, slotNumber: string) => {
+            const assetId = reportRow.assetSlots[parseInt(slotNumber, 10)];
+            return hydraulicModel.assets.get(assetId)?.label ?? placeholder;
+          },
+        ),
+      ),
     [processedReport, hydraulicModel.assets],
+  );
+
+  const wideReportSize = useMemo(
+    () => dialogSizeFor(reportLines),
+    [reportLines],
   );
 
   const [copied, setCopied] = useState(false);
@@ -150,25 +165,15 @@ export const SimulationReportDialog = () => {
   }, [copied]);
 
   const handleCopy = () => {
-    writeToClipboard(reportText())
+    writeToClipboard(reportLines.join("\n"))
       .then(() => setCopied(true))
       .catch(captureError);
   };
 
-  const [reportEl, setReportEl] = useState<HTMLDivElement | null>(null);
-  const [isWiderThanDialog, setIsWiderThanDialog] = useState(false);
-  useLayoutEffect(() => {
-    const scrollContainer = reportEl?.parentElement;
-    if (!scrollContainer) return;
-    if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-      setIsWiderThanDialog(true);
-    }
-  }, [reportEl, processedReport]);
-
   return (
     <BaseDialog
       title={translate("simulationReport")}
-      size={isSimReportOn && isWiderThanDialog ? "xl" : "md"}
+      size={isSimReportOn ? wideReportSize : "md"}
       isOpen={true}
       onClose={closeDialog}
       footer={
@@ -186,7 +191,6 @@ export const SimulationReportDialog = () => {
       }
     >
       <div
-        ref={setReportEl}
         className={clsx(
           "flex-1 p-4 text-size-base bg-panel text-default font-mono leading-loose",
           isSimReportOn && "min-w-fit",
