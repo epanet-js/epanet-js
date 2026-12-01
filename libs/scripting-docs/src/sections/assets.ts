@@ -486,6 +486,30 @@ console.log(pump.startNode.label, pump.endNode.label);`,
       "CustomerPoint[]",
       "The customer points connected to the pipe.",
     ),
+    memberOf("Pipe")({
+      name: "split",
+      signature:
+        "split(position: Position, options: { elevation: number }): { junction: Junction; pipes: [Pipe, Pipe] }",
+      summary:
+        "Splits the pipe with a new junction at the point on it nearest to `position`, as drawing a junction on a pipe in the app does, and returns the junction and the two pipes.",
+      description: [
+        "`elevation` is the junction's, in `units.elevation`; the junction has no demand.",
+        "The pipe is replaced by two: `pipes[0]` runs from its start node to the junction and keeps its label, and `pipes[1]` runs on to its end node under a new label. Both keep its attributes and active state, and their `length` is measured along the line. The split pipe is deleted, and reading it afterwards throws.",
+        "Customer points on the pipe connect to the nearer of the two, and controls that name the pipe name `pipes[0]`. The change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `position` is not a `[lng, lat]` position or `elevation` is not a number.",
+        "`Error` when the nearest point is an end of the pipe.",
+      ],
+      examples: [
+        {
+          code: `const pipe = network.getLink("P1");
+const { junction, pipes } = pipe.split(pipe.pointAt(pipe.geometryLength / 2), { elevation: 10 });
+console.log(junction.label, pipes.map((p) => p.label));`,
+        },
+      ],
+      candidate: "topology",
+    }),
     pipeResults,
 
     pump("status", '"on" | "off"', "The initial status."),
