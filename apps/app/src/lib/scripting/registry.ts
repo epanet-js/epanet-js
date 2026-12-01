@@ -186,6 +186,7 @@ export type Scripting = {
     candidate: DocsCandidate | null;
     editsBlockedReason: string | null;
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
+    fetchElevation: (position: [number, number]) => Promise<number | null>;
     onEvent: (event: ScriptEvent) => void;
   }) => ScriptRunHandle;
   exampleScripts: ExampleScript[];

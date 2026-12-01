@@ -1,4 +1,4 @@
-import { useSetAtom, useStore, type Getter } from "jotai";
+import { useAtomValue, useSetAtom, useStore, type Getter } from "jotai";
 import { useCallback, useContext, useRef } from "react";
 import { ChangeSet } from "@epanet-js/change-set";
 import { Just } from "purify-ts/Maybe";
@@ -81,6 +81,7 @@ import {
 } from "src/state/collections";
 import { useShowScriptOutput } from "./show-script-output";
 import { useRecordSimulationRun } from "src/hooks/use-record-simulation-run";
+import { useElevations } from "src/hooks/use-elevations";
 
 const MAX_CONSOLE_LINES = 1000;
 const EPANET_DEFAULT_TRIALS = 200;
@@ -97,6 +98,9 @@ export const useRunScript = () => {
   const { openPaywall } = useFeatureLock("runScripts");
   const userTracking = useUserTracking();
   const isDeleteZoneOn = useFeatureFlag("FLAG_DELETE_ZONE");
+  const { fetchElevation } = useElevations(
+    useAtomValue(projectSettingsAtom).units.elevation,
+  );
   const { candidate } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
   const { transact } = useModelTransaction();
@@ -340,6 +344,7 @@ export const useRunScript = () => {
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
+        fetchElevation: ([lng, lat]) => fetchElevation({ lng, lat }),
         onEvent,
       });
       const startedAt = performance.now();
@@ -428,6 +433,7 @@ export const useRunScript = () => {
       openPaywall,
       isDeleteZoneOn,
       candidate,
+      fetchElevation,
       isInpBufferOn,
       showScriptOutput,
       keepScriptRun,

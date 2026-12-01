@@ -60,6 +60,23 @@ export const SECTION: SectionDef = {
         "`network.findNear expects { radius } as a number of at least 0, in the project length unit`",
       ],
     }),
+    network({
+      name: "elevationAt",
+      signature: "elevationAt(position: Position): Promise<number | null>",
+      summary:
+        "The ground elevation at a position, in `units.elevation`, from the project's elevation sources, as the app looks it up for a node it draws.",
+      description:
+        "It follows the app's elevation settings: `null` when automatic elevations are off, when no source covers the position, or when the lookup fails, as offline without a source of your own. The app warns when a lookup fails. Each call can fetch terrain over the network: await it before using the value.",
+      throws: ["`TypeError` when `position` is not a `[lng, lat]` position."],
+      examples: [
+        {
+          code: `const node = network.getNode("J1");
+const ground = await network.elevationAt(node.coordinates);
+console.log(node.elevation, ground);`,
+        },
+      ],
+      candidate: "topology",
+    }),
     propertyOf("Network")(
       "geo",
       "NetworkGeo",
