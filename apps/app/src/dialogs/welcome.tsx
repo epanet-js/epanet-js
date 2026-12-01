@@ -235,7 +235,7 @@ const foundingPartners = [
   },
 ] as const;
 
-const FoundingPartners = () => {
+export const FoundingPartners = () => {
   const translate = useTranslate();
   const userTracking = useUserTracking();
 
@@ -271,7 +271,7 @@ const FoundingPartners = () => {
   );
 };
 
-const SmallDeviceWarning = () => {
+export const SmallDeviceWarning = () => {
   const translate = useTranslate();
   return (
     <Callout variant="warning" title={translate("headsUpSmallScreen")}>
@@ -394,7 +394,7 @@ const RecentNetworks = () => {
   );
 };
 
-const RecentFileCard = ({
+export const RecentFileCard = ({
   entry,
   onOpen,
   onRemove,
@@ -446,14 +446,18 @@ const RecentFileCard = ({
   </div>
 );
 
-type DemoModel = {
+export type DemoModel = {
   name: string;
   description: string;
   url: string;
   thumbnailUrl: string;
 };
 
-const DemoAsRecentCard = ({ demoNetwork }: { demoNetwork: DemoModel }) => {
+export const DemoAsRecentCard = ({
+  demoNetwork,
+}: {
+  demoNetwork: DemoModel;
+}) => {
   const translate = useTranslate();
   const userTracking = useUserTracking();
   const { openDemoNetwork } = useOpenDemoNetwork();
@@ -501,7 +505,11 @@ const DemoAsRecentCard = ({ demoNetwork }: { demoNetwork: DemoModel }) => {
   );
 };
 
-const DemoNetworkCard = ({ demoNetwork }: { demoNetwork: DemoModel }) => {
+export const DemoNetworkCard = ({
+  demoNetwork,
+}: {
+  demoNetwork: DemoModel;
+}) => {
   const userTracking = useUserTracking();
   const { openDemoNetwork } = useOpenDemoNetwork();
 

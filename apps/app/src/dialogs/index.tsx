@@ -7,6 +7,8 @@ import * as dialogState from "src/state/dialog";
 import { useUserTracking } from "src/infra/user-tracking";
 import { LoadingDialog } from "../components/dialog";
 import { WelcomeDialog } from "./welcome";
+import { WelcomeTabsDialog } from "./welcome-tabs";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { SessionRecoveryDialog } from "./session-recovery";
 import { AppLoadFailedDialog } from "./app-load-failed";
 import { DbUnavailableDialog } from "./db-unavailable";
@@ -96,6 +98,7 @@ export const Dialogs = memo(function Dialogs() {
   const recoverableSessions = useAtomValue(recoverableSessionsAtom);
   const hasRecoverableSession = recoverableSessions.length > 0;
   const userTracking = useUserTracking();
+  const isWelcomeSideBarOn = useFeatureFlag("FLAG_WELCOME_SIDE_BAR");
   const onClose = useCallback(() => {
     setDialogState(null);
   }, [setDialogState]);
@@ -248,7 +251,8 @@ export const Dialogs = memo(function Dialogs() {
     return <ChangeNotAppliedDialog onClose={onClose} />;
   }
   if (dialog.type === "welcome") {
-    if (!hasRecoverableSession) return <WelcomeDialog />;
+    if (!hasRecoverableSession)
+      return isWelcomeSideBarOn ? <WelcomeTabsDialog /> : <WelcomeDialog />;
 
     return <SessionRecoveryDialog />;
   }

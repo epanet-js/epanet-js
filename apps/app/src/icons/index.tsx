@@ -253,6 +253,7 @@ export const RedoIcon = icon(Redo2);
 export const SaveIcon = icon(Save);
 export const SaveAllIcon = icon(SaveAll);
 export const OutdatedSimulationIcon = icon(History);
+export const RecentProjectsIcon = icon(History);
 export const RunSimulationIcon = icon(Zap);
 export const TimerIcon = icon(Timer);
 export const CustomerPointIcon = icon(House);

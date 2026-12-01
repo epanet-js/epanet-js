@@ -799,6 +799,8 @@
   "importFromGIS": "Import from GIS",
   "recent": "Recent",
   "recentNetworks": "Recent projects",
+  "recents": "Recents",
+  "madeBy": "By",
   "dropInp": "Drop an .INP file here to open the model.",
   "dropProjectOrInp": "Drag your project or INP model here.",
   "dropProjectInpOrModel": "Drag your project, INP or model here.",
