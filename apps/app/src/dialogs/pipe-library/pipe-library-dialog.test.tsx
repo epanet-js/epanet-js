@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider } from "jotai";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { Persistence } from "src/lib/persistence/persistence";
 import { PersistenceContext } from "src/lib/persistence/context";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
@@ -60,39 +59,21 @@ const savedEntriesOf = (store: Store) =>
   store.get(stagingModelDerivedAtom).pipeMaterials[0].entries;
 
 describe("PipeLibraryDialog invalid entries", () => {
-  it("reverts a roughness of zero", async () => {
-    stubFeatureOff("FLAG_MODEL_VALIDATIONS");
+  it("keeps a roughness of zero and saves it after the warning", async () => {
     const user = userEvent.setup();
     const store = aProjectWithAMaterial();
     renderDialog(store);
     await selectCastIron(user);
 
     await enterRoughness(user, 0, "0");
+    expect(roughnessShown(0)).toEqual("0");
 
-    expect(roughnessShown(0)).toEqual("120");
-  });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
 
-  describe("with FLAG_MODEL_VALIDATIONS on", () => {
-    beforeEach(() => {
-      stubFeatureOn("FLAG_MODEL_VALIDATIONS");
-    });
-
-    it("keeps a roughness of zero and saves it after the warning", async () => {
-      const user = userEvent.setup();
-      const store = aProjectWithAMaterial();
-      renderDialog(store);
-      await selectCastIron(user);
-
-      await enterRoughness(user, 0, "0");
-      expect(roughnessShown(0)).toEqual("0");
-
-      await user.click(screen.getByRole("button", { name: "Save" }));
-      await user.click(screen.getByRole("button", { name: "Save" }));
-
-      expect(savedEntriesOf(store)).toEqual([
-        { age: 0, roughness: 0 },
-        { age: 20, roughness: 90 },
-      ]);
-    });
+    expect(savedEntriesOf(store)).toEqual([
+      { age: 0, roughness: 0 },
+      { age: 20, roughness: 90 },
+    ]);
   });
 });

@@ -21,7 +21,6 @@ import { dialogAtom } from "src/state/dialog";
 import { USelection } from "src/selection";
 import { CheckType } from "src/lib/network-review";
 import { ModelAttributesValidation } from "./model-attributes-validation";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 
 vi.mock("src/hooks/use-zoom-to", () => ({ useZoomTo: () => vi.fn() }));
 vi.mock("src/infra/user-tracking", () => ({
@@ -118,8 +117,7 @@ describe("ModelAttributesValidation panel", () => {
         })
         .build();
 
-    it("reports them with FLAG_MODEL_VALIDATIONS on", async () => {
-      stubFeatureOn("FLAG_MODEL_VALIDATIONS");
+    it("reports them", async () => {
       const store = setInitialState({
         hydraulicModel: aPumpWithMisorderedLevels(),
       });
@@ -131,21 +129,6 @@ describe("ModelAttributesValidation panel", () => {
           screen.getByText(
             "Level-based control on level must be below the off level",
           ),
-        ).toBeInTheDocument();
-      });
-    });
-
-    it("does not report them with FLAG_MODEL_VALIDATIONS off", async () => {
-      stubFeatureOff("FLAG_MODEL_VALIDATIONS");
-      const store = setInitialState({
-        hydraulicModel: aPumpWithMisorderedLevels(),
-      });
-
-      renderPanel(store);
-
-      await waitFor(() => {
-        expect(
-          screen.getByText(/your model attributes are valid/i),
         ).toBeInTheDocument();
       });
     });

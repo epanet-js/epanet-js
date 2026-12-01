@@ -97,7 +97,6 @@ export const useRunScript = () => {
   const { openPaywall } = useFeatureLock("runScripts");
   const userTracking = useUserTracking();
   const isDeleteZoneOn = useFeatureFlag("FLAG_DELETE_ZONE");
-  const isModelValidationsOn = useFeatureFlag("FLAG_MODEL_VALIDATIONS");
   const { candidate } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
   const { transact } = useModelTransaction();
@@ -337,7 +336,6 @@ export const useRunScript = () => {
         lastResults: lastResultsOf(store.get),
         hasScenarios: store.get(hasScenariosAtom),
         isDeleteZoneOn,
-        isModelValidationsOn,
         candidate,
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
@@ -429,7 +427,6 @@ export const useRunScript = () => {
       canRunScripts,
       openPaywall,
       isDeleteZoneOn,
-      isModelValidationsOn,
       candidate,
       isInpBufferOn,
       showScriptOutput,

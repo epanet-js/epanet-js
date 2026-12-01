@@ -12,7 +12,6 @@ import {
   resolvePermissions,
   type Permissions,
 } from "src/hooks/use-permissions";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { PumpControlsEditor } from "./pump-controls-editor";
 
 const entitledPermissions = resolvePermissions("pro", false, false, false);
@@ -34,7 +33,6 @@ vi.mock("src/hooks/use-permissions", async () => {
 beforeEach(() => {
   permissionsRef.current = entitledPermissions;
   showPriorityAccessMock.mockClear();
-  stubFeatureOff("FLAG_MODEL_VALIDATIONS");
 });
 
 const INITIAL_SPEED = 1.5;
@@ -473,34 +471,6 @@ describe("PumpControlsEditor", () => {
       await user.click(getAddTimeStepButton());
     };
 
-    it("warns and reverts a time greater than the next row on blur", async () => {
-      const user = userEvent.setup();
-      await withTwoSteps(user);
-
-      const input = await startEditingTime(user, 1);
-      await user.keyboard("3:00");
-
-      expect(input.parentElement).toHaveClass("bg-warning-subtle");
-
-      await user.click(getCell(0, 0));
-
-      expect(getTimeInputValue(1)).toBe("1:00");
-    });
-
-    it("warns and reverts a time smaller than the previous row on blur", async () => {
-      const user = userEvent.setup();
-      await withTwoSteps(user);
-
-      const input = await startEditingTime(user, 2);
-      await user.keyboard("0:30");
-
-      expect(input.parentElement).toHaveClass("bg-warning-subtle");
-
-      await user.click(getCell(0, 0));
-
-      expect(getTimeInputValue(2)).toBe("2:00");
-    });
-
     it("persists a valid in-sequence time", async () => {
       const user = userEvent.setup();
       await withTwoSteps(user);
@@ -524,79 +494,73 @@ describe("PumpControlsEditor", () => {
     });
   });
 
-  describe("with FLAG_MODEL_VALIDATIONS on", () => {
-    beforeEach(() => {
-      stubFeatureOn("FLAG_MODEL_VALIDATIONS");
-    });
+  it("keeps an out-of-order time in the control and marks the cell", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderEditor("on", onChange);
+    await selectTimeBased(user);
+    await user.click(getAddTimeStepButton());
+    await user.click(getAddTimeStepButton());
 
-    it("keeps an out-of-order time in the control and marks the cell", async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-      renderEditor("on", onChange);
-      await selectTimeBased(user);
-      await user.click(getAddTimeStepButton());
-      await user.click(getAddTimeStepButton());
+    await startEditingTime(user, 1);
+    await user.keyboard("3:00{Enter}");
 
-      await startEditingTime(user, 1);
-      await user.keyboard("3:00{Enter}");
+    const { steps } = onChange.mock.lastCall?.[0] as TimedSettingControl;
+    expect(steps.map(({ time }) => time)).toEqual([10800, 7200]);
+    expect(getCell(1, 0)).toHaveClass("bg-warning-subtle");
+    expect(getCell(2, 0)).toHaveClass("bg-warning-subtle");
+  });
 
-      const { steps } = onChange.mock.lastCall?.[0] as TimedSettingControl;
-      expect(steps.map(({ time }) => time)).toEqual([10800, 7200]);
-      expect(getCell(1, 0)).toHaveClass("bg-warning-subtle");
-      expect(getCell(2, 0)).toHaveClass("bg-warning-subtle");
-    });
+  it("keeps a repeated time and marks the cells", async () => {
+    const user = userEvent.setup();
+    renderEditor("on");
+    await selectTimeBased(user);
+    await user.click(getAddTimeStepButton());
+    await user.click(getAddTimeStepButton());
 
-    it("keeps a repeated time and marks the cells", async () => {
-      const user = userEvent.setup();
-      renderEditor("on");
-      await selectTimeBased(user);
-      await user.click(getAddTimeStepButton());
-      await user.click(getAddTimeStepButton());
+    await startEditingTime(user, 1);
+    await user.keyboard("2:00{Enter}");
 
-      await startEditingTime(user, 1);
-      await user.keyboard("2:00{Enter}");
+    expect(getTimeInputValue(1)).toBe("2:00");
+    expect(getCell(1, 0)).toHaveClass("bg-warning-subtle");
+  });
 
-      expect(getTimeInputValue(1)).toBe("2:00");
-      expect(getCell(1, 0)).toHaveClass("bg-warning-subtle");
-    });
+  it("accepts a speed of zero on an on step", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderEditor("off", onChange);
+    await selectTimeBased(user);
+    await user.click(getAddTimeStepButton());
 
-    it("accepts a speed of zero on an on step", async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-      renderEditor("off", onChange);
-      await selectTimeBased(user);
-      await user.click(getAddTimeStepButton());
+    const cell = getSpeedCell(1);
+    await user.dblClick(cell);
+    const input = within(cell).getByRole<HTMLInputElement>("textbox");
+    await user.clear(input);
+    await user.keyboard("0{Enter}");
 
-      const cell = getSpeedCell(1);
-      await user.dblClick(cell);
-      const input = within(cell).getByRole<HTMLInputElement>("textbox");
-      await user.clear(input);
-      await user.keyboard("0{Enter}");
+    expect(onChange.mock.lastCall?.[0].steps).toEqual([
+      { time: 3600, status: "on", setting: 0 },
+    ]);
+    expect(getSpeedCell(1)).not.toHaveClass("bg-warning-subtle");
+  });
 
-      expect(onChange.mock.lastCall?.[0].steps).toEqual([
-        { time: 3600, status: "on", setting: 0 },
-      ]);
-      expect(getSpeedCell(1)).not.toHaveClass("bg-warning-subtle");
-    });
+  it("keeps a negative speed in the control and marks the cell", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderEditor("off", onChange);
+    await selectTimeBased(user);
+    await user.click(getAddTimeStepButton());
 
-    it("keeps a negative speed in the control and marks the cell", async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-      renderEditor("off", onChange);
-      await selectTimeBased(user);
-      await user.click(getAddTimeStepButton());
+    const cell = getSpeedCell(1);
+    await user.dblClick(cell);
+    const input = within(cell).getByRole<HTMLInputElement>("textbox");
+    await user.clear(input);
+    await user.keyboard("-1{Enter}");
 
-      const cell = getSpeedCell(1);
-      await user.dblClick(cell);
-      const input = within(cell).getByRole<HTMLInputElement>("textbox");
-      await user.clear(input);
-      await user.keyboard("-1{Enter}");
-
-      expect(onChange.mock.lastCall?.[0].steps).toEqual([
-        { time: 3600, status: "on", setting: -1 },
-      ]);
-      expect(getSpeedCell(1)).toHaveClass("bg-warning-subtle");
-    });
+    expect(onChange.mock.lastCall?.[0].steps).toEqual([
+      { time: 3600, status: "on", setting: -1 },
+    ]);
+    expect(getSpeedCell(1)).toHaveClass("bg-warning-subtle");
   });
 });
 

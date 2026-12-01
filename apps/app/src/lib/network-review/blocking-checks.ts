@@ -9,7 +9,6 @@ import {
 import { HydraulicModel } from "src/hydraulic-model";
 import {
   countValidationIssues,
-  Rule,
   validateModelAttributes,
   ValidationIssues,
 } from "src/lib/model-attributes-validation";
@@ -51,12 +50,12 @@ export type BlockingCheckResult =
 
 type Runner = (
   model: HydraulicModel,
-  options: { signal?: AbortSignal; rules?: Rule[] },
+  options: { signal?: AbortSignal },
 ) => Promise<BlockingCheckResult>;
 
 const runners: Record<BlockingCheckType, Runner> = {
-  [CheckType.modelAttributesValidation]: async (model, { signal, rules }) => {
-    const items = await validateModelAttributes(model, { signal, rules });
+  [CheckType.modelAttributesValidation]: async (model, { signal }) => {
+    const items = await validateModelAttributes(model, { signal });
     return {
       check: CheckType.modelAttributesValidation,
       issueCount: countValidationIssues(items),
@@ -96,15 +95,14 @@ export const runBlockingChecks = async (
   options: {
     only?: readonly BlockingCheckType[];
     signal?: AbortSignal;
-    rules?: Rule[];
     onCheckDone?: (result: BlockingCheckResult) => void;
   } = {},
 ): Promise<BlockingCheckResult[]> => {
-  const { only = blockingChecks, signal, rules, onCheckDone } = options;
+  const { only = blockingChecks, signal, onCheckDone } = options;
 
   return Promise.all(
     only.map(async (check) => {
-      const result = await runners[check](model, { signal, rules });
+      const result = await runners[check](model, { signal });
       onCheckDone?.(result);
       return result;
     }),

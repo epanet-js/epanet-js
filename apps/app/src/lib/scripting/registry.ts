@@ -183,7 +183,6 @@ export type Scripting = {
     lastResults: ScriptLastResults | null;
     hasScenarios: boolean;
     isDeleteZoneOn: boolean;
-    isModelValidationsOn: boolean;
     candidate: DocsCandidate | null;
     editsBlockedReason: string | null;
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;

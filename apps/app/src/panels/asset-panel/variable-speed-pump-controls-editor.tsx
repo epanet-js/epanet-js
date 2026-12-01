@@ -37,7 +37,6 @@ import { TextField } from "src/components/form/text-field";
 import { Checkbox } from "src/components/form/Checkbox";
 import { highlightsAtom } from "src/state/highlights";
 import { useUserTracking } from "src/infra/user-tracking";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 
 export type VariableSpeedPumpTargets = {
   isValid: (field: PumpReferenceField, value: unknown) => boolean;
@@ -73,7 +72,6 @@ export const VariableSpeedPumpControlsEditor = ({
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
   const userTracking = useUserTracking();
-  const isModelValidationsOn = useFeatureFlag("FLAG_MODEL_VALIDATIONS");
 
   const quantityName =
     control.quantity === "level"
@@ -200,7 +198,7 @@ export const VariableSpeedPumpControlsEditor = ({
           }
           disabled={isScheduled}
           validate={targetCheck}
-          commitInvalidValues={isModelValidationsOn}
+          commitInvalidValues
           onChangeValue={(value, isEmpty) => {
             if (isEmpty) return;
             update({ target: value });
@@ -230,7 +228,6 @@ export const VariableSpeedPumpControlsEditor = ({
           schedule={control.schedule}
           valueHeader={quantityLabel}
           validate={targetCheck}
-          commitInvalidValues={isModelValidationsOn}
           onChange={(schedule) => {
             update({ schedule });
             if (schedule.length > 0) track({ hasSchedule: true });
@@ -247,7 +244,7 @@ export const VariableSpeedPumpControlsEditor = ({
               label={minSpeedLabel}
               displayValue={localizeDecimal(control.minSpeed)}
               validate={numericChecks.nonNegative}
-              commitInvalidValues={isModelValidationsOn}
+              commitInvalidValues
               onChangeValue={(value, isEmpty) => {
                 if (isEmpty) return;
                 update({ minSpeed: value });
@@ -266,7 +263,7 @@ export const VariableSpeedPumpControlsEditor = ({
               label={maxSpeedLabel}
               displayValue={localizeDecimal(control.maxSpeed)}
               validate={numericChecks.positive}
-              commitInvalidValues={isModelValidationsOn}
+              commitInvalidValues
               onChangeValue={(value, isEmpty) => {
                 if (isEmpty) return;
                 update({ maxSpeed: value });
@@ -317,7 +314,6 @@ export const VariableSpeedPumpControlsEditor = ({
               if (tankLevels?.tankId) track({ hasTankLevels: true });
             }}
             onHighlightChange={highlightAsset}
-            commitInvalidLevels={isModelValidationsOn}
             readOnly={readOnly}
           />
         </>
@@ -346,7 +342,6 @@ const TankLevelsSection = ({
   levelUnit,
   onChange,
   onHighlightChange,
-  commitInvalidLevels,
   readOnly,
 }: {
   validate: (value: AssetId) => boolean;
@@ -356,7 +351,6 @@ const TankLevelsSection = ({
   levelUnit: string;
   onChange: (tankLevels: VariableSpeedPumpTankLevels | undefined) => void;
   onHighlightChange: (assetId: AssetId | null) => void;
-  commitInvalidLevels: boolean;
   readOnly: boolean;
 }) => {
   const translate = useTranslate();
@@ -389,15 +383,8 @@ const TankLevelsSection = ({
       if (tankLevels !== undefined) onChange(undefined);
       return;
     }
-    const nextTank = tanks.find((t) => t.id === next.tankId);
-    if (!nextTank) return;
-    const nextErrors = validateLevelSetting({
-      onLevel: next.onLevel,
-      offLevel: next.offLevel,
-      minLevel: nextTank.minLevel ?? 0,
-      maxLevel: nextTank.maxLevel ?? 0,
-    });
-    if (commitInvalidLevels || nextErrors.length === 0) onChange(next);
+    if (!tanks.some((t) => t.id === next.tankId)) return;
+    onChange(next);
   };
 
   const defaultTank =
@@ -715,14 +702,12 @@ const ScheduleGrid = ({
   schedule,
   valueHeader,
   validate,
-  commitInvalidValues,
   onChange,
   readOnly,
 }: {
   schedule: VariableSpeedPumpSchedulePoint[];
   valueHeader: string;
   validate?: (value: number) => boolean;
-  commitInvalidValues: boolean;
   onChange: (schedule: VariableSpeedPumpSchedulePoint[]) => void;
   readOnly: boolean;
 }) => {
@@ -735,20 +720,13 @@ const ScheduleGrid = ({
   );
 
   const isTimeInSequence = useCallback(
-    (value: number, rowIndex: number) => {
-      if (commitInvalidValues) {
-        return isTimeInSequenceAt(
-          schedule.map((point) => point.time),
-          rowIndex,
-          value,
-        );
-      }
-      const prev = rowIndex > 0 ? schedule[rowIndex - 1].time : -Infinity;
-      const next =
-        rowIndex < schedule.length - 1 ? schedule[rowIndex + 1].time : Infinity;
-      return value >= prev && value <= next;
-    },
-    [schedule, commitInvalidValues],
+    (value: number, rowIndex: number) =>
+      isTimeInSequenceAt(
+        schedule.map((point) => point.time),
+        rowIndex,
+        value,
+      ),
+    [schedule],
   );
 
   const columns: GridColumn<ScheduleRow>[] = useMemo(
@@ -759,7 +737,7 @@ const ScheduleGrid = ({
         emptyValue: 0,
         isReadOnly: (rowIndex) => rowIndex === 0,
         validate: isTimeInSequence,
-        commitInvalidValues,
+        commitInvalidValues: true,
       }),
       floatColumn("target", {
         header: valueHeader,
@@ -768,12 +746,12 @@ const ScheduleGrid = ({
           ? {
               validate: (value: number) => validate(value),
               required: true,
-              commitInvalidValues,
+              commitInvalidValues: true,
             }
           : { emptyValue: 0 }),
       }),
     ],
-    [translate, isTimeInSequence, valueHeader, validate, commitInvalidValues],
+    [translate, isTimeInSequence, valueHeader, validate],
   );
 
   const nextRowAfter = (row: ScheduleRow): ScheduleRow => ({

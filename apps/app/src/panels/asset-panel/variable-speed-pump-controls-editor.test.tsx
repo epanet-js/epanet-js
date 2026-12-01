@@ -11,7 +11,6 @@ import {
 } from "@epanet-js/hydraulic-model";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import { highlightsAtom } from "src/state/highlights";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   VariableSpeedPumpControlsEditor,
   VariableSpeedPumpTargets,
@@ -173,10 +172,6 @@ const HOURLY_SCHEDULE = [
 ];
 
 describe("VariableSpeedPumpControlsEditor", () => {
-  beforeEach(() => {
-    stubFeatureOff("FLAG_MODEL_VALIDATIONS");
-  });
-
   describe("pressure target", () => {
     it("becomes a level target when a tank is chosen", () => {
       const onChange = renderEditor(aPressureTarget());
@@ -262,22 +257,6 @@ describe("VariableSpeedPumpControlsEditor", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("keeps an on level above the off level out of the control", () => {
-      const onChange = renderEditor(aLevelTarget({ tankLevels: T1_LEVELS }));
-
-      enterValue("On below (m)", "6");
-      expect(onChange).not.toHaveBeenCalled();
-      expect(
-        screen.getByText(/On level must be below the off level/),
-      ).toBeInTheDocument();
-
-      enterValue("On below (m)", "2");
-      expect(lastControl(onChange).tankLevels).toEqual({
-        ...T1_LEVELS,
-        onLevel: 2,
-      });
-    });
-
     it("waits for a tank to be chosen on a flow target", () => {
       const onChange = renderEditor(aFlowTarget());
 
@@ -349,114 +328,80 @@ describe("VariableSpeedPumpControlsEditor", () => {
         screen.getByText("Min speed must not be above max speed."),
       ).toBeInTheDocument();
     });
-
-    it("keeps an out-of-order schedule time out of the control", async () => {
-      const user = userEvent.setup();
-      const onChange = renderEditor(
-        aPressureTarget({ schedule: HOURLY_SCHEDULE }),
-      );
-
-      await enterScheduleValue(user, 1, 0, "3:00");
-
-      expect(onChange).not.toHaveBeenCalled();
-    });
-
-    it("keeps a pressure target of zero out of the control", () => {
-      const onChange = renderEditor(aPressureTarget({ target: 30 }));
-
-      enterValue("Pressure (m)", "0");
-
-      expect(onChange).not.toHaveBeenCalled();
-    });
-
-    it("keeps a negative min speed and a zero max speed out of the control", () => {
-      const onChange = renderEditor(aPressureTarget());
-
-      enterValue("Min speed", "-1");
-      enterValue("Max speed", "0");
-
-      expect(onChange).not.toHaveBeenCalled();
-    });
   });
 
-  describe("with FLAG_MODEL_VALIDATIONS on", () => {
-    beforeEach(() => {
-      stubFeatureOn("FLAG_MODEL_VALIDATIONS");
+  it("keeps a negative min speed in the control and marks the field", () => {
+    const onChange = renderEditor(aPressureTarget());
+
+    enterValue("Min speed", "-1");
+
+    expect(lastControl(onChange).minSpeed).toBe(-1);
+    expect(screen.getByLabelText("Value for: Min speed")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  it("keeps a pressure target of zero in the control and marks the field", () => {
+    const onChange = renderEditor(aPressureTarget({ target: 30 }));
+
+    enterValue("Pressure (m)", "0");
+
+    expect(lastControl(onChange).target).toBe(0);
+    expect(screen.getByLabelText("Value for: Pressure (m)")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+  });
+
+  it("keeps an out-of-order schedule time in the control and marks the cells", async () => {
+    const user = userEvent.setup();
+    const onChange = renderEditor(
+      aPressureTarget({ schedule: HOURLY_SCHEDULE }),
+    );
+
+    await enterScheduleValue(user, 1, 0, "3:00");
+
+    expect(lastControl(onChange).schedule.map(({ time }) => time)).toEqual([
+      0, 10800, 7200,
+    ]);
+    expect(scheduleCell(1, 0)).toHaveClass("bg-warning-subtle");
+  });
+
+  it("keeps a pressure schedule target of zero in the control and marks the cell", async () => {
+    const user = userEvent.setup();
+    const onChange = renderEditor(
+      aPressureTarget({ schedule: HOURLY_SCHEDULE }),
+    );
+
+    await enterScheduleValue(user, 1, 1, "0");
+
+    expect(lastControl(onChange).schedule[1]).toEqual({
+      time: 3600,
+      target: 0,
     });
+    expect(scheduleCell(1, 1)).toHaveClass("bg-warning-subtle");
+  });
 
-    it("keeps a negative min speed in the control and marks the field", () => {
-      const onChange = renderEditor(aPressureTarget());
+  it("keeps a zero max speed in the control", () => {
+    const onChange = renderEditor(aPressureTarget());
 
-      enterValue("Min speed", "-1");
+    enterValue("Max speed", "0");
 
-      expect(lastControl(onChange).minSpeed).toBe(-1);
-      expect(screen.getByLabelText("Value for: Min speed")).toHaveAttribute(
-        "aria-invalid",
-        "true",
-      );
+    expect(lastControl(onChange).maxSpeed).toBe(0);
+  });
+
+  it("keeps an on level above the off level in the control and warns", () => {
+    const onChange = renderEditor(aLevelTarget({ tankLevels: T1_LEVELS }));
+
+    enterValue("On below (m)", "6");
+
+    expect(lastControl(onChange).tankLevels).toEqual({
+      ...T1_LEVELS,
+      onLevel: 6,
     });
-
-    it("keeps a pressure target of zero in the control and marks the field", () => {
-      const onChange = renderEditor(aPressureTarget({ target: 30 }));
-
-      enterValue("Pressure (m)", "0");
-
-      expect(lastControl(onChange).target).toBe(0);
-      expect(screen.getByLabelText("Value for: Pressure (m)")).toHaveAttribute(
-        "aria-invalid",
-        "true",
-      );
-    });
-
-    it("keeps an out-of-order schedule time in the control and marks the cells", async () => {
-      const user = userEvent.setup();
-      const onChange = renderEditor(
-        aPressureTarget({ schedule: HOURLY_SCHEDULE }),
-      );
-
-      await enterScheduleValue(user, 1, 0, "3:00");
-
-      expect(lastControl(onChange).schedule.map(({ time }) => time)).toEqual([
-        0, 10800, 7200,
-      ]);
-      expect(scheduleCell(1, 0)).toHaveClass("bg-warning-subtle");
-    });
-
-    it("keeps a pressure schedule target of zero in the control and marks the cell", async () => {
-      const user = userEvent.setup();
-      const onChange = renderEditor(
-        aPressureTarget({ schedule: HOURLY_SCHEDULE }),
-      );
-
-      await enterScheduleValue(user, 1, 1, "0");
-
-      expect(lastControl(onChange).schedule[1]).toEqual({
-        time: 3600,
-        target: 0,
-      });
-      expect(scheduleCell(1, 1)).toHaveClass("bg-warning-subtle");
-    });
-
-    it("keeps a zero max speed in the control", () => {
-      const onChange = renderEditor(aPressureTarget());
-
-      enterValue("Max speed", "0");
-
-      expect(lastControl(onChange).maxSpeed).toBe(0);
-    });
-
-    it("keeps an on level above the off level in the control and warns", () => {
-      const onChange = renderEditor(aLevelTarget({ tankLevels: T1_LEVELS }));
-
-      enterValue("On below (m)", "6");
-
-      expect(lastControl(onChange).tankLevels).toEqual({
-        ...T1_LEVELS,
-        onLevel: 6,
-      });
-      expect(
-        screen.getByText(/On level must be below the off level/),
-      ).toBeInTheDocument();
-    });
+    expect(
+      screen.getByText(/On level must be below the off level/),
+    ).toBeInTheDocument();
   });
 });

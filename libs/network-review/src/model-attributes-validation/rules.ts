@@ -987,13 +987,3 @@ export const RULES: Rule[] = [
     message: "disconnected",
   },
 ];
-
-export const RULES_DEPRECATED: Rule[] = RULES.filter(
-  (rule) =>
-    !levelSettingControlRules.includes(rule) &&
-    !variableSpeedControlRules.includes(rule) &&
-    !variableSpeedScheduleRules.includes(rule) &&
-    !timedSettingControlRules.includes(rule) &&
-    !curvePointsRules.includes(rule) &&
-    rule !== materialEntriesValid,
-);
