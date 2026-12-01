@@ -31,7 +31,6 @@ import FeatureEditor from "../feature-editor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { USelection } from "src/selection";
-import { stubFeatureOn } from "src/__helpers__/feature-flags";
 
 describe("AssetPanel", () => {
   describe("with a pipe", () => {
@@ -762,7 +761,6 @@ describe("AssetPanel", () => {
           .build();
 
       it("leaves the setting free by default and locks it when regulation is continuous", async () => {
-        stubFeatureOn("FLAG_PCV_LEVEL_CONTROLS");
         const store = setInitialState({
           hydraulicModel: aPcvModel(),
           selectedAssetId: IDS.V1,

@@ -133,7 +133,6 @@ import {
   PcvControlsEditor,
   type ValveLevelBasedTargets,
 } from "./valve-level-based-controls";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { PumpDefinitionDetails } from "./pump-definition-details";
 import {
   getAttribute,
@@ -2171,11 +2170,9 @@ const ValveEditor = ({
     return null;
   };
 
-  const isPcvLevelControlsOn = useFeatureFlag("FLAG_PCV_LEVEL_CONTROLS");
   const isPrv = valve.kind === "prv";
   const isPcv = valve.kind === "pcv";
-  const showLevelControls = isPcv && isPcvLevelControlsOn;
-  const showControls = isPrv || showLevelControls;
+  const showControls = isPrv || isPcv;
   const valveControl = showControls
     ? getValveControl(hydraulicModel.controlsLookup, valve.id)
     : null;
@@ -2184,20 +2181,18 @@ const ValveEditor = ({
       ? valveControl
       : null;
   const levelOpeningControl =
-    showLevelControls && valveControl?.type === "level-opening"
-      ? valveControl
-      : null;
+    isPcv && valveControl?.type === "level-opening" ? valveControl : null;
   const isSetByControl = flowModulatingControl !== null;
   const isSettingSetByControl =
     isSetByControl || levelOpeningControl?.continuous === true;
   const tanks = useMemo(
     () =>
-      showLevelControls
+      isPcv
         ? [...hydraulicModel.assets.values()].filter(
             (asset): asset is Tank => asset.type === "tank",
           )
         : EMPTY_TANKS,
-    [hydraulicModel.assets, showLevelControls],
+    [hydraulicModel.assets, isPcv],
   );
   const showTargetNode = isPrv;
   const outletNodeId = valve.connections[1] ?? null;
@@ -2480,7 +2475,7 @@ const ValveEditor = ({
         readonly={readonly}
         onPropertyChange={onPropertyChange}
       />
-      {showLevelControls && (
+      {isPcv && (
         <SectionWrapper title={translate("controls.title")} section="controls">
           <PcvControlsEditor
             key={valve.id}
