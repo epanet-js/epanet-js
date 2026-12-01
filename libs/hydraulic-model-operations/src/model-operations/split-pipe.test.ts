@@ -9,6 +9,13 @@ import {
   getLinkVariableSpeedPump,
 } from "@epanet-js/hydraulic-model";
 import { buildTestFactories } from "@epanet-js/hydraulic-model-testing";
+import type { LabelManager } from "@epanet-js/hydraulic-model";
+
+const idsLabelled = (labelManager: LabelManager, label: string): number[] =>
+  labelManager
+    .search(label)
+    .filter((match) => match.label === label)
+    .map((match) => match.id);
 
 describe("splitPipe", () => {
   it("splits a pipe at specified coordinates", () => {
@@ -90,6 +97,55 @@ describe("splitPipe", () => {
     const [pipe1, pipe2] = newPipes;
     expect(pipe1.label).toBe("MainPipe");
     expect(pipe2.label).toBe("MainPipe_1");
+  });
+
+  it("registers the split pipe's label only for the piece that keeps it", () => {
+    const IDS = { J1: 101, J2: 102, P1: 103 } as const;
+    const { assetFactory, labelManager } = buildTestFactories();
+    const hydraulicModel = HydraulicModelBuilder.with({
+      assetFactory,
+      labelManager,
+    })
+      .aNode(IDS.J1, [0, 0])
+      .aNode(IDS.J2, [10, 0])
+      .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2, label: "P1" })
+      .build();
+
+    const { newPipes } = splitPipe(hydraulicModel, {
+      assetFactory,
+      labelManager,
+      lengthUnit: "m",
+      pipe: hydraulicModel.assets.get(IDS.P1) as Pipe,
+      splits: [assetFactory.createJunction({ coordinates: [5, 0] })],
+    });
+
+    expect(idsLabelled(labelManager, "P1")).toEqual([IDS.P1, newPipes[0].id]);
+  });
+
+  it("registers the split pipe's label for none of the pieces a later split replaced", () => {
+    const IDS = { J1: 101, J2: 102, P1: 103 } as const;
+    const { assetFactory, labelManager } = buildTestFactories();
+    const hydraulicModel = HydraulicModelBuilder.with({
+      assetFactory,
+      labelManager,
+    })
+      .aNode(IDS.J1, [0, 0])
+      .aNode(IDS.J2, [10, 0])
+      .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2, label: "P1" })
+      .build();
+
+    const { newPipes } = splitPipe(hydraulicModel, {
+      assetFactory,
+      labelManager,
+      lengthUnit: "m",
+      pipe: hydraulicModel.assets.get(IDS.P1) as Pipe,
+      splits: [
+        assetFactory.createJunction({ coordinates: [3, 0] }),
+        assetFactory.createJunction({ coordinates: [7, 0] }),
+      ],
+    });
+
+    expect(idsLabelled(labelManager, "P1")).toEqual([IDS.P1, newPipes[0].id]);
   });
 
   it("handles label collisions correctly", () => {
