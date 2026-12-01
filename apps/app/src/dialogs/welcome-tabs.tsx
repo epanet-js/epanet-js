@@ -179,7 +179,7 @@ const WelcomeNav = ({
 };
 
 const navItemClasses =
-  "min-h-8 w-full flex items-center gap-2 px-2 py-1.5 rounded-base text-size-base font-medium text-left [&>svg]:shrink-0";
+  "min-h-8 w-full flex items-start gap-2 px-2 py-1.5 rounded-base text-size-base font-medium text-left [&>svg]:shrink-0 [&>svg]:mt-0.5";
 
 const NavItem = ({
   isCurrent = false,
