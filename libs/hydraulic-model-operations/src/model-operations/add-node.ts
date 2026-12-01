@@ -24,6 +24,7 @@ type InputData = {
   nodeType: NodeType;
   coordinates: Position;
   elevation?: number | null;
+  label?: string;
   pipeIdsToSplit?: AssetId[];
   lengthUnit: Unit;
   assetFactory: AssetFactory;
@@ -48,6 +49,7 @@ const planAddition = (
     nodeType,
     coordinates,
     elevation = 0,
+    label,
     pipeIdsToSplit,
     lengthUnit,
     assetFactory,
@@ -61,13 +63,12 @@ const planAddition = (
 
   const isActive = getInheritedActiveTopologyStatus(hydraulicModel, pipeIds);
 
-  const node = createNode(
-    assetFactory,
-    nodeType,
+  const node = createNode(assetFactory, nodeType, {
     coordinates,
     elevation,
+    label,
     isActive,
-  );
+  });
   addMissingLabel(labelManager, node);
 
   const splitResults = pipeIds.map((pipeId) => {
@@ -98,29 +99,20 @@ const planAddition = (
 const createNode = (
   assetFactory: AssetFactory,
   nodeType: NodeType,
-  coordinates: Position,
-  elevation: number | null,
-  isActive: boolean,
+  data: {
+    coordinates: Position;
+    elevation: number | null;
+    label?: string;
+    isActive: boolean;
+  },
 ): NodeAsset => {
   switch (nodeType) {
     case "junction":
-      return assetFactory.createJunction({
-        coordinates,
-        elevation,
-        isActive,
-      });
+      return assetFactory.createJunction(data);
     case "reservoir":
-      return assetFactory.createReservoir({
-        coordinates,
-        elevation,
-        isActive,
-      });
+      return assetFactory.createReservoir(data);
     case "tank":
-      return assetFactory.createTank({
-        coordinates,
-        elevation,
-        isActive,
-      });
+      return assetFactory.createTank(data);
     default:
       throw new Error(`Unsupported node type: ${nodeType as string}`);
   }

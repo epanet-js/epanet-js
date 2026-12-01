@@ -25,6 +25,7 @@ const add = (
     nodeType: NodeType;
     coordinates: [number, number];
     elevation?: number | null;
+    label?: string;
     pipeIdsToSplit?: AssetId[];
   },
 ) => {
@@ -97,6 +98,30 @@ describe("addNode", () => {
       expect(junction.elevation).toBe(100);
       expect(junction.label).toBe("J1");
       expect(junction.isActive).toBe(true);
+    });
+
+    it("adds a junction with the label it is given, leaving the generated labels alone", () => {
+      const { builder, ...factories } = setUp();
+      const model = builder.build();
+
+      const named = createdNode(
+        model,
+        add(model, factories, {
+          nodeType: "junction",
+          coordinates: [10, 10],
+          label: "HYD-12",
+        }),
+      );
+      const generated = createdNode(
+        model,
+        add(model, factories, { nodeType: "junction", coordinates: [20, 20] }),
+      );
+
+      expect(named.label).toBe("HYD-12");
+      expect(factories.labelManager.getIdByLabel("HYD-12", "junction")).toBe(
+        named.id,
+      );
+      expect(generated.label).toBe("J1");
     });
 
     it("adds a reservoir with specified elevation", () => {

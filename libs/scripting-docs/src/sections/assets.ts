@@ -309,6 +309,31 @@ console.log(\`Deleted \${short.length} pipes\`);`,
       candidate: "topology",
     }),
     memberOf("Network")({
+      name: "addJunction",
+      signature:
+        "addJunction(position: Position, options: { elevation: number | null; label?: string }): Junction",
+      summary:
+        "Adds a junction at a position, as drawing one in the app does, and returns it.",
+      description: [
+        "The junction takes `label` when given, and otherwise the next free label, which a given label leaves free. It has no links, demands or other attributes; set them on the junction it returns. It is not connected to anything: a junction dropped on a pipe does not split it.",
+        "`elevation` is in `units.elevation`; `null` leaves it blank, as the app does when it has no elevation for the position. To use the ground elevation, look it up first with `network.elevationsAt` and pass each value as it comes back.",
+        "The junction joins the network's lists, lookups and spatial queries straight away, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `position` is not a `[lng, lat]` position, `options.elevation` is not a number or `null`, or `options.label` is not a valid name or a node has it already.",
+      ],
+      examples: [
+        {
+          title: "Junctions at the ground elevation",
+          code: `const positions = [[-4.2, 40.1], [-4.21, 40.1]];
+const ground = await network.elevationsAt(positions);
+const added = positions.map((position, i) => network.addJunction(position, { elevation: ground[i] }));
+console.log(added.map((j) => [j.label, j.elevation].join(": ")).join(", "));`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
       name: "mergeNodes",
       signature: "mergeNodes(source: NodeAsset, target: NodeAsset): NodeAsset",
       summary:
