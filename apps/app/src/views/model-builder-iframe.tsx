@@ -208,19 +208,18 @@ export const ModelBuilderFrame = ({
     );
   }, [access]);
 
+  const builderUser = useMemo(
+    () =>
+      user.id ? { id: user.id, email: user.email, plan: user.plan } : null,
+    [user.id, user.email, user.plan],
+  );
+
   const sendUser = useCallback(() => {
     iframeRef.current?.contentWindow?.postMessage(
-      {
-        type: "userChanged",
-        data: {
-          user: user.id
-            ? { id: user.id, email: user.email, plan: user.plan }
-            : null,
-        },
-      },
+      { type: "userChanged", data: { user: builderUser } },
       new URL(modelBuilderUrl).origin,
     );
-  }, [user.id, user.email, user.plan]);
+  }, [builderUser]);
 
   useEffect(() => {
     sendLocale();
@@ -249,7 +248,10 @@ export const ModelBuilderFrame = ({
 
       if (message.type === "ready") {
         iframeRef.current?.contentWindow?.postMessage(
-          { type: "init", data: { start: start ?? null } },
+          {
+            type: "init",
+            data: { start: start ?? null, access, user: builderUser, locale },
+          },
           new URL(modelBuilderUrl).origin,
         );
         if (start) onStartSent?.();
@@ -296,6 +298,9 @@ export const ModelBuilderFrame = ({
     start,
     onStartSent,
     onStartBuild,
+    access,
+    builderUser,
+    locale,
   ]);
 
   return (
