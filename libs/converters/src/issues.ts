@@ -13,6 +13,7 @@ export const issueCodes = [
   "nodeElevationUnresolved",
   "junctionDemandPatternUnreadable",
   "customerPointDemandPatternUnreadable",
+  "customerPointConnectionUnresolved",
   "tankHydraulicsMissing",
   "tankVolumeCurveUnsupported",
   "linkIdentifierMissing",

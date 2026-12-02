@@ -146,11 +146,18 @@ export type SelectionSetData = {
   linkRefs: string[];
 };
 
+export type CustomerPointConnectionData = {
+  pipeRef: string;
+  nodeRef: string;
+  snapPoint?: Position;
+};
+
 export type CustomerPointData = {
   ref: string;
   label?: string;
   coordinates: Position;
   demands?: DemandData[];
+  connection?: CustomerPointConnectionData;
   customAttributes?: CustomAttributeValues;
 };
 

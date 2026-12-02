@@ -30,6 +30,8 @@
       "junctionDemandPatternUnreadable_other": "{{count}} Junctions have demands whose patterns could not be read, so those demands were not imported",
       "customerPointDemandPatternUnreadable_one": "1 Customer point has a demand whose pattern could not be read, so the demand was not imported",
       "customerPointDemandPatternUnreadable_other": "{{count}} Customer points have demands whose patterns could not be read, so those demands were not imported",
+      "customerPointConnectionUnresolved_one": "1 Customer point names a pipe or a node it could not be connected to, so it was imported unconnected",
+      "customerPointConnectionUnresolved_other": "{{count}} Customer points name a pipe or a node they could not be connected to, so they were imported unconnected",
       "tankHydraulicsMissing_one": "1 Tank had no hydraulic data, so its levels and diameter were left blank",
       "tankHydraulicsMissing_other": "{{count}} Tanks had no hydraulic data, so their levels and diameter were left blank",
       "tankVolumeCurveUnsupported_one": "1 Tank names a volume curve with no points, so it was imported without one",

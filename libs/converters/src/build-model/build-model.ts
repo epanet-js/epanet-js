@@ -10,6 +10,7 @@ import type {
   TimedSettingControlData,
   VariableSpeedPumpControlData,
   CurvePointData,
+  CustomerPointConnectionData,
   CustomerPointData,
   DemandData,
   JunctionData,
@@ -62,6 +63,7 @@ import {
   CustomAttribute,
   CustomAttributeAssetType,
   CustomerPointFactory,
+  type CustomerPointConnection,
   CustomAttributesDefinition,
   FlowModulatingValveControl,
   LevelOpeningControl,
@@ -237,7 +239,9 @@ export const buildModel = (
     );
   }
 
-  addCustomerPoints(hydraulicModel, network.customerPoints, {
+  addCustomerPoints(hydraulicModel, network.customerPoints, issues, {
+    nodeIdByRef: linkContext.nodeIdByRef,
+    linkIdByRef: linkContext.linkIdByRef,
     customerPointFactory: factories.customerPointFactory,
     labelManager,
     labelMaxLength,
@@ -474,7 +478,29 @@ const demandsOf = (
     };
   });
 
+const customerPointConnectionOf = (
+  { pipeRef, nodeRef, snapPoint }: CustomerPointConnectionData,
+  hydraulicModel: HydraulicModel,
+  { linkIdByRef, nodeIdByRef, toWgs84 }: CustomerPointContext,
+): CustomerPointConnection | undefined => {
+  const pipeId = linkIdByRef.get(pipeRef);
+  const node = nodeIdByRef.get(nodeRef);
+  if (pipeId === undefined || node === undefined) return undefined;
+
+  const isPipe = hydraulicModel.assets.get(pipeId)?.type === "pipe";
+  const isJunction = hydraulicModel.assets.get(node.id)?.type === "junction";
+  if (!isPipe || !isJunction) return undefined;
+
+  return {
+    pipeId,
+    junctionId: node.id,
+    snapPoint: snapPoint === undefined ? node.coordinates : toWgs84(snapPoint),
+  };
+};
+
 type CustomerPointContext = {
+  nodeIdByRef: Map<string, BuiltNode>;
+  linkIdByRef: Map<string, AssetId>;
   customerPointFactory: CustomerPointFactory;
   labelManager: LabelManager;
   labelMaxLength?: number;
@@ -487,6 +513,7 @@ type CustomerPointContext = {
 const addCustomerPoints = (
   hydraulicModel: HydraulicModel,
   customerPoints: CustomerPointData[],
+  issues: IssueCollector,
   context: CustomerPointContext,
 ) => {
   const customAttributeIds = context.customAttributeIds.get("customerPoint");
@@ -508,6 +535,25 @@ const addCustomerPoints = (
     );
     for (const [id, value] of Object.entries(values ?? {})) {
       customerPoint.setProperty(id, value);
+    }
+
+    if (customerPointData.connection !== undefined) {
+      const connection = customerPointConnectionOf(
+        customerPointData.connection,
+        hydraulicModel,
+        context,
+      );
+      if (connection === undefined) {
+        issues.add({
+          code: "customerPointConnectionUnresolved",
+          severity: "warning",
+          ref: customerPointData.ref,
+          label: customerPoint.label,
+        });
+      } else {
+        customerPoint.connect(connection);
+        hydraulicModel.customerPointsLookup.addConnection(customerPoint);
+      }
     }
 
     hydraulicModel.customerPoints.set(customerPoint.id, customerPoint);
