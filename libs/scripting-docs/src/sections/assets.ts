@@ -88,8 +88,8 @@ const RESULTS_TYPES: TypeDef[] = [
   resultsType(
     "PipeResults",
     "pipe",
-    'flow: number;\n  velocity: number;\n  headloss: number;\n  unitHeadloss: number;\n  status: "open" | "closed";',
-    '"flow" | "velocity" | "headloss" | "unitHeadloss"',
+    'flow: number;\n  velocity: number;\n  headloss: number;\n  unitHeadloss: number;\n  leakage: number;\n  status: "open" | "closed";',
+    '"flow" | "velocity" | "headloss" | "unitHeadloss" | "leakage"',
     "",
     "A pipe's simulation results at one timestep.",
     [["status", '"open" | "closed"']],
@@ -180,7 +180,7 @@ const tankResults = resultsOf(
 const pipeResults = resultsOf(
   "Pipe",
   "pipe",
-  `Values are in \`network.units[name]\`. ${FLOW_DIRECTION}`,
+  `Values are in \`network.units[name]\`, except \`leakage\`, which is in \`units.flow\`: the flow lost through the pipe's leaks, \`0\` when it has none. ${FLOW_DIRECTION}`,
   `const closed = network.pipes.filter((pipe) => pipe.results?.status === "closed");
 console.log(closed.length, "pipes closed at the selected timestep");
 const flows = network.getLink("P1").results?.series("flow") ?? [];
@@ -598,6 +598,16 @@ console.log(pump.startNode.label, pump.endNode.label);`,
       "Where `appliedRoughness` came from.",
     ),
     pipe("minorLoss", "number | null", "The minor loss coefficient."),
+    pipe(
+      "leakArea",
+      "number | null",
+      "The area of leak openings, in mm² per 100 m of pipe (per 100 ft with US units). `null` or `0` is no leak.",
+    ),
+    pipe(
+      "leakExpansion",
+      "number | null",
+      "How much the leak area grows per unit of pressure head, in mm² per m of head (per ft with US units). `null` or `0` keeps it fixed.",
+    ),
     pipe("status", '"open" | "closed" | "cv"', "The initial status."),
     pipe("material", "string | null", "The pipe's material."),
     pipe("year", "number | null", "The year the pipe was installed."),
@@ -1196,6 +1206,10 @@ const EDITS_BEFORE = new Map<Member, Member[]>([
   roughness?: number | null;
   /** ${CLEARS} */
   minorLoss?: number | null;
+  /** in mm² per 100 m of pipe (100 ft with US units); ${CLEARS} */
+  leakArea?: number | null;
+  /** in mm² per m of head (ft with US units); ${CLEARS} */
+  leakExpansion?: number | null;
   status?: "open" | "closed" | "cv";
   /** ${CLEARS} */
   bulkReactionCoeff?: number | null;
