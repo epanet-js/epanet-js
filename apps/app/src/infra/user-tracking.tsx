@@ -468,14 +468,16 @@ type DownloadErrorSeen = {
   name: "downloadError.seen";
 };
 
+export type NewModelSource = "welcome" | "toolbar" | "shortcut";
+
 type NewModelStarted = {
   name: "newModel.started";
-  source: string;
+  source: NewModelSource;
 };
 
 type NewModelCompleted = {
   name: "newModel.completed";
-  source: "welcome" | "dialog";
+  source: NewModelSource;
   units: keyof Presets;
   headlossFormula: HeadlossFormula;
   location: string;

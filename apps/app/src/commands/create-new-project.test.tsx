@@ -147,7 +147,7 @@ describe("create new project", () => {
     return (
       <button
         aria-label="createNew"
-        onClick={() => createNew({ source: "test" })}
+        onClick={() => createNew({ source: "toolbar" })}
       >
         Create new
       </button>

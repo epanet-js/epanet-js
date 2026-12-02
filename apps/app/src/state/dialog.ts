@@ -8,6 +8,7 @@ import type { BBox, FeatureCollection } from "geojson";
 import type { Proj4Projection, Projection } from "@epanet-js/projections";
 import type { ElevationFetchStatus } from "src/lib/elevations";
 import type { RebuildPhase } from "src/lib/db";
+import type { NewModelSource } from "src/infra/user-tracking";
 
 export type InvalidFilesErrorDialogState = {
   type: "invalidFilesError";
@@ -391,7 +392,7 @@ export type DialogState =
       type: "cheatsheet";
     }
   | UnsavedChangesDialogState
-  | { type: "createNew" }
+  | { type: "createNew"; source: NewModelSource }
   | SimulationSummaryState
   | SimulationReportDialogState
   | SimulationOutOfMemoryDialogState

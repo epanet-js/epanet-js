@@ -29,7 +29,7 @@ import {
   gridPreviewAtom,
   isUnprojectedAtom,
 } from "src/state/map-projection";
-import { useUserTracking } from "src/infra/user-tracking";
+import { useUserTracking, type NewModelSource } from "src/infra/user-tracking";
 import { MapContext } from "src/map/map-context";
 import { MapEngine } from "@epanet-js/map";
 import {
@@ -65,7 +65,7 @@ export const NewProjectForm = ({
   onSubmittingChange,
   confirmBeforeCreate,
 }: {
-  source: "welcome" | "dialog";
+  source: NewModelSource;
   formRef: RefObject<HTMLFormElement>;
   onSubmittingChange?: (isSubmitting: boolean) => void;
   confirmBeforeCreate?: (create: () => void) => void;

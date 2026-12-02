@@ -5,9 +5,10 @@ import {
   SimpleDialogActions,
 } from "../components/dialog";
 import { useTranslate } from "src/hooks/use-translate";
+import type { NewModelSource } from "src/infra/user-tracking";
 import { NewProjectForm } from "./new-project-form";
 
-export const CreateNew = () => {
+export const CreateNew = ({ source }: { source: NewModelSource }) => {
   const translate = useTranslate();
   const { closeDialog } = useDialogState();
   const formRef = useRef<HTMLFormElement>(null);
@@ -30,7 +31,7 @@ export const CreateNew = () => {
     >
       <div className="p-4">
         <NewProjectForm
-          source="dialog"
+          source={source}
           formRef={formRef}
           onSubmittingChange={setIsSubmitting}
         />

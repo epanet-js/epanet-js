@@ -186,7 +186,7 @@ export const Dialogs = memo(function Dialogs() {
   }
 
   if (dialog.type === "createNew") {
-    return <CreateNewDialog />;
+    return <CreateNewDialog source={dialog.source} />;
   }
   if (dialog.type === "simulationReport") {
     return <SimulationReportDialog />;
