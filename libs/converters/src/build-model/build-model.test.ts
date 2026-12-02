@@ -12,7 +12,11 @@ import type {
   ValveData,
   VariableSpeedPumpControlData,
 } from "../network-data";
-import { WGS84, type Proj4Projection } from "@epanet-js/projections";
+import {
+  WGS84,
+  createProjectionMapper,
+  type Proj4Projection,
+} from "@epanet-js/projections";
 import type {
   FlowModulatingValveControl,
   LevelSettingControl,
@@ -148,6 +152,33 @@ describe("build model from network data", () => {
     );
 
     expect(projectSettings.projection).toEqual(WGS84);
+  });
+
+  it("places coordinates on a grid round their centre when the source is xy-grid", () => {
+    const { hydraulicModel, projectSettings } = buildModel(
+      aNetwork({
+        junctions: [
+          aJunction({ ref: "1", label: "J1", coordinates: [300000, 700000] }),
+          aJunction({ ref: "2", label: "J2", coordinates: [300200, 700100] }),
+        ],
+        crs: { type: "xy-grid" },
+      }),
+      { projections: aCatalogue() },
+    );
+
+    expect(projectSettings.projection).toEqual({
+      type: "xy-grid",
+      id: "xy-grid",
+      name: "XY Grid",
+      centroid: [300100, 700050],
+    });
+    const { toSource } = createProjectionMapper(projectSettings.projection);
+    const first = getByLabel(hydraulicModel.assets, "J1") as Junction;
+    const second = getByLabel(hydraulicModel.assets, "J2") as Junction;
+    expect(first.coordinates[0]).toBeCloseTo(-second.coordinates[0], 10);
+    expect(Math.abs(first.coordinates[0])).toBeLessThan(0.01);
+    expect(toSource(first.coordinates)[0]).toBeCloseTo(300000, 6);
+    expect(toSource(first.coordinates)[1]).toBeCloseTo(700000, 6);
   });
 
   it("saves the original projection without reprojecting coordinates by it", () => {

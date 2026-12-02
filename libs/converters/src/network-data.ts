@@ -25,7 +25,10 @@ export type SourceUnits = {
   customerDemand?: FlowUnit;
 };
 
-export type SourceCrs = { type: "epsg"; code: number } | { type: "unknown" };
+export type SourceCrs =
+  | { type: "epsg"; code: number }
+  | { type: "xy-grid" }
+  | { type: "unknown" };
 
 export type CustomAttributeType = "text" | "number";
 

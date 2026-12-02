@@ -19,7 +19,6 @@ import type {
   PipeData,
   PumpData,
   ReservoirData,
-  SourceCrs,
   TankData,
   ValveData,
   ZoneData,
@@ -91,6 +90,7 @@ import {
 import { convertTo, type FlowUnit, type Unit } from "@epanet-js/quantity";
 import {
   WGS84,
+  computeCentroid,
   createProjectionMapper,
   findProjectionByCode,
   type Proj4Projection,
@@ -153,7 +153,7 @@ export const buildModel = (
   });
 
   const issues = new IssueCollector();
-  const sourceProjection = resolveProjection(network.crs, projections);
+  const sourceProjection = resolveProjection(network, projections);
   const { toWgs84 } = createProjectionMapper(sourceProjection);
 
   const patternIdByRef = addPatterns(hydraulicModel, network, {
@@ -381,12 +381,33 @@ const reprojectZones = (
   }));
 
 const resolveProjection = (
-  crs: SourceCrs,
+  network: NetworkData,
   projections: Map<string, Proj4Projection>,
 ): Projection => {
+  const { crs } = network;
+  if (crs.type === "xy-grid") return xyGridAround(network);
   if (crs.type !== "epsg") return WGS84;
 
   return findProjectionByCode(String(crs.code), projections) ?? WGS84;
+};
+
+const xyGridAround = (network: NetworkData): Projection => {
+  const positions: Position[] = [];
+  for (const nodes of [network.junctions, network.reservoirs, network.tanks]) {
+    for (const node of nodes) positions.push(node.coordinates);
+  }
+  for (const links of [network.pipes, network.pumps, network.valves]) {
+    for (const link of links) {
+      for (const vertex of link.vertices ?? []) positions.push(vertex);
+    }
+  }
+
+  return {
+    type: "xy-grid",
+    id: "xy-grid",
+    name: "XY Grid",
+    centroid: computeCentroid(positions),
+  };
 };
 
 type BuiltNode = { id: AssetId; coordinates: Position };
