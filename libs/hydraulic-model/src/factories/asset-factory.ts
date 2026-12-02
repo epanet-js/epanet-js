@@ -26,8 +26,8 @@ export type PipeBuildData = {
   coordinates?: Position[];
   connections?: LinkConnections;
   initialStatus?: PipeStatus;
-  diameter?: number;
-  roughness?: number;
+  diameter?: number | null;
+  roughness?: number | null;
   minorLoss?: number;
   length?: number;
   bulkReactionCoeff?: number;

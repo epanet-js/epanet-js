@@ -343,6 +343,7 @@ export const useRunScript = () => {
         candidate,
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
+        pipeDefaults: pipeDefaultsOf(store.get(projectSettingsAtom)),
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
         fetchElevations: (positions) =>
           fetchElevations(positions.map(([lng, lat]) => ({ lng, lat }))),
@@ -600,6 +601,11 @@ const scriptSimulationOf = (
   energyGlobalPatternId: settings.energyGlobalPatternId,
   energyDemandCharge: settings.energyDemandCharge,
   statusReport: settings.statusReport,
+});
+
+const pipeDefaultsOf = ({ defaults }: ProjectSettings) => ({
+  diameter: defaults.pipe.diameter ?? null,
+  roughness: defaults.pipe.roughness ?? null,
 });
 
 const unitSystemOf = (units: ProjectSettings["units"]): string => {

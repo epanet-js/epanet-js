@@ -185,6 +185,7 @@ export type Scripting = {
     isDeleteZoneOn: boolean;
     candidate: DocsCandidate | null;
     editsBlockedReason: string | null;
+    pipeDefaults: { diameter: number | null; roughness: number | null };
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
     fetchElevations: (
       positions: [number, number][],
