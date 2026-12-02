@@ -62,12 +62,12 @@ export type PumpBuildData = {
 export type ValveBuildData = {
   id?: AssetId;
   label?: string;
-  diameter?: number;
+  diameter?: number | null;
   minorLoss?: number;
   coordinates?: Position[];
   connections?: LinkConnections;
   kind?: ValveKind;
-  setting?: number;
+  setting?: number | null;
   initialStatus?: ValveStatus;
   isActive?: boolean;
   curveId?: CurveId;

@@ -439,6 +439,34 @@ console.log(pump.label, pump.startNode.label, pump.endNode.label);`,
       candidate: "topology",
     }),
     memberOf("Network")({
+      name: "addValve",
+      signature:
+        'addValve(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; kind?: "prv" | "psv" | "fcv" | "pbv" | "tcv" | "gpv" | "pcv"; setting?: number | null; diameter?: number | null }): Valve',
+      summary:
+        "Adds a valve from one node to another, as drawing one in the app does, and returns it. For a prv, psv or fcv, `from` to `to` is the direction of the flow it controls.",
+      description: [
+        "`vertices` and `label` work as on `network.addPipe`. `kind` defaults to a tcv, as when the app draws a valve. `setting` is read in the kind's unit, as with `set`, and `diameter` is in `units.diameter`; either left out or `null` is blank, and `network.validate()` reports it until it is set.",
+        "The valve is active. Set its status, minor loss, curve and target node on the valve it returns. An inactive node at either end becomes active, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `kind` is not a valve kind, `setting` or `diameter` is not a number or `null`, or `label` is not a valid name or a link has it already.",
+      ],
+      examples: [
+        {
+          title: "A PRV on a pipe",
+          code: `const pipe = network.getLink("P1");
+const { diameter } = pipe;
+const [upstream, downstream] = [0.45, 0.55].map((f) => network.addJunction(pipe.pointAt(pipe.geometryLength * f), { elevation: null }));
+const [, rest] = pipe.split(upstream);
+const [middle] = rest.split(downstream);
+middle.delete();
+const prv = network.addValve(upstream, downstream, { kind: "prv", setting: 40, diameter });
+console.log(prv.label, prv.kind, prv.setting);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
       name: "mergeNodes",
       signature: "mergeNodes(source: NodeAsset, target: NodeAsset): NodeAsset",
       summary:
