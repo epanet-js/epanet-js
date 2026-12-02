@@ -106,6 +106,78 @@ describe("EPSResultsReader", () => {
       expect(pipe?.status).toEqual("open");
     });
 
+    it("reads pipe leakage when pipes leak", async () => {
+      const IDS = { R1: 1, J1: 2, J2: 3, P1: 4, P2: 5 } as const;
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aReservoir(IDS.R1, { head: 100 })
+        .aJunction(IDS.J1, { elevation: 0 })
+        .aJunction(IDS.J2, { elevation: 0 })
+        .aJunctionDemand(IDS.J2, [{ baseDemand: 10 }])
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.R1,
+          endNodeId: IDS.J1,
+          length: 1000,
+          diameter: 300,
+          roughness: 130,
+          leakArea: 10,
+          leakExpansion: 0.1,
+        })
+        .aPipe(IDS.P2, {
+          startNodeId: IDS.J1,
+          endNodeId: IDS.J2,
+          length: 1000,
+          diameter: 300,
+          roughness: 130,
+        })
+        .build();
+      const inp = buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: defaultSimulationSettings,
+      });
+
+      const testAppId = "test-pipe-leakage";
+      const { status } = await runSimulation(inp, testAppId);
+      expect(status).toEqual("success");
+
+      const storage = new InMemoryStorage(testAppId);
+      const reader = new EPSResultsReader(storage);
+      await reader.initialize();
+
+      const resultsReader = await reader.getResultsForTimestep(0);
+      expect(resultsReader.getPipe(IDS.P1)?.leakage).toBeGreaterThan(0);
+      expect(resultsReader.getPipe(IDS.P2)?.leakage).toEqual(0);
+    });
+
+    it("has no pipe leakage when no pipe leaks", async () => {
+      const IDS = { R1: 1, J1: 2, P1: 3 } as const;
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aReservoir(IDS.R1, { head: 100 })
+        .aJunction(IDS.J1, { elevation: 0 })
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.R1,
+          endNodeId: IDS.J1,
+          length: 1000,
+          diameter: 300,
+          roughness: 130,
+        })
+        .build();
+      const inp = buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: defaultSimulationSettings,
+      });
+
+      const testAppId = "test-pipe-no-leakage";
+      const { status } = await runSimulation(inp, testAppId);
+      expect(status).toEqual("success");
+
+      const storage = new InMemoryStorage(testAppId);
+      const reader = new EPSResultsReader(storage);
+      await reader.initialize();
+
+      const resultsReader = await reader.getResultsForTimestep(0);
+      expect(resultsReader.getPipe(IDS.P1)?.leakage).toBeNull();
+    });
+
     it("reads multiple timesteps correctly", async () => {
       const IDS = { R1: 1, J1: 2, P1: 3 } as const;
       const hydraulicModel = HydraulicModelBuilder.with()

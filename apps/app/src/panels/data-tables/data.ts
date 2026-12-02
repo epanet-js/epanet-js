@@ -217,6 +217,7 @@ function buildSimRow(
         sim_velocity: sim?.velocity ?? null,
         sim_headloss: sim?.headloss ?? null,
         sim_unitHeadloss: sim?.unitHeadloss ?? null,
+        sim_leakage: sim ? (sim.leakage ?? 0) : null,
         sim_status: sim?.status ? translate(`pipe.${sim.status}`) : "",
         ...qualityFields(sim),
       };

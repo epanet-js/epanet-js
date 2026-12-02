@@ -204,6 +204,7 @@ type SimColsArgs = [
   translateUnit: TranslateUnitFn,
   formatting: FormattingSpec,
   qualityType: QualityAnalysisType,
+  isLeakageOn: boolean,
 ];
 
 function makeSimColHelpers(
@@ -279,6 +280,7 @@ function buildSimColumns(
     translateUnit,
     formatting,
     qualityType,
+    isLeakageOn,
   ]: SimColsArgs
 ): GridColumn<AssetRow>[] {
   const { simNumericValue, simTextValue, qualityCols } = makeSimColHelpers(
@@ -345,6 +347,9 @@ function buildSimColumns(
           units.unitHeadloss,
           "unitHeadloss",
         ),
+        ...(isLeakageOn
+          ? [simNumericValue("sim_leakage", "Leakage", units.flow, "flow")]
+          : []),
         simTextValue("sim_status", translate("actualStatus")),
         ...qualityCols(),
       ];
@@ -783,6 +788,7 @@ function _buildColumns(
         translateUnit,
         formatting,
         qualityType,
+        isLeakageOn,
       )
     : [];
 

@@ -19,6 +19,7 @@ import {
   TANK_VOLUMES_KEY,
   PUMP_STATUS_KEY,
   NODE_STATS_KEY,
+  LINK_LEAKAGE_KEY,
 } from "../results-store";
 
 export type EPSSimulationResult = {
@@ -41,6 +42,10 @@ export type ProgressCallback = (progress: SimulationProgress) => void;
 export type EngineProgressCallback = (
   progress: SimulationProgress,
 ) => boolean | void | Promise<boolean | void>;
+
+const LEAK_AREA = 26 as LinkProperty;
+const LEAK_EXPANSION = 27 as LinkProperty;
+const LINK_LEAKAGE = 28 as LinkProperty;
 
 let sharedWorkspace: Workspace | null = null;
 
@@ -183,6 +188,7 @@ export const runSimulation = async (
       await store.save(TANK_VOLUMES_KEY, missingDataAccumulator.tankVolumes());
       await store.save(PUMP_STATUS_KEY, missingDataAccumulator.pumpStatus());
       await store.save(NODE_STATS_KEY, missingDataAccumulator.nodeStats());
+      await store.save(LINK_LEAKAGE_KEY, missingDataAccumulator.linkLeakage());
     } catch (error) {
       // The simulation succeeded; only persisting results to the store failed.
       return {
@@ -289,6 +295,8 @@ class MissingSimulationDataAccumulator {
   private pumpIndices: number[] = [];
   private tankVolumesPerTimestep: number[][] = [];
   private pumpStatusPerTimestep: number[][] = [];
+  private hasLeakage = false;
+  private linkLeakagePerTimestep: number[][] = [];
   private readonly _nodeStats: {
     headMin: Float32Array;
     headMax: Float32Array;
@@ -318,6 +326,14 @@ class MissingSimulationDataAccumulator {
       const linkType = model.getLinkType(i);
       if (linkType === LinkType.Pump) {
         this.pumpIndices.push(i);
+      }
+      if (
+        !this.hasLeakage &&
+        (linkType === LinkType.Pipe || linkType === LinkType.CVPipe) &&
+        (model.getLinkValue(i, LEAK_AREA) > 0 ||
+          model.getLinkValue(i, LEAK_EXPANSION) > 0)
+      ) {
+        this.hasLeakage = true;
       }
     }
     this.pumpCount = this.pumpIndices.length;
@@ -359,6 +375,10 @@ class MissingSimulationDataAccumulator {
       }
       this.pumpStatusPerTimestep.push(statuses);
     }
+
+    if (this.hasLeakage) {
+      this.linkLeakagePerTimestep.push(model.getLinkValues(LINK_LEAKAGE));
+    }
   }
 
   tankVolumes(): ArrayBuffer {
@@ -377,6 +397,12 @@ class MissingSimulationDataAccumulator {
       this.pumpStatusPerTimestep.flat(),
     );
     return pumpStatusBinary.buffer;
+  }
+
+  linkLeakage(): ArrayBuffer {
+    if (!this.hasLeakage) return new ArrayBuffer(0);
+
+    return new Float32Array(this.linkLeakagePerTimestep.flat()).buffer;
   }
 
   nodeStats(): ArrayBuffer {

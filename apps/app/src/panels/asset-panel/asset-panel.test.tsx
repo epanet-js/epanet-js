@@ -439,6 +439,27 @@ describe("AssetPanel", () => {
         expect(pipe.leakArea).toBeUndefined();
       });
 
+      it("shows the pipe leakage in the simulation results", async () => {
+        stubFeatureOn("FLAG_LEAKAGE");
+        const IDS = { P1: 1 };
+        const hydraulicModel = HydraulicModelBuilder.with()
+          .aPipe(IDS.P1)
+          .build();
+        const store = setInitialState({
+          hydraulicModel,
+          selectedAssetId: IDS.P1,
+          simulationData: {
+            pipes: { [IDS.P1]: { flow: 20, leakage: 1.2345 } },
+          },
+        });
+
+        renderComponent(store);
+
+        await waitFor(() => {
+          expectTextPropertyDisplayed("leakage (l/s)", "1.235");
+        });
+      });
+
       it("hides the Leakage section when the feature is off", () => {
         stubFeatureOff("FLAG_LEAKAGE");
         const IDS = { PIPE1: 1 };

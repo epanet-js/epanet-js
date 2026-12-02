@@ -785,6 +785,7 @@ const PipeEditor = ({
   const simVelocity = pipeSimulation?.velocity ?? null;
   const simUnitHeadloss = pipeSimulation?.unitHeadloss ?? null;
   const simHeadloss = pipeSimulation?.headloss ?? null;
+  const simLeakage = pipeSimulation ? (pipeSimulation.leakage ?? 0) : null;
   const simulationStatusText = translate(
     pipeStatusLabel(pipeSimulation ?? null),
   );
@@ -1105,6 +1106,16 @@ const PipeEditor = ({
           readOnly={true}
           placeholder={translate("notAvailable")}
         />
+        {isLeakageOn && (
+          <QuantityRow
+            name="leakage"
+            displayName="Leakage"
+            value={simLeakage}
+            unit={units.flow}
+            readOnly={true}
+            placeholder={translate("notAvailable")}
+          />
+        )}
         <TextRow name="actualStatus" value={simulationStatusText} />
         {pipeSimulation?.waterAge != null && (
           <QuantityRow

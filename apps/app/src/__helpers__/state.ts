@@ -274,6 +274,7 @@ export type SimulationData = {
       velocity: number;
       headloss: number;
       unitHeadloss: number;
+      leakage: number | null;
       status: "open" | "closed";
       waterAge: number | null;
       waterTrace: number | null;
@@ -360,6 +361,7 @@ export const createMockResultsReader = (
       velocity: sim.velocity ?? 0,
       headloss: sim.headloss ?? 0,
       unitHeadloss: sim.unitHeadloss ?? 0,
+      leakage: sim.leakage ?? null,
       status: sim.status ?? "open",
       waterAge: sim.waterAge ?? null,
       waterTrace: sim.waterTrace ?? null,
