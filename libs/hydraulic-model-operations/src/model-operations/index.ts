@@ -5,7 +5,7 @@ export type { PropertyChange } from "./change-property";
 export { changeLabel } from "./change-label";
 export { disconnectCustomers } from "./disconnect-customers";
 export { connectCustomers } from "./connect-customers";
-export { addNode } from "./add-node";
+export { addNode, type NodeBuildProperties } from "./add-node";
 export { deleteAssets } from "./delete-assets";
 export { addLink } from "./add-link";
 export { replaceNode } from "./replace-node";

@@ -334,6 +334,44 @@ console.log(added.map((j) => [j.label, j.elevation].join(": ")).join(", "));`,
       candidate: "topology",
     }),
     memberOf("Network")({
+      name: "addReservoir",
+      signature:
+        "addReservoir(position: Position, options: { elevation: number | null; label?: string; head?: number | null }): Reservoir",
+      summary:
+        "Adds a reservoir at a position, as drawing one in the app does, and returns it.",
+      description:
+        "It takes `elevation` and `label` as `network.addJunction` does. `head` is in `units.head`; left out or `null`, it is blank, as when the app draws a reservoir, and `network.validate()` reports it until it is set. The reservoir is not connected to anything; connect it with `network.addPipe` or `pipe.split`.",
+      throws: [
+        "`TypeError` when `position` is not a `[lng, lat]` position, `options` has a key it does not take, `elevation` or `head` is not a number or `null`, or `label` is not a valid name or a node has it already.",
+      ],
+      examples: [
+        {
+          code: `const source = network.addReservoir([-4.2, 40.1], { elevation: 610, head: 640, label: "SOURCE" });
+network.addPipe(source, network.getNode("J1"), { diameter: 400 });`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
+      name: "addTank",
+      signature:
+        "addTank(position: Position, options: { elevation: number | null; label?: string; initialLevel?: number | null; minLevel?: number | null; maxLevel?: number | null; diameter?: number | null }): Tank",
+      summary:
+        "Adds a tank at a position, as drawing one in the app does, and returns it.",
+      description:
+        "It takes `elevation` and `label` as `network.addJunction` does. The levels are in `units.level` above the tank's elevation and the diameter in `units.tankDiameter`; any left out or `null` is blank, as when the app draws a tank, and `network.validate()` reports it until it is set. It does not overflow and is fully mixed. It is not connected to anything; connect it with `network.addPipe` or `pipe.split`.",
+      throws: [
+        "`TypeError` when `position` is not a `[lng, lat]` position, `options` has a key it does not take, `elevation` or a level or the diameter is not a number or `null`, or `label` is not a valid name or a node has it already.",
+      ],
+      examples: [
+        {
+          code: `const tank = network.addTank([-4.21, 40.1], { elevation: 650, initialLevel: 3, minLevel: 1, maxLevel: 6, diameter: 20 });
+console.log(tank.label, network.validate().status);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
       name: "addPipe",
       signature:
         "addPipe(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; diameter?: number | null; roughness?: number | null }): Pipe",

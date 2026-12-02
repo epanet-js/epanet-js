@@ -4,6 +4,8 @@ import {
   Pipe,
   LabelManager,
   AssetFactory,
+  type ReservoirBuildData,
+  type TankBuildData,
 } from "@epanet-js/hydraulic-model";
 import { ModelOperation } from "../model-operation";
 import { Position } from "geojson";
@@ -20,11 +22,15 @@ import {
 
 type NodeType = "junction" | "reservoir" | "tank";
 
+export type NodeBuildProperties = Pick<ReservoirBuildData, "head"> &
+  Pick<TankBuildData, "initialLevel" | "minLevel" | "maxLevel" | "diameter">;
+
 type InputData = {
   nodeType: NodeType;
   coordinates: Position;
   elevation?: number | null;
   label?: string;
+  properties?: NodeBuildProperties;
   pipeIdsToSplit?: AssetId[];
   lengthUnit: Unit;
   assetFactory: AssetFactory;
@@ -50,6 +56,7 @@ const planAddition = (
     coordinates,
     elevation = 0,
     label,
+    properties = {},
     pipeIdsToSplit,
     lengthUnit,
     assetFactory,
@@ -63,12 +70,12 @@ const planAddition = (
 
   const isActive = getInheritedActiveTopologyStatus(hydraulicModel, pipeIds);
 
-  const node = createNode(assetFactory, nodeType, {
-    coordinates,
-    elevation,
-    label,
-    isActive,
-  });
+  const node = createNode(
+    assetFactory,
+    nodeType,
+    { coordinates, elevation, label, isActive },
+    properties,
+  );
   addMissingLabel(labelManager, node);
 
   const splitResults = pipeIds.map((pipeId) => {
@@ -105,14 +112,21 @@ const createNode = (
     label?: string;
     isActive: boolean;
   },
+  { head, initialLevel, minLevel, maxLevel, diameter }: NodeBuildProperties,
 ): NodeAsset => {
   switch (nodeType) {
     case "junction":
       return assetFactory.createJunction(data);
     case "reservoir":
-      return assetFactory.createReservoir(data);
+      return assetFactory.createReservoir({ ...data, head });
     case "tank":
-      return assetFactory.createTank(data);
+      return assetFactory.createTank({
+        ...data,
+        initialLevel,
+        minLevel,
+        maxLevel,
+        diameter,
+      });
     default:
       throw new Error(`Unsupported node type: ${nodeType as string}`);
   }

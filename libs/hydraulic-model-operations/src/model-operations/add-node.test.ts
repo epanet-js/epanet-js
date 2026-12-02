@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNode } from "./add-node";
+import { addNode, type NodeBuildProperties } from "./add-node";
 import {
   HydraulicModelBuilder,
   buildCustomerPoint,
@@ -8,7 +8,13 @@ import { applyOperation } from "../__helpers__/apply-operation";
 import { buildTestFactories } from "@epanet-js/hydraulic-model-testing";
 import type { HydraulicModel } from "@epanet-js/hydraulic-model";
 import type { ChangeSet } from "@epanet-js/change-set";
-import type { AssetId, NodeAsset, Pipe } from "@epanet-js/hydraulic-model";
+import type {
+  AssetId,
+  NodeAsset,
+  Pipe,
+  Reservoir,
+  Tank,
+} from "@epanet-js/hydraulic-model";
 
 type NodeType = "junction" | "reservoir" | "tank";
 
@@ -26,6 +32,7 @@ const add = (
     coordinates: [number, number];
     elevation?: number | null;
     label?: string;
+    properties?: NodeBuildProperties;
     pipeIdsToSplit?: AssetId[];
   },
 ) => {
@@ -159,6 +166,45 @@ describe("addNode", () => {
       expect(tank.coordinates).toEqual([30, 30]);
       expect(tank.elevation).toBe(0);
       expect(tank.label).toBe("T1");
+    });
+  });
+
+  describe("with the properties of its type", () => {
+    it("adds a reservoir with the head it is given", () => {
+      const { builder, ...factories } = setUp();
+      const model = builder.build();
+
+      const reservoir = createdNode(
+        model,
+        add(model, factories, {
+          nodeType: "reservoir",
+          coordinates: [20, 20],
+          elevation: 150,
+          properties: { head: 180 },
+        }),
+      ) as Reservoir;
+
+      expect(reservoir.head).toBe(180);
+      expect(reservoir.elevation).toBe(150);
+    });
+
+    it("adds a tank with the levels and diameter it is given, leaving the rest blank", () => {
+      const { builder, ...factories } = setUp();
+      const model = builder.build();
+
+      const tank = createdNode(
+        model,
+        add(model, factories, {
+          nodeType: "tank",
+          coordinates: [30, 30],
+          properties: { initialLevel: 2, minLevel: 1, maxLevel: 5 },
+        }),
+      ) as Tank;
+
+      expect([tank.initialLevel, tank.minLevel, tank.maxLevel]).toEqual([
+        2, 1, 5,
+      ]);
+      expect(tank.diameter).toBeNull();
     });
   });
 

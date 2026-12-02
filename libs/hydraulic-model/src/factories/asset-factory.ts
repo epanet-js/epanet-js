@@ -77,7 +77,7 @@ export type ReservoirBuildData = {
   id?: AssetId;
   label?: string;
   coordinates?: Position;
-  head?: number;
+  head?: number | null;
   relativeHead?: number;
   elevation?: number | null;
   headPatternId?: PatternId;
@@ -94,11 +94,11 @@ export type TankBuildData = {
   label?: string;
   coordinates?: Position;
   elevation?: number | null;
-  initialLevel?: number;
-  minLevel?: number;
-  maxLevel?: number;
+  initialLevel?: number | null;
+  minLevel?: number | null;
+  maxLevel?: number | null;
   minVolume?: number;
-  diameter?: number;
+  diameter?: number | null;
   overflow?: boolean;
   mixingModel?: TankMixingModel;
   mixingFraction?: number;
