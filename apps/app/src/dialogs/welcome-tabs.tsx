@@ -323,7 +323,7 @@ const RecentsPane = () => {
 
   return (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -m-1 p-1">
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows">
         <div className="md:hidden mb-4">
           <SmallDeviceWarning />
         </div>
@@ -342,7 +342,7 @@ const RecentsPane = () => {
             <Loading />
           </div>
         ) : hasRecentFiles ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-1">
             {recentFiles.map((entry) => (
               <RecentFileCard
                 key={entry.id}
@@ -356,7 +356,7 @@ const RecentsPane = () => {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-6 w-fit">
+          <div className="grid grid-cols-2 gap-6 w-fit p-1">
             {demoModels.map((demo) => (
               <DemoNetworkCard key={demo.name} demoNetwork={demo} />
             ))}
@@ -375,7 +375,7 @@ const NewProjectPane = () => {
 
   return (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -m-1 p-1">
+      <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows">
         <NewProjectForm
           source="welcome"
           formRef={formRef}

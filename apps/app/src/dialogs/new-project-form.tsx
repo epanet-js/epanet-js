@@ -423,7 +423,7 @@ const ProjectionSelector = ({
       <div
         role="group"
         aria-label={translate("projection")}
-        className="grid grid-cols-2 gap-3"
+        className="grid grid-cols-2 gap-3 p-px"
       >
         <button
           type="button"
