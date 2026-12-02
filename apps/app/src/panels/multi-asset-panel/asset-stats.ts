@@ -3,6 +3,7 @@ import {
   UnitsSpec,
   FormattingSpec,
   getDecimals,
+  getLeakageUnits,
 } from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
@@ -56,6 +57,7 @@ import {
 type Section =
   | "activeTopology"
   | "modelAttributes"
+  | "leakage"
   | "quality"
   | "energy"
   | "simulationResults"
@@ -82,6 +84,7 @@ export type ComputedMultiAssetData = {
 const emptyAssetPropertySections = (): AssetPropertySections => ({
   activeTopology: [],
   modelAttributes: [],
+  leakage: [],
   quality: [],
   energy: [],
   simulationResults: [],
@@ -417,6 +420,7 @@ const buildJunctionSections = (
       "elevation",
       "emitterCoefficient",
     ]),
+    leakage: [],
     quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "chemicalSourceType",
@@ -498,6 +502,27 @@ const appendPipeStats = (
     units,
     formatting,
     id,
+  );
+  const leakageUnits = getLeakageUnits(units);
+  updateQuantityStats(
+    statsMap,
+    "leakArea",
+    pipe.leakArea ?? 0,
+    units,
+    formatting,
+    id,
+    {
+      unit: leakageUnits.leakArea,
+    },
+  );
+  updateQuantityStats(
+    statsMap,
+    "leakExpansion",
+    pipe.leakExpansion ?? 0,
+    units,
+    formatting,
+    id,
+    { unit: leakageUnits.leakExpansion },
   );
   updateQuantityStats(
     statsMap,
@@ -633,6 +658,7 @@ const buildPipeSections = (
       "material",
       "year",
     ]),
+    leakage: getStatsForProperties(statsMap, ["leakArea", "leakExpansion"]),
     quality: getStatsForProperties(statsMap, [
       "bulkReactionCoeff",
       "wallReactionCoeff",
@@ -902,6 +928,7 @@ const buildPumpSections = (
       "speed",
       "speedPattern",
     ]),
+    leakage: [],
     quality: [],
     energy: getStatsForProperties(statsMap, [
       "efficiencyCurve",
@@ -1030,6 +1057,7 @@ const buildValveSections = (
       "diameter",
       "minorLoss",
     ]),
+    leakage: [],
     quality: [],
     energy: [],
     demands: [],
@@ -1170,6 +1198,7 @@ const buildReservoirSections = (
       "head",
       "headPattern",
     ]),
+    leakage: [],
     quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "chemicalSourceType",
@@ -1445,6 +1474,7 @@ const buildTankSections = (
       "minVolume",
       "canOverflow",
     ]),
+    leakage: [],
     quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "mixingModel",

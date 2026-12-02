@@ -141,6 +141,45 @@ describe("computeAssetsStats (light summary)", () => {
     });
   });
 
+  describe("pipe leak inputs", () => {
+    const IDS = { J1: 1, J2: 2, P1: 3, P2: 4 } as const;
+
+    const leakStats = (leakArea?: number) => {
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aJunction(IDS.J2)
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.J1,
+          endNodeId: IDS.J2,
+          leakArea,
+          leakExpansion: 0.2,
+        })
+        .aPipe(IDS.P2, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+        .build();
+      const { leakage } = compute(hydraulicModel).data.pipe;
+      return {
+        area: find(leakage, "leakArea") as QuantityStats,
+        expansion: find(leakage, "leakExpansion") as QuantityStats,
+      };
+    };
+
+    it("summarises leak area and expansion in the leakage units", () => {
+      const { area, expansion } = leakStats(1.5);
+
+      expect(area.distinctCount).toBe(2);
+      expect(area.unit).toBe("mm^2/100m");
+      expect(expansion.distinctCount).toBe(2);
+      expect(expansion.unit).toBe("mm^2/m");
+    });
+
+    it("counts pipes without a leak area as zero", () => {
+      const { area } = leakStats();
+
+      expect(area.singleValue).toBe(0);
+      expect(area.emptyBucket).toBeUndefined();
+    });
+  });
+
   it("reports a valve whose setting is set by a flow modulating control", () => {
     const IDS = { J1: 1, J2: 2, J3: 3, V1: 4, V2: 5 } as const;
     const hydraulicModel = HydraulicModelBuilder.with()

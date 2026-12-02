@@ -151,6 +151,18 @@ export const BATCH_EDITABLE_PROPERTIES: Record<
       validate: fieldValidator("pipe", "minorLoss"),
       hasModelValidation: true,
     },
+    leakArea: {
+      fieldType: "quantity",
+      modelProperty: "leakArea",
+      validate: fieldValidator("pipe", "leakArea"),
+      hasModelValidation: true,
+    },
+    leakExpansion: {
+      fieldType: "quantity",
+      modelProperty: "leakExpansion",
+      validate: fieldValidator("pipe", "leakExpansion"),
+      hasModelValidation: true,
+    },
     bulkReactionCoeff: {
       fieldType: "quantity",
       modelProperty: "bulkReactionCoeff",
@@ -368,6 +380,8 @@ const OPTIONAL_KEYS = new Set<string>([
   "chemicalSourceStrength",
   "year",
   "minorLoss",
+  "leakArea",
+  "leakExpansion",
   "emitterCoefficient",
   "minVolume",
   "mixingFraction",

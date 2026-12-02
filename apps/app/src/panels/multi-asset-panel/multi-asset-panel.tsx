@@ -87,6 +87,7 @@ export function MultiAssetPanel({
         ...computed.data,
         pipe: {
           ...pipe,
+          leakage: [],
           simulationResults: pipe.simulationResults.filter(
             (stat) => stat.property !== "leakage",
           ),

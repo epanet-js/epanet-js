@@ -59,6 +59,7 @@ export function AssetTypeSections({
 
   const isEditableSection = (sectionKey: keyof AssetPropertySections) =>
     sectionKey === "modelAttributes" ||
+    sectionKey === "leakage" ||
     sectionKey === "activeTopology" ||
     sectionKey === "quality" ||
     sectionKey === "energy";
@@ -75,7 +76,7 @@ export function AssetTypeSections({
     return (
       <Section
         key={sectionKey}
-        title={translate(sectionKey)}
+        title={sectionKey === "leakage" ? "Leakage" : translate(sectionKey)}
         variant="secondary"
       >
         {sections[sectionKey].map((stat) => {
@@ -114,6 +115,7 @@ export function AssetTypeSections({
     <SectionList overflow={false}>
       {renderStatSection("activeTopology")}
       {renderStatSection("modelAttributes")}
+      {renderStatSection("leakage")}
       {customAttributes}
       {renderStatSection("energy")}
       {renderStatSection("demands")}

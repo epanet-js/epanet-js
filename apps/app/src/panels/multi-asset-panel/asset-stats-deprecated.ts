@@ -3,6 +3,7 @@ import {
   UnitsSpec,
   FormattingSpec,
   getDecimals,
+  getLeakageUnits,
 } from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
@@ -54,6 +55,7 @@ import {
 type SectionDeprecated =
   | "activeTopology"
   | "modelAttributes"
+  | "leakage"
   | "quality"
   | "energy"
   | "simulationResults"
@@ -404,6 +406,7 @@ const buildJunctionSectionsDeprecated = (
       "elevation",
       "emitterCoefficient",
     ]),
+    leakage: [],
     quality: getStatsForPropertiesDeprecated(statsMap, [
       "initialQuality",
       "chemicalSourceType",
@@ -503,6 +506,27 @@ const appendPipeStatsDeprecated = (
     units,
     formatting,
     id,
+  );
+  const leakageUnits = getLeakageUnits(units);
+  updateQuantityStatsDeprecated(
+    statsMap,
+    "leakArea",
+    pipe.leakArea ?? 0,
+    units,
+    formatting,
+    id,
+    {
+      unit: leakageUnits.leakArea,
+    },
+  );
+  updateQuantityStatsDeprecated(
+    statsMap,
+    "leakExpansion",
+    pipe.leakExpansion ?? 0,
+    units,
+    formatting,
+    id,
+    { unit: leakageUnits.leakExpansion },
   );
   updateQuantityStatsDeprecated(
     statsMap,
@@ -665,6 +689,10 @@ const buildPipeSectionsDeprecated = (
       "minorLoss",
       "material",
       "year",
+    ]),
+    leakage: getStatsForPropertiesDeprecated(statsMap, [
+      "leakArea",
+      "leakExpansion",
     ]),
     quality: getStatsForPropertiesDeprecated(statsMap, [
       "bulkReactionCoeff",
@@ -956,6 +984,7 @@ const buildPumpSectionsDeprecated = (
       "speed",
       "speedPattern",
     ]),
+    leakage: [],
     quality: [],
     energy: getStatsForPropertiesDeprecated(statsMap, [
       "efficiencyCurve",
@@ -1123,6 +1152,7 @@ const buildValveSectionsDeprecated = (
       "diameter",
       "minorLoss",
     ]),
+    leakage: [],
     quality: [],
     energy: [],
     demands: [],
@@ -1298,6 +1328,7 @@ const buildReservoirSectionsDeprecated = (
       "head",
       "headPattern",
     ]),
+    leakage: [],
     quality: getStatsForPropertiesDeprecated(statsMap, [
       "initialQuality",
       "chemicalSourceType",
@@ -1621,6 +1652,7 @@ const buildTankSectionsDeprecated = (
       "minVolume",
       "canOverflow",
     ]),
+    leakage: [],
     quality: getStatsForPropertiesDeprecated(statsMap, [
       "initialQuality",
       "mixingModel",
