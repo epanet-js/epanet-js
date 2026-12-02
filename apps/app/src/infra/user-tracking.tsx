@@ -878,11 +878,13 @@ type LayerOpacityChanged = {
 
 type LanguageListOpened = {
   name: "languageList.opened";
+  source: "menu" | "welcome";
 };
 
 type LanguageChanged = {
   name: "language.changed";
   language: string;
+  source: "menu" | "welcome";
 };
 
 type ImportCustomerPointsStarted = {

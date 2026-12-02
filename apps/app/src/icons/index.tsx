@@ -51,6 +51,7 @@ import {
   Grid2X2,
   GripVertical,
   History,
+  Languages,
   House,
   HousePlus,
   Info,
@@ -254,6 +255,7 @@ export const SaveIcon = icon(Save);
 export const SaveAllIcon = icon(SaveAll);
 export const OutdatedSimulationIcon = icon(History);
 export const RecentProjectsIcon = icon(History);
+export const LanguagesIcon = icon(Languages);
 export const RunSimulationIcon = icon(Zap);
 export const TimerIcon = icon(Timer);
 export const CustomerPointIcon = icon(House);

@@ -104,7 +104,7 @@ export const MenuBarPlay = memo(function MenuBar() {
               </Button>
             </a>
             <HelpDot />
-            <LanguageSelector />
+            <LanguageSelector source="menu" />
             <Divider />
           </>
         )}
@@ -322,7 +322,12 @@ export const SideMenu = () => {
               <li>
                 <Button variant="quiet">
                   <GlobeIcon />
-                  <LanguageSelector align="start" padding={false} asChild />
+                  <LanguageSelector
+                    source="menu"
+                    align="start"
+                    padding={false}
+                    asChild
+                  />
                 </Button>
               </li>
             </ul>

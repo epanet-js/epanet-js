@@ -9,24 +9,32 @@ import { useUserTracking } from "src/infra/user-tracking";
 import { CheckIcon, WarningIcon } from "src/icons";
 
 export const LanguageSelector = ({
+  source,
   align = "end",
+  side = "bottom",
   padding = true,
   asChild = false,
+  trigger,
 }: {
+  source: "menu" | "welcome";
   align?: "start" | "center" | "end";
+  side?: "top" | "bottom";
   padding?: boolean;
   asChild?: boolean;
+  trigger?: React.ReactNode;
 }) => {
   const translate = useTranslate();
   const { locale, setLocale } = useLocale();
   const userTracking = useUserTracking();
 
-  const availableLanguages = languageConfig;
+  const availableLanguages =
+    side === "top" ? [...languageConfig].reverse() : languageConfig;
 
   const handleLanguageChange = (newLocale: Locale) => {
     userTracking.capture({
       name: "language.changed",
       language: newLocale,
+      source,
     });
     void setLocale(newLocale);
   };
@@ -35,12 +43,14 @@ export const LanguageSelector = ({
     <DD.Root
       onOpenChange={(open) => {
         if (open) {
-          userTracking.capture({ name: "languageList.opened" });
+          userTracking.capture({ name: "languageList.opened", source });
         }
       }}
     >
       <DD.Trigger asChild>
-        {asChild ? (
+        {trigger ? (
+          trigger
+        ) : asChild ? (
           <span className={padding ? "" : "p-0!"}>{translate("language")}</span>
         ) : (
           <Button variant="quiet" className={padding ? "" : "p-0!"}>
@@ -48,7 +58,7 @@ export const LanguageSelector = ({
           </Button>
         )}
       </DD.Trigger>
-      <DDContent side="bottom" align={align} className="min-w-32">
+      <DDContent side={side} align={align} className="min-w-32">
         {availableLanguages.map((language) => {
           const item = (
             <StyledItem

@@ -28,14 +28,17 @@ import {
 import { DRUMCHAPEL, WATERDOWN } from "src/demo/demo-networks";
 import {
   ArrowRightIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   FileIcon,
   FolderOpenIcon,
   GlobeIcon,
   HelpIcon,
   InfoIcon,
+  LanguagesIcon,
   RecentProjectsIcon,
 } from "src/icons";
+import { LanguageSelector } from "src/components/language-selector";
 import iteratingLogoUrl from "src/assets/images/logos/iterating-logo-muted-padded.svg";
 import { BaseDialog, DialogCloseX, useDialogState } from "../components/dialog";
 import {
@@ -124,6 +127,10 @@ const WelcomeNav = ({
   const isDrawingAvailable = useIsDrawingAvailable();
   const isModelBuilderAvailable = useIsModelBuilderAvailable();
   const isEmbeddedOn = useFeatureFlag("FLAG_WELCOME_EMBEDDED");
+  const { locale } = useLocale();
+  const currentLanguageName = languageConfig.find(
+    (language) => language.code === locale,
+  )?.name;
 
   const handleNewProject = () => {
     if (!isEmbeddedOn) {
@@ -204,6 +211,24 @@ const WelcomeNav = ({
           <HelpIcon />
           {translate("helpCenter")}
         </a>
+        <div className="mt-4">
+          <LanguageSelector
+            source="welcome"
+            align="start"
+            side="top"
+            trigger={
+              <button
+                type="button"
+                aria-label={`${translate("language")}: ${currentLanguageName}`}
+                className={clsx(navItemClasses, "hover:bg-base-hover")}
+              >
+                <LanguagesIcon />
+                <span className="flex-1 min-w-0">{currentLanguageName}</span>
+                <ChevronDownIcon />
+              </button>
+            }
+          />
+        </div>
       </div>
     </div>
   );
