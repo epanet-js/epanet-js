@@ -941,6 +941,78 @@ describe("EPSResultsReader", () => {
   });
 
   describe("getTimeSeries", () => {
+    describe("pipe leakage", () => {
+      const leakyModel = (leakArea?: number) => {
+        const IDS = { R1: 1, J1: 2, J2: 3, P1: 4, P2: 5 } as const;
+        const hydraulicModel = HydraulicModelBuilder.with()
+          .aReservoir(IDS.R1, { head: 100 })
+          .aJunction(IDS.J1, { elevation: 0 })
+          .aJunction(IDS.J2, { elevation: 0 })
+          .aJunctionDemand(IDS.J2, [{ baseDemand: 10 }])
+          .aPipe(IDS.P1, {
+            startNodeId: IDS.R1,
+            endNodeId: IDS.J1,
+            length: 1000,
+            diameter: 300,
+            roughness: 130,
+            leakArea,
+          })
+          .aPipe(IDS.P2, {
+            startNodeId: IDS.J1,
+            endNodeId: IDS.J2,
+            length: 1000,
+            diameter: 300,
+            roughness: 130,
+          })
+          .build();
+        return { IDS, hydraulicModel };
+      };
+
+      const runEps = async (
+        hydraulicModel: ReturnType<typeof leakyModel>["hydraulicModel"],
+        testAppId: string,
+      ) => {
+        const simulationSettings = SimulationSettingsBuilder.with()
+          .timing({ duration: 7200, hydraulicTimestep: 3600 })
+          .build();
+        const inp = buildInp(hydraulicModel, {
+          units: presets.LPS.units,
+          simulationSettings,
+        });
+        await runSimulation(inp, testAppId);
+        const reader = new EPSResultsReader(new InMemoryStorage(testAppId));
+        await reader.initialize();
+        return reader;
+      };
+
+      it("reads a pipe's leakage at every timestep", async () => {
+        const { IDS, hydraulicModel } = leakyModel(10);
+        const reader = await runEps(hydraulicModel, "test-leakage-series");
+
+        const series = await reader.getTimeSeries(IDS.P1, "pipe", "leakage");
+
+        expect(series!.values.length).toBe(3);
+        for (let step = 0; step < 3; step++) {
+          const results = await reader.getResultsForTimestep(step);
+          expect(series!.values[step]).toEqual(
+            Math.fround(results.getPipe(IDS.P1)!.leakage!),
+          );
+        }
+        expect(series!.values[0]).toBeGreaterThan(0);
+        const other = await reader.getTimeSeries(IDS.P2, "pipe", "leakage");
+        expect(Array.from(other!.values)).toEqual([0, 0, 0]);
+      });
+
+      it("reads zero leakage when no pipe leaks", async () => {
+        const { IDS, hydraulicModel } = leakyModel();
+        const reader = await runEps(hydraulicModel, "test-no-leakage-series");
+
+        const series = await reader.getTimeSeries(IDS.P1, "pipe", "leakage");
+
+        expect(Array.from(series!.values)).toEqual([0, 0, 0]);
+      });
+    });
+
     describe("junction", () => {
       it("reads junction pressure time series across multiple timesteps", async () => {
         const IDS = { R1: 1, J1: 2, P1: 3 } as const;

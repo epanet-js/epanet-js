@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { PinIcon, PinOffIcon } from "src/icons";
 import { Button } from "src/components/elements";
 import { Selector } from "@epanet-js/ui-kit";
@@ -17,8 +17,10 @@ import { useSensorReadings } from "src/hooks/use-sensor-readings";
 import {
   assetPanelFooterAtom,
   quickGraphPropertyAtom,
+  defaultQuickGraphProperty,
   DEFAULT_FOOTER_HEIGHT,
 } from "src/state/quick-graph";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import {
   type QuickGraphAssetType,
   type QuickGraphPropertyByAssetType,
@@ -49,6 +51,23 @@ const QUALITY_OPTIONS: {
   { value: "waterTrace", quantityKey: "waterTrace" },
   { value: "chemicalConcentration", quantityKey: "chemicalConcentration" },
 ];
+
+const LEAKAGE_OPTION = {
+  value: "leakage" as const,
+  label: "Leakage",
+  quantityKey: "flow" as QuantityProperty,
+};
+
+const useSelectedQuickGraphProperty = <T extends QuickGraphAssetType>(
+  assetType: T,
+): QuickGraphPropertyByAssetType[T] => {
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
+  const propertyByType = useAtomValue(quickGraphPropertyAtom);
+  const selected = propertyByType[assetType];
+  return !isLeakageOn && selected === LEAKAGE_OPTION.value
+    ? defaultQuickGraphProperty[assetType]
+    : selected;
+};
 
 export const useShowQuickGraph = () => {
   const simulation = useAtomValue(simulationDerivedAtom);
@@ -98,7 +117,8 @@ const QuickGraphSection = ({
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
   const [footerState, setFooterState] = useAtom(assetPanelFooterAtom);
-  const [propertyByType, setPropertyByType] = useAtom(quickGraphPropertyAtom);
+  const setPropertyByType = useSetAtom(quickGraphPropertyAtom);
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
   const simulation = useAtomValue(simulationDerivedAtom);
   const simulationStep = useAtomValue(simulationStepAtom);
   const worktree = useAtomValue(worktreeAtom);
@@ -113,11 +133,12 @@ const QuickGraphSection = ({
   const scenarioName = isInScenario ? (activeBranch?.name ?? null) : null;
   const baseLabel = isInScenario ? translate("scenarios.main") : null;
 
-  const selectedProperty = propertyByType[assetType];
+  const selectedProperty = useSelectedQuickGraphProperty(assetType);
   const selectedOption =
     QUICK_GRAPH_PROPERTIES[assetType].find(
       (opt) => opt.value === selectedProperty,
     ) ??
+    (selectedProperty === LEAKAGE_OPTION.value ? LEAKAGE_OPTION : undefined) ??
     QUALITY_OPTIONS.find(
       (opt: { value: string; quantityKey: QuantityProperty }) =>
         opt.value === selectedProperty,
@@ -233,7 +254,17 @@ const QuickGraphSection = ({
       ? simulation.epsResultsReader?.qualityType
       : null;
 
-    const baseOptions = QUICK_GRAPH_PROPERTIES[assetType];
+    const baseOptions =
+      assetType === "pipe" && isLeakageOn
+        ? [
+            ...QUICK_GRAPH_PROPERTIES[assetType],
+            {
+              value: LEAKAGE_OPTION.value,
+              labelKey: LEAKAGE_OPTION.value,
+              quantityKey: LEAKAGE_OPTION.quantityKey,
+            },
+          ]
+        : QUICK_GRAPH_PROPERTIES[assetType];
     const options =
       qualityType === "age"
         ? [
@@ -265,7 +296,10 @@ const QuickGraphSection = ({
             : baseOptions;
 
     return options.map((opt) => {
-      const label = translate(opt.labelKey);
+      const label =
+        opt.value === LEAKAGE_OPTION.value
+          ? LEAKAGE_OPTION.label
+          : translate(opt.labelKey);
       let quantityKey = opt.quantityKey;
       if (assetType === "valve" && opt.value === "setting") {
         const valve = hydraulicModel.assets.get(assetId) as Valve | undefined;
@@ -287,6 +321,7 @@ const QuickGraphSection = ({
     translateUnit,
     units,
     simulation,
+    isLeakageOn,
   ]);
 
   const handlePropertyChange = useCallback(
@@ -406,8 +441,7 @@ export function useQuickGraph<T extends QuickGraphAssetType>(
   assetType: T,
 ) {
   const showQuickGraph = useShowQuickGraph();
-  const [propertyByType] = useAtom(quickGraphPropertyAtom);
-  const selectedProperty = propertyByType[assetType];
+  const selectedProperty = useSelectedQuickGraphProperty(assetType);
 
   const { data, baseData, isLoading } = useTimeSeries({
     assetId,

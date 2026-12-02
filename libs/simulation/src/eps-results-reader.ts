@@ -111,6 +111,7 @@ export type PipeProperty =
   | "flow"
   | "velocity"
   | "headloss"
+  | "leakage"
   | "status"
   | "waterAge"
   | "waterTrace"
@@ -459,6 +460,14 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
           return this.nodePropertySeriesRead(assetId, "quality");
         return this.nodePropertySeriesRead(assetId, property as NodeProperty);
       case "pipe":
+        if (property === "leakage") return this.linkLeakageSeriesRead(assetId);
+        if (
+          property === "waterAge" ||
+          property === "waterTrace" ||
+          property === "chemicalConcentration"
+        )
+          return this.linkPropertySeriesRead(assetId, "avgQuality");
+        return this.linkPropertySeriesRead(assetId, property as LinkProperty);
       case "valve":
         if (
           property === "waterAge" ||
@@ -674,6 +683,30 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       key: TANK_VOLUMES_KEY,
       baseOffset: tankIndex * FLOAT_SIZE,
       blockSize: resAndTankCount * FLOAT_SIZE,
+      map: null,
+    };
+  }
+
+  private linkLeakageSeriesRead(linkId: AssetId): SeriesRead | null {
+    if (!this.metadata) return null;
+
+    const linkIndex = this.metadata.simulationIds.linkIdToIndex.get(
+      String(linkId),
+    );
+    if (linkIndex === undefined) return null;
+
+    if (!this.hasLinkLeakage) {
+      const flow = this.linkPropertySeriesRead(linkId, "flow");
+      return (
+        flow && { ...flow, map: (values) => new Float32Array(values.length) }
+      );
+    }
+
+    const { linkCount } = this.metadata.simulationMetadata;
+    return {
+      key: LINK_LEAKAGE_KEY,
+      baseOffset: linkIndex * FLOAT_SIZE,
+      blockSize: linkCount * FLOAT_SIZE,
       map: null,
     };
   }
