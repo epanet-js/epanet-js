@@ -475,6 +475,7 @@ type NewModelStarted = {
 
 type NewModelCompleted = {
   name: "newModel.completed";
+  source: "welcome" | "dialog";
   units: keyof Presets;
   headlossFormula: HeadlossFormula;
   location: string;
@@ -842,7 +843,7 @@ type FoundersPartnerLinkVisited = {
 
 type SignInStarted = {
   name: "signIn.started";
-  source: "menu" | "scenarioSwitcher" | "exportScenario";
+  source: "menu" | "scenarioSwitcher" | "exportScenario" | "welcomeModelBuild";
 };
 
 type SignUpStarted = {

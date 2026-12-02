@@ -69,9 +69,13 @@ export const WelcomeTabsDialog = () => {
   const { closeDialog } = useDialogState();
   const [pane, setPane] = useState<Pane>("recents");
   const [hasOpenedModelBuild, setHasOpenedModelBuild] = useState(false);
+  const userTracking = useUserTracking();
 
   const selectPane = (next: Pane) => {
-    if (next === "modelBuild") setHasOpenedModelBuild(true);
+    if (next === "modelBuild" && !hasOpenedModelBuild) {
+      userTracking.capture({ name: "modelBuilder.opened", source: "welcome" });
+      setHasOpenedModelBuild(true);
+    }
     setPane(next);
   };
 
@@ -373,6 +377,7 @@ const NewProjectPane = () => {
     <>
       <div className="flex-1 min-h-0 overflow-y-auto scroll-shadows -m-1 p-1">
         <NewProjectForm
+          source="welcome"
           formRef={formRef}
           confirmBeforeCreate={checkUnsavedChanges}
         />
@@ -397,7 +402,7 @@ const ModelBuildPane = () => {
   const openModelBuilder = useOpenModelBuilder();
 
   const handleStartBuild = useCallback(
-    (start: ModelBuildStart) => openModelBuilder({ source: "welcome", start }),
+    (start: ModelBuildStart) => openModelBuilder({ source: null, start }),
     [openModelBuilder],
   );
 
@@ -425,6 +430,15 @@ const ModelBuildPane = () => {
 const SignedOutModelBuildPane = () => {
   const translate = useTranslate();
   const { closeDialog } = useDialogState();
+  const userTracking = useUserTracking();
+
+  const handleSignIn = () => {
+    userTracking.capture({
+      name: "signIn.started",
+      source: "welcomeModelBuild",
+    });
+    closeDialog();
+  };
   const ignoreChange = () => {};
 
   return (
@@ -432,7 +446,7 @@ const SignedOutModelBuildPane = () => {
       <Callout variant="info" Icon={InfoIcon}>
         <p>{translate("welcomeModelBuild.signInNote")}</p>
         <SignInButton>
-          <Button variant="default" className="mt-2" onClick={closeDialog}>
+          <Button variant="default" className="mt-2" onClick={handleSignIn}>
             {translate("welcomeModelBuild.signIn")}
           </Button>
         </SignInButton>

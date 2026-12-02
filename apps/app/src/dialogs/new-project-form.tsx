@@ -60,10 +60,12 @@ type SubmitProps = {
 };
 
 export const NewProjectForm = ({
+  source,
   formRef,
   onSubmittingChange,
   confirmBeforeCreate,
 }: {
+  source: "welcome" | "dialog";
   formRef: RefObject<HTMLFormElement>;
   onSubmittingChange?: (isSubmitting: boolean) => void;
   confirmBeforeCreate?: (create: () => void) => void;
@@ -147,6 +149,7 @@ export const NewProjectForm = ({
       }
       userTracking.capture({
         name: "newModel.completed",
+        source,
         units: unitsSpec,
         headlossFormula,
         location: location?.name || "",
@@ -163,6 +166,7 @@ export const NewProjectForm = ({
       setGridHidden,
       onSubmittingChange,
       userTracking,
+      source,
     ],
   );
 

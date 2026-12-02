@@ -30,6 +30,7 @@ export const CreateNew = () => {
     >
       <div className="p-4">
         <NewProjectForm
+          source="dialog"
           formRef={formRef}
           onSubmittingChange={setIsSubmitting}
         />

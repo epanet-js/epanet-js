@@ -23,16 +23,15 @@ export const useOpenModelBuilder = () => {
   const isOpeningRef = useRef(false);
 
   const openModelBuilder = useCallback(
-    ({ source, start }: { source: string; start?: ModelBuildStart }) => {
+    ({ source, start }: { source: string | null; start?: ModelBuildStart }) => {
       onlyEarlyAccess(() => {
         checkUnsavedChanges(async () => {
           if (isOpeningRef.current) return;
           isOpeningRef.current = true;
           try {
-            userTracking.capture({
-              name: "modelBuilder.opened",
-              source,
-            });
+            if (source) {
+              userTracking.capture({ name: "modelBuilder.opened", source });
+            }
 
             const started = await startBlankProject();
             if (!started) return;
