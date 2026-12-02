@@ -315,7 +315,7 @@ console.log(\`Deleted \${short.length} pipes\`);`,
       summary:
         "Adds a junction at a position, as drawing one in the app does, and returns it.",
       description: [
-        "The junction takes `label` when given, and otherwise the next free label, which a given label leaves free. It has no links, demands or other attributes; set them on the junction it returns. It is not connected to anything: a junction dropped on a pipe does not split it.",
+        "The junction takes `label` when given, and otherwise the next free label, which a given label leaves free. It has no links, demands or other attributes; set them on the junction it returns. It is not connected to anything, even on a pipe: split the pipe with it through `pipe.split(junction)`.",
         "`elevation` is in `units.elevation`; `null` leaves it blank, as the app does when it has no elevation for the position. To use the ground elevation, look it up first with `network.elevationsAt` and pass each value as it comes back.",
         "The junction joins the network's lists, lookups and spatial queries straight away, and the change reaches the network with the other changes.",
       ].join(" "),
@@ -513,24 +513,27 @@ console.log(pump.startNode.label, pump.endNode.label);`,
     ),
     memberOf("Pipe")({
       name: "split",
-      signature:
-        "split(position: Position, options: { elevation: number }): { junction: Junction; pipes: [Pipe, Pipe] }",
+      signature: "split(node: NodeAsset): [Pipe, Pipe]",
       summary:
-        "Splits the pipe with a new junction at the point on it nearest to `position`, as drawing a junction on a pipe in the app does, and returns the junction and the two pipes.",
+        "Splits the pipe with a node, moving the node to the point on the pipe nearest to it, as dropping a node on a pipe in the app does, and returns the two pipes.",
       description: [
-        "`elevation` is the junction's, in `units.elevation`; the junction has no demand.",
-        "The pipe is replaced by two: `pipes[0]` runs from its start node to the junction and keeps its label, and `pipes[1]` runs on to its end node under a new label. Both keep its attributes and active state, and their `length` is measured along the line. The split pipe is deleted, and reading it afterwards throws.",
+        "The node keeps its label, elevation and attributes; its own links follow it to the new place. To split with a new junction, add it first with `network.addJunction`.",
+        "The pipe is replaced by two: `pipes[0]` runs from its start node to the node and keeps its label, and `pipes[1]` runs on to its end node under a new label. Both keep its attributes and active state, and their `length` is measured along the line. The split pipe is deleted, and reading it afterwards throws.",
         "Customer points on the pipe connect to the nearer of the two, and controls that name the pipe name `pipes[0]`. The change reaches the network with the other changes.",
       ].join(" "),
       throws: [
-        "`TypeError` when `position` is not a `[lng, lat]` position or `elevation` is not a number.",
-        "`Error` when the nearest point is an end of the pipe.",
+        "`TypeError` when `node` is not a node from the network.",
+        "`Error` when the node is an end of the pipe, or its nearest point on the pipe is an end; join it to that end with `network.mergeNodes` instead.",
       ],
       examples: [
         {
+          title: "A tee at the middle of a pipe, at the ground elevation",
           code: `const pipe = network.getLink("P1");
-const { junction, pipes } = pipe.split(pipe.pointAt(pipe.geometryLength / 2), { elevation: 10 });
-console.log(junction.label, pipes.map((p) => p.label));`,
+const middle = pipe.pointAt(pipe.geometryLength / 2);
+const [ground] = await network.elevationsAt([middle]);
+const tee = network.addJunction(middle, { elevation: ground, label: "TEE" });
+const pipes = pipe.split(tee);
+console.log(tee.label, pipes.map((p) => p.label));`,
         },
       ],
       candidate: "topology",
