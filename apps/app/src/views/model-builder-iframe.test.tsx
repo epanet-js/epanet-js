@@ -33,14 +33,18 @@ vi.mock("src/infra/user-tracking", () => ({
 }));
 
 // The iframe envelope is { type, data: { source, ... } }.
-const postMessageToWindow = (envelope: {
-  type: string;
-  data: Record<string, unknown>;
-}) => {
-  const event = new Event("message");
-  (event as unknown as { data: unknown }).data = envelope;
-  window.dispatchEvent(event);
+const postMessageToWindow = (
+  envelope: {
+    type: string;
+    data: Record<string, unknown>;
+  },
+  source: Window | null = builderWindow(),
+) => {
+  window.dispatchEvent(new MessageEvent("message", { data: envelope, source }));
 };
+
+const builderWindow = () =>
+  screen.getByTitle<HTMLIFrameElement>("Import from GIS").contentWindow;
 
 const postFromModelBuilder = (type: string, data: Record<string, unknown>) =>
   postMessageToWindow({
@@ -109,6 +113,24 @@ describe("ModelBuilderFrame", () => {
     postFromModelBuilder("featureFlagCalled", { name: "FLAG_TEST_ERRORS" });
 
     expect(reportFeatureFlagUsage).toHaveBeenCalledWith("FLAG_TEST_ERRORS");
+  });
+
+  it("ignores messages from other windows", () => {
+    render(<ModelBuilderFrame onContextChange={vi.fn()} />);
+
+    postMessageToWindow(
+      {
+        type: "modelBuildEjsdbComplete",
+        data: {
+          ejsdbBytes: new Uint8Array([1]),
+          timestamp: "2026-06-03T00:00:00.000Z",
+          source: "epanet-model-builder",
+        },
+      },
+      window,
+    );
+
+    expect(openProjectFile).not.toHaveBeenCalled();
   });
 
   it("ignores messages from other sources", () => {

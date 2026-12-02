@@ -771,6 +771,14 @@
   "create": "Create",
   "createProject": "Create project",
   "recommended": "recommended",
+  "welcomeModelBuild": {
+    "signInNote": "Building from GIS needs a free account. Free accounts get the basic model builder.",
+    "signIn": "Sign in",
+    "newBuild": "New build",
+    "untitledBuild": "Untitled build",
+    "unitSystem": "Unit system",
+    "usCustomary": "US customary"
+  },
   "createNew": "Create new...",
   "file": "File",
   "deprecatedStartBlankProject": "Start blank project",

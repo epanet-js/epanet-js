@@ -1,11 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useSetAtom } from "jotai";
 import { dialogAtom } from "src/state/dialog";
 import { useEarlyAccess } from "src/hooks/use-early-access";
 import { useStartBlankProject } from "src/hooks/persistence/use-start-new-project";
 import { useUnsavedChangesCheck } from "./check-unsaved-changes";
-import { contentViewAtom } from "src/state/content-view";
+import { contentViewAtom, type ModelBuildStart } from "src/state/content-view";
 
 const buildModelBuildViewUrl = (): string => {
   const url = new URL(window.location.href);
@@ -20,21 +20,33 @@ export const useOpenModelBuilder = () => {
   const checkUnsavedChanges = useUnsavedChangesCheck();
   const startBlankProject = useStartBlankProject();
   const setContentView = useSetAtom(contentViewAtom);
+  const isOpeningRef = useRef(false);
 
   const openModelBuilder = useCallback(
-    ({ source }: { source: string }) => {
+    ({ source, start }: { source: string; start?: ModelBuildStart }) => {
       onlyEarlyAccess(() => {
         checkUnsavedChanges(async () => {
-          userTracking.capture({
-            name: "modelBuilder.opened",
-            source,
-          });
+          if (isOpeningRef.current) return;
+          isOpeningRef.current = true;
+          try {
+            userTracking.capture({
+              name: "modelBuilder.opened",
+              source,
+            });
 
-          const started = await startBlankProject();
-          if (!started) return;
+            const started = await startBlankProject();
+            if (!started) return;
 
-          setDialogState(null);
-          setContentView({ type: "modelBuild", step: null });
+            setDialogState(null);
+            setContentView({
+              type: "modelBuild",
+              step: null,
+              start,
+              openId: Date.now(),
+            });
+          } finally {
+            isOpeningRef.current = false;
+          }
         });
       }, buildModelBuildViewUrl());
     },

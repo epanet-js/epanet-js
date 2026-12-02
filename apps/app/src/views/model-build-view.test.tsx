@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Provider as JotaiProvider, createStore } from "jotai";
 import { vi } from "vitest";
 import { contentViewAtom } from "src/state/content-view";
@@ -22,12 +22,16 @@ vi.mock("src/infra/user-tracking", () => ({
 }));
 
 const postStepFromModelBuilder = (step: string) => {
-  const event = new Event("message");
-  (event as unknown as { data: unknown }).data = {
-    type: "contextChanged",
-    data: { source: "epanet-model-builder", context: { step } },
-  };
-  window.dispatchEvent(event);
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      data: {
+        type: "contextChanged",
+        data: { source: "epanet-model-builder", context: { step } },
+      },
+      source:
+        screen.getByTitle<HTMLIFrameElement>("Import from GIS").contentWindow,
+    }),
+  );
 };
 
 describe("ModelBuildView", () => {

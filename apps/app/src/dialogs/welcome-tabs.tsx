@@ -1,6 +1,7 @@
 import clsx from "clsx";
-import { useRef, useState } from "react";
-import { Callout } from "@epanet-js/ui-kit";
+import { useCallback, useRef, useState } from "react";
+import { Callout, Selector } from "@epanet-js/ui-kit";
+import { headlossFormulasFullNames } from "@epanet-js/hydraulic-model";
 import { languageConfig } from "@epanet-js/i18n/locale";
 import { useNewProject } from "src/commands/create-new-project";
 import { useUnsavedChangesCheck } from "src/commands/check-unsaved-changes";
@@ -8,6 +9,10 @@ import { useOpenModelBuilder } from "src/commands/open-model-builder";
 import { useOpenProject } from "src/commands/open-project";
 import { useOpenRecentFile } from "src/commands/open-recent-file";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useAuth } from "src/hooks/use-auth";
+import { SignInButton } from "src/components/auth/sign-in-button";
+import { ModelBuilderFrame } from "src/views/model-builder-iframe";
+import type { ModelBuildStart } from "src/state/content-view";
 import { useIsDrawingAvailable } from "src/hooks/use-is-drawing-available";
 import { useIsModelBuilderAvailable } from "src/hooks/use-is-model-builder-available";
 import { LocaleProvider, useLocale } from "src/hooks/use-locale";
@@ -28,6 +33,7 @@ import {
   FolderOpenIcon,
   GlobeIcon,
   HelpIcon,
+  InfoIcon,
   RecentProjectsIcon,
 } from "src/icons";
 import iteratingLogoUrl from "src/assets/images/logos/iterating-logo-muted-padded.svg";
@@ -47,24 +53,31 @@ import {
   SmallDeviceWarning,
 } from "./welcome";
 
-type Pane = "recents" | "start";
+type Pane = "recents" | "new" | "modelBuild";
 
 const paneTitleKeys: Record<Pane, string> = {
   recents: "recentNetworks",
-  start: "startBlankProject",
+  new: "startBlankProject",
+  modelBuild: "importFromGIS",
 };
 
 export const WelcomeTabsDialog = () => {
   const translate = useTranslate();
   const { closeDialog } = useDialogState();
   const [pane, setPane] = useState<Pane>("recents");
+  const [hasOpenedModelBuild, setHasOpenedModelBuild] = useState(false);
+
+  const selectPane = (next: Pane) => {
+    if (next === "modelBuild") setHasOpenedModelBuild(true);
+    setPane(next);
+  };
 
   return (
     <BaseDialog size="lg" isOpen={true} onClose={closeDialog}>
       <LocaleProvider>
         <div className="flex flex-col sm:h-[528px]">
           <div className="flex-1 min-h-0 grid sm:grid-cols-[208px_minmax(0,1fr)]">
-            <WelcomeNav pane={pane} onSelectPane={setPane} />
+            <WelcomeNav pane={pane} onSelectPane={selectPane} />
             <section className="p-6 flex flex-col min-h-0 min-w-0">
               <div className="h-8 -mt-1 flex items-center justify-between gap-2 shrink-0">
                 <h2 className="font-bold text-subtle">
@@ -74,7 +87,18 @@ export const WelcomeTabsDialog = () => {
               </div>
               <div className="mt-4 flex-1 min-h-0 flex flex-col">
                 {pane === "recents" && <RecentsPane />}
-                {pane === "start" && <StartProjectPane />}
+                {pane === "new" && <NewProjectPane />}
+                {hasOpenedModelBuild && (
+                  <div
+                    className={
+                      pane === "modelBuild"
+                        ? "flex-1 min-h-0 flex flex-col"
+                        : "hidden"
+                    }
+                  >
+                    <ModelBuildPane />
+                  </div>
+                )}
               </div>
             </section>
           </div>
@@ -99,16 +123,16 @@ const WelcomeNav = ({
   const userTracking = useUserTracking();
   const isDrawingAvailable = useIsDrawingAvailable();
   const isModelBuilderAvailable = useIsModelBuilderAvailable();
-  const isStartProjectPaneOn = useFeatureFlag("FLAG_WELCOME_EMBEDDED");
+  const isEmbeddedOn = useFeatureFlag("FLAG_WELCOME_EMBEDDED");
 
-  const handleStartProject = () => {
-    if (!isStartProjectPaneOn) {
+  const handleNewProject = () => {
+    if (!isEmbeddedOn) {
       void createNew({ source: "welcome" });
       return;
     }
-    if (pane === "start") return;
+    if (pane === "new") return;
     userTracking.capture({ name: "newModel.started", source: "welcome" });
-    onSelectPane("start");
+    onSelectPane("new");
   };
 
   return (
@@ -118,7 +142,7 @@ const WelcomeNav = ({
       </div>
       <nav className="mt-4 flex flex-col">
         {isDrawingAvailable && (
-          <NavItem isCurrent={pane === "start"} onClick={handleStartProject}>
+          <NavItem isCurrent={pane === "new"} onClick={handleNewProject}>
             <FileIcon />
             {translate("startBlankProject")}
           </NavItem>
@@ -135,7 +159,14 @@ const WelcomeNav = ({
           {translate("recents")}
         </NavItem>
         {isModelBuilderAvailable && (
-          <NavItem onClick={() => openModelBuilder({ source: "welcome" })}>
+          <NavItem
+            isCurrent={pane === "modelBuild"}
+            onClick={() =>
+              isEmbeddedOn
+                ? onSelectPane("modelBuild")
+                : openModelBuilder({ source: "welcome" })
+            }
+          >
             <GlobeIcon />
             {translate("importFromGIS")}
           </NavItem>
@@ -308,7 +339,7 @@ const RecentsPane = () => {
   );
 };
 
-const StartProjectPane = () => {
+const NewProjectPane = () => {
   const translate = useTranslate();
   const checkUnsavedChanges = useUnsavedChangesCheck();
   const formRef = useRef<HTMLFormElement>(null);
@@ -331,5 +362,115 @@ const StartProjectPane = () => {
         </Button>
       </div>
     </>
+  );
+};
+
+const ignoreBuilderContext = () => {};
+
+const ModelBuildPane = () => {
+  const { isSignedIn, isLoaded } = useAuth();
+  const openModelBuilder = useOpenModelBuilder();
+
+  const handleStartBuild = useCallback(
+    (start: ModelBuildStart) => openModelBuilder({ source: "welcome", start }),
+    [openModelBuilder],
+  );
+
+  if (!isLoaded) {
+    return (
+      <div className="flex flex-1">
+        <Loading />
+      </div>
+    );
+  }
+
+  if (!isSignedIn) return <SignedOutModelBuildPane />;
+
+  return (
+    <div className="-mx-6 -mb-6 -mt-4 flex-1 min-h-0 flex flex-col">
+      <ModelBuilderFrame
+        variant="content"
+        onContextChange={ignoreBuilderContext}
+        onStartBuild={handleStartBuild}
+      />
+    </div>
+  );
+};
+
+const SignedOutModelBuildPane = () => {
+  const translate = useTranslate();
+  const { closeDialog } = useDialogState();
+  const ignoreChange = () => {};
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <Callout variant="info" Icon={InfoIcon}>
+        <p>{translate("welcomeModelBuild.signInNote")}</p>
+        <SignInButton>
+          <Button variant="default" className="mt-2" onClick={closeDialog}>
+            {translate("welcomeModelBuild.signIn")}
+          </Button>
+        </SignInButton>
+      </Callout>
+      <h3 className="mt-4 mb-2 font-semibold text-default">
+        {translate("welcomeModelBuild.newBuild")}
+      </h3>
+      <div className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-4 gap-y-2 items-center">
+        <label className="text-size-base text-subtle break-words min-w-0">
+          {translate("name")}
+        </label>
+        <input
+          disabled
+          placeholder={translate("welcomeModelBuild.untitledBuild")}
+          className="h-8 w-full min-w-0 px-2 border rounded-base border-strong bg-base-disabled text-subtle text-size-base cursor-not-allowed placeholder:italic"
+        />
+        <label className="text-size-base text-subtle break-words min-w-0">
+          {translate("welcomeModelBuild.unitSystem")}
+        </label>
+        <Selector
+          disabled
+          options={[
+            { value: "US", label: translate("welcomeModelBuild.usCustomary") },
+          ]}
+          selected="US"
+          onChange={ignoreChange}
+          ariaLabel={translate("welcomeModelBuild.unitSystem")}
+          styleOptions={{ paddingY: 1 }}
+          triggerClassName="h-8"
+        />
+        <label className="text-size-base text-subtle break-words min-w-0">
+          {translate("simulationSettings.flowUnits")}
+        </label>
+        <Selector
+          disabled
+          options={[{ value: "GPM", label: translate("gpmCompact") }]}
+          selected="GPM"
+          onChange={ignoreChange}
+          ariaLabel={translate("simulationSettings.flowUnits")}
+          styleOptions={{ paddingY: 1 }}
+          triggerClassName="h-8"
+        />
+        <label className="text-size-base text-subtle break-words min-w-0">
+          {translate("headlossFormula")}
+        </label>
+        <Selector
+          disabled
+          options={[
+            { value: "H-W", label: `${headlossFormulasFullNames[0]} (H-W)` },
+          ]}
+          selected="H-W"
+          onChange={ignoreChange}
+          ariaLabel={translate("headlossFormula")}
+          styleOptions={{ paddingY: 1 }}
+          triggerClassName="h-8"
+        />
+      </div>
+      <div className="mt-auto pt-4 flex justify-end">
+        <Button variant="primary" disabled>
+          {translate("createProject")}
+          <ChevronRightIcon />
+        </Button>
+      </div>
+    </div>
   );
 };

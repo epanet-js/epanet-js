@@ -16,12 +16,18 @@ export const ModelBuildView = () => {
     (context: ModelBuilderContext) => {
       setContentView((view) =>
         view?.type === "modelBuild"
-          ? { type: "modelBuild", step: context.step ?? null }
+          ? { ...view, step: context.step ?? null }
           : view,
       );
     },
     [setContentView],
   );
+
+  const handleStartSent = useCallback(() => {
+    setContentView((view) =>
+      view?.type === "modelBuild" ? { ...view, start: undefined } : view,
+    );
+  }, [setContentView]);
 
   const handleClose = useCallback(() => {
     userTracking.capture({ name: "modelBuilder.closed", step });
@@ -30,8 +36,11 @@ export const ModelBuildView = () => {
 
   return (
     <ModelBuilderFrame
+      key={contentView?.type === "modelBuild" ? contentView.openId : undefined}
       onContextChange={handleContextChange}
       onClose={handleClose}
+      start={contentView?.type === "modelBuild" ? contentView.start : undefined}
+      onStartSent={handleStartSent}
     />
   );
 };

@@ -14,6 +14,7 @@ import { usePermissions } from "src/hooks/use-permissions";
 import { useStartUpgrade } from "src/hooks/use-paywall";
 import { modelBuilderUrl } from "src/global-config";
 import { useAuth } from "src/hooks/use-auth";
+import type { ModelBuildStart } from "src/state/content-view";
 
 type ModelBuildAccess = "full" | "limited";
 
@@ -21,8 +22,10 @@ const buildIframeSrc = (
   enabledFlags: string[],
   locale: string,
   access: ModelBuildAccess,
+  variant?: "content",
 ): string => {
   const url = new URL(modelBuilderUrl);
+  if (variant) url.searchParams.set("variant", variant);
   for (const flag of enabledFlags) {
     url.searchParams.set(flag, "true");
   }
@@ -88,6 +91,21 @@ interface FeatureFlagCalledMessage extends IframeMessage {
   };
 }
 
+interface StartBuildMessage extends IframeMessage {
+  type: "startBuild";
+  data: {
+    source: "epanet-model-builder";
+    start: unknown;
+  };
+}
+
+const isModelBuildStart = (value: unknown): value is ModelBuildStart =>
+  typeof value === "object" &&
+  value !== null &&
+  "modelSettings" in value &&
+  "startedFromId" in value &&
+  (value.startedFromId === null || typeof value.startedFromId === "string");
+
 const handleModelBuildEjsdbComplete = async (
   message: ModelBuildEjsdbCompleteMessage,
   userTracking: ReturnType<typeof useUserTracking>,
@@ -142,9 +160,17 @@ const handleOpenExternalLink = (message: OpenExternalLinkMessage) => {
 export const ModelBuilderFrame = ({
   onContextChange,
   onClose,
+  variant,
+  start,
+  onStartSent,
+  onStartBuild,
 }: {
   onContextChange: (context: ModelBuilderContext) => void;
   onClose?: () => void;
+  variant?: "content";
+  start?: ModelBuildStart;
+  onStartSent?: () => void;
+  onStartBuild?: (start: ModelBuildStart) => void;
 }) => {
   const translate = useTranslate();
   const { locale } = useLocale();
@@ -163,8 +189,8 @@ export const ModelBuilderFrame = ({
   const initialLocale = useRef(locale).current;
   const initialAccess = useRef(access).current;
   const iframeSrc = useMemo(
-    () => buildIframeSrc(enabledFlags, initialLocale, initialAccess),
-    [enabledFlags, initialLocale, initialAccess],
+    () => buildIframeSrc(enabledFlags, initialLocale, initialAccess, variant),
+    [enabledFlags, initialLocale, initialAccess, variant],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -210,6 +236,7 @@ export const ModelBuilderFrame = ({
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return;
       const message = event.data as IframeMessage;
 
       if (!message?.type || !message?.data?.source) {
@@ -220,7 +247,17 @@ export const ModelBuilderFrame = ({
         return;
       }
 
-      if (message.type === "modelBuildEjsdbComplete") {
+      if (message.type === "ready") {
+        iframeRef.current?.contentWindow?.postMessage(
+          { type: "init", data: { start: start ?? null } },
+          new URL(modelBuilderUrl).origin,
+        );
+        if (start) onStartSent?.();
+      } else if (message.type === "startBuild") {
+        const startBuild = (message as StartBuildMessage).data.start;
+        if (!isModelBuildStart(startBuild)) return;
+        onStartBuild?.(startBuild);
+      } else if (message.type === "modelBuildEjsdbComplete") {
         void handleModelBuildEjsdbComplete(
           message as ModelBuildEjsdbCompleteMessage,
           userTracking,
@@ -256,6 +293,9 @@ export const ModelBuilderFrame = ({
     onContextChange,
     onClose,
     startUpgrade,
+    start,
+    onStartSent,
+    onStartBuild,
   ]);
 
   return (
