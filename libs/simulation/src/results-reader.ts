@@ -114,6 +114,7 @@ export const simulationProperties = [
   "flow",
   "velocity",
   "unitHeadloss",
+  "leakage",
   "pressure",
   "minPressure",
   "maxPressure",

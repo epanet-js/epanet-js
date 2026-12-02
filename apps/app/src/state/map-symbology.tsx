@@ -67,6 +67,18 @@ export const defaultPropertyColorConfigs: PropertyColorConfigMap = {
     reversedRamp: false,
     numIntervals: 5,
   },
+  leakage: {
+    rampName: "OrYel",
+    mode: "prettyBreaks",
+    reversedRamp: false,
+    numIntervals: 5,
+  },
+  leakArea: {
+    rampName: "OrYel",
+    mode: "prettyBreaks",
+    reversedRamp: false,
+    numIntervals: 5,
+  },
   pressure: {
     rampName: "Temps",
     mode: "prettyBreaks",

@@ -354,6 +354,41 @@ describe("build optimized source", () => {
       });
     });
 
+    it("colors and labels a pipe by its leakage", async () => {
+      const IDS = { ID: 1 } as const;
+      const symbology: SymbologySpec = {
+        ...nullSymbologySpec,
+        link: aLinkSymbology({
+          labelRule: "leakage",
+          colorRule: aRangeColorRule({
+            breaks: [1, 2, 3],
+            property: "leakage",
+            colors: getColors("OrYel", 4),
+          }),
+        }),
+      };
+      const { assets } = HydraulicModelBuilder.with()
+        .aPipe(IDS.ID, { leakArea: 10 })
+        .build();
+      const simulationResults = createMockResultsReader({
+        pipes: { [IDS.ID]: { flow: 10, leakage: 2.5 } },
+      });
+      const translateUnit = vi.fn((unit) => String(unit));
+
+      const features = await buildOptimizedAssetsSource(
+        assets,
+        symbology,
+        defaultUnits,
+        defaultFormatting,
+        translateUnit,
+        simulationResults,
+      );
+
+      const [pipe] = features;
+      expect(pipe.properties!.color).toBe(getColors("OrYel", 4)[2]);
+      expect(pipe.properties!.label).toBe("2.5 l/s");
+    });
+
     it("reverses arrow when value is negative", async () => {
       const IDS = { ID: 1, ID_REVERSE: 2 } as const;
       const { assets } = HydraulicModelBuilder.with()

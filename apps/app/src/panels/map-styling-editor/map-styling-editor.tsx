@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { getPropertyUnit } from "@epanet-js/project-settings";
 import clsx from "clsx";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { isPlayingAtom } from "src/state/simulation-playback";
@@ -12,8 +14,10 @@ import { Selector, SelectorLikeButton } from "@epanet-js/ui-kit";
 import { useMapThemeEditTracking } from "src/hooks/use-map-theme-edit-tracking";
 import {
   SupportedProperty,
+  leakageProperties,
   supportedLinkProperties,
   supportedNodeProperties,
+  untranslatedPropertyLabels,
   type ZoneLabelRule,
   type ZoneColorRule,
 } from "src/map/symbology/symbology-types";
@@ -56,13 +60,13 @@ import { MapThemeBar } from "./map-theme-bar";
 import { isColorPropertyAvailable } from "src/map/symbology/property-availability";
 
 const colorPropertyLabelFor = (
-  property: string,
+  property: SupportedProperty,
   translate: (key: string) => string,
 ) => {
   if (property === "flow") {
     return translate("flowAbs");
   } else {
-    return translate(property);
+    return untranslatedPropertyLabels[property] ?? translate(property);
   }
 };
 
@@ -111,6 +115,16 @@ const PanelHeading = ({
 export const MapStylingEditor = () => {
   const translate = useTranslate();
   const isGridOn = useAtomValue(showGridAtom);
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
+  const linkProperties = useMemo(
+    () =>
+      isLeakageOn
+        ? supportedLinkProperties
+        : supportedLinkProperties.filter(
+            (property) => !leakageProperties.includes(property),
+          ),
+    [isLeakageOn],
+  );
   const isPlaying = useAtomValue(isPlayingAtom);
   const zoneFeatures = useAtomValue(zoneFeaturesAtom);
   const showZoneSymbology = zoneFeatures.length > 0;
@@ -124,10 +138,7 @@ export const MapStylingEditor = () => {
           geometryType="node"
           properties={supportedNodeProperties}
         />
-        <SymbologyEditor
-          geometryType="link"
-          properties={supportedLinkProperties}
-        />
+        <SymbologyEditor geometryType="link" properties={linkProperties} />
         {showZoneSymbology && <ZoneSymbologySection />}
         <CustomerPointsSection readonly={isPlaying} />
         <PanelHeading title={translate("mapThemes.mapData")} separated />
@@ -179,13 +190,13 @@ const SymbologyEditor = ({
   const { changeColorBy } = useChangeColorBy(geometryType);
 
   const colorByOptions = useMemo(() => {
-    const unitKeyFor = (type: SupportedProperty): keyof typeof units => {
+    const unitPropertyFor = (type: SupportedProperty): string => {
       if (type === "minPressure" || type === "maxPressure") return "pressure";
-      return type as keyof typeof units;
+      return type;
     };
     return properties
       .map((type) => {
-        const unit = units[unitKeyFor(type)] ?? null;
+        const unit = getPropertyUnit(unitPropertyFor(type), units);
         const label = `${colorPropertyLabelFor(type, translate)} ${unit ? `(${translateUnit(unit)})` : ""}`;
         return {
           value: type,

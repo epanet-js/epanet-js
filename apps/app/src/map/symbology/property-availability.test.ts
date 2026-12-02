@@ -30,11 +30,14 @@ describe("isColorPropertyAvailable", () => {
   it("needs results for simulation properties", () => {
     expect(isColorPropertyAvailable("pressure", idle)).toBe(false);
     expect(isColorPropertyAvailable("pressure", aRun())).toBe(true);
+    expect(isColorPropertyAvailable("leakage", idle)).toBe(false);
+    expect(isColorPropertyAvailable("leakage", aRun())).toBe(true);
   });
 
   it("always allows model properties", () => {
     expect(isColorPropertyAvailable("elevation", idle)).toBe(true);
     expect(isColorPropertyAvailable("diameter", idle)).toBe(true);
+    expect(isColorPropertyAvailable("leakArea", idle)).toBe(true);
   });
 
   it("needs an extended period run for min and max pressure", () => {

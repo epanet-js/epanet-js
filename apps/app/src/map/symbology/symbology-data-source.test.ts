@@ -25,6 +25,18 @@ describe("getSortedDataForProperty", () => {
     expect(data).toEqual([90, 120]);
   });
 
+  it("counts pipes without a leak area as zero", () => {
+    const hydraulicModel = HydraulicModelBuilder.with()
+      .aPipe(IDS.P1, { leakArea: 2 })
+      .aPipe(IDS.P2)
+      .aJunction(IDS.P3)
+      .build();
+
+    const data = getSortedDataForProperty("leakArea", hydraulicModel, null);
+
+    expect(data).toEqual([0, 2]);
+  });
+
   it("leaves other properties alone", () => {
     const hydraulicModel = HydraulicModelBuilder.with()
       .aPipe(IDS.P1, { diameter: 300 })

@@ -324,6 +324,12 @@ export const getLeakageUnits = (
     ? { leakArea: "mm^2/100ft", leakExpansion: "mm^2/ft" }
     : { leakArea: "mm^2/100m", leakExpansion: "mm^2/m" };
 
+export const getPropertyUnit = (property: string, units: UnitsSpec): Unit => {
+  if (property === "leakage") return units.flow;
+  if (property === "leakArea") return getLeakageUnits(units).leakArea;
+  return units[property as QuantityProperty] ?? null;
+};
+
 const defaultRoughnessByFormula: Record<HeadlossFormula, number> = {
   "H-W": 130,
   "D-W": 0.1,

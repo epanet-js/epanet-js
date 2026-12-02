@@ -1,4 +1,4 @@
-import type { UnitsSpec } from "@epanet-js/project-settings";
+import { getPropertyUnit, type UnitsSpec } from "@epanet-js/project-settings";
 import { initializeColorRule } from "./range-color-rule";
 import {
   NodeSymbology,
@@ -38,6 +38,8 @@ type SymbologyBuilders = {
   diameter: SymbologyBuilderFn<LinkSymbology>;
   roughness: SymbologyBuilderFn<LinkSymbology>;
   unitHeadloss: SymbologyBuilderFn<LinkSymbology>;
+  leakage: SymbologyBuilderFn<LinkSymbology>;
+  leakArea: SymbologyBuilderFn<LinkSymbology>;
   velocity: SymbologyBuilderFn<LinkSymbology>;
   pressure: SymbologyBuilderFn<NodeSymbology>;
   minPressure: SymbologyBuilderFn<NodeSymbology>;
@@ -117,6 +119,26 @@ export const symbologyBuilders: SymbologyBuilders = {
         units.unitHeadloss,
         UNIT_HEADLOSS_FALLBACK_ENDPOINTS,
       ),
+    });
+    return { ...nullSymbologySpec.link, colorRule, labelRule: nullLabelRule };
+  },
+
+  leakage: (units, sortedData): LinkSymbology => {
+    const colorRule = initializeColorRule({
+      property: "leakage",
+      unit: getPropertyUnit("leakage", units),
+      ...defaults.leakage,
+      sortedData,
+    });
+    return { ...nullSymbologySpec.link, colorRule, labelRule: nullLabelRule };
+  },
+
+  leakArea: (units, sortedData): LinkSymbology => {
+    const colorRule = initializeColorRule({
+      property: "leakArea",
+      unit: getPropertyUnit("leakArea", units),
+      ...defaults.leakArea,
+      sortedData,
     });
     return { ...nullSymbologySpec.link, colorRule, labelRule: nullLabelRule };
   },

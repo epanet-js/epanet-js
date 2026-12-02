@@ -1766,6 +1766,11 @@ class TimestepResultsReader implements ResultsReader {
 
     const { nodeCount, linkCount } = this.simulationMetadata;
 
+    if (property === "leakage")
+      return this.linkLeakage
+        ? this.linkLeakage.filter(Number.isFinite)
+        : new Float32Array(linkCount);
+
     const nodePropertyIndex: Partial<Record<SimulationProperty, number>> = {
       actualDemand: NODE_PROPERTY_INDEX.demand,
       head: NODE_PROPERTY_INDEX.head,

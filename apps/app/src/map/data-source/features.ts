@@ -16,6 +16,7 @@ import {
   UnitsSpec,
   QuantityProperty,
   getDecimals,
+  getPropertyUnit,
 } from "@epanet-js/project-settings";
 import {
   type ResultsReader,
@@ -320,7 +321,7 @@ const appendLabel = (
 
   if (value === null || Number.isNaN(value)) return;
 
-  const unit = units[property as QuantityProperty];
+  const unit = getPropertyUnit(property, units);
   const localizedNumber = localizeDecimal(value, {
     decimals: getDecimals(formatting, property as QuantityProperty),
   });

@@ -16,8 +16,10 @@ export const supportedLinkProperties = [
   "flow",
   "velocity",
   "unitHeadloss",
+  "leakage",
   "diameter",
   "roughness",
+  "leakArea",
   "waterAge",
   "waterTrace",
   "chemicalConcentration",
@@ -27,6 +29,18 @@ export const supportedProperties = [
   ...supportedLinkProperties,
 ] as const;
 export type SupportedProperty = (typeof supportedProperties)[number];
+
+export const leakageProperties: readonly SupportedProperty[] = [
+  "leakage",
+  "leakArea",
+];
+
+export const untranslatedPropertyLabels: Partial<
+  Record<SupportedProperty, string>
+> = {
+  leakage: "Leakage",
+  leakArea: "Leak area",
+};
 
 export type LabelRule = string | null;
 

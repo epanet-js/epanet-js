@@ -227,7 +227,12 @@ export const useMapStateUpdates = (map: MapEngine | null) => {
   const hydraulicModel = useAtomValue(stagingModelDerivedAtom);
   const inferRoughness = useRoughnessInferrer();
   const defaultsResolvers = useMemo<DefaultsResolvers>(
-    () => ({ pipe: { roughness: (asset) => inferRoughness(asset as Pipe) } }),
+    () => ({
+      pipe: {
+        roughness: (asset) => inferRoughness(asset as Pipe),
+        leakArea: 0,
+      },
+    }),
     [inferRoughness],
   );
   const { units, formatting } = useAtomValue(projectSettingsAtom);

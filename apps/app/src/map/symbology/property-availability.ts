@@ -5,6 +5,7 @@ const resultOnlyProperties = [
   "flow",
   "velocity",
   "unitHeadloss",
+  "leakage",
   "pressure",
   "actualDemand",
   "head",

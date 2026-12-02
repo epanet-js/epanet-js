@@ -159,7 +159,19 @@ export const getSortedDataForProperty = (
   if (property === "roughness") {
     return sortedEffectiveRoughness(hydraulicModel);
   }
+  if (property === "leakArea") {
+    return sortedLeakArea(hydraulicModel);
+  }
   return getSortedValues(hydraulicModel.assets, property, options);
+};
+
+const sortedLeakArea = (hydraulicModel: HydraulicModel): number[] => {
+  const values: number[] = [];
+  for (const asset of hydraulicModel.assets.values()) {
+    if (asset.type !== "pipe") continue;
+    values.push((asset as Pipe).leakArea ?? 0);
+  }
+  return values.sort((a, b) => a - b);
 };
 
 const sortedEffectiveRoughness = (hydraulicModel: HydraulicModel): number[] => {

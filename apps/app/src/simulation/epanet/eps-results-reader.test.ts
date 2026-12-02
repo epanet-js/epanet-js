@@ -144,8 +144,13 @@ describe("EPSResultsReader", () => {
       await reader.initialize();
 
       const resultsReader = await reader.getResultsForTimestep(0);
-      expect(resultsReader.getPipe(IDS.P1)?.leakage).toBeGreaterThan(0);
+      const p1Leakage = resultsReader.getPipe(IDS.P1)!.leakage!;
+      expect(p1Leakage).toBeGreaterThan(0);
       expect(resultsReader.getPipe(IDS.P2)?.leakage).toEqual(0);
+      expect(Array.from(resultsReader.getAllValues("leakage"))).toEqual([
+        Math.fround(p1Leakage),
+        0,
+      ]);
     });
 
     it("has no pipe leakage when no pipe leaks", async () => {
@@ -176,6 +181,7 @@ describe("EPSResultsReader", () => {
 
       const resultsReader = await reader.getResultsForTimestep(0);
       expect(resultsReader.getPipe(IDS.P1)?.leakage).toBeNull();
+      expect(Array.from(resultsReader.getAllValues("leakage"))).toEqual([0]);
     });
 
     it("reads multiple timesteps correctly", async () => {
