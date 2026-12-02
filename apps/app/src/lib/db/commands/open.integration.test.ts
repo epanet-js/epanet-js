@@ -241,6 +241,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN zones");
       db.exec("DROP TABLE selection_set_groups");
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 21");
     });
     const blob = await exportDb();
@@ -275,6 +277,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN zones");
       db.exec("DROP TABLE selection_set_groups");
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 24");
     });
     const blob = await exportDb();
@@ -321,6 +325,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN zones");
       db.exec("DROP TABLE selection_set_groups");
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 25");
     });
     const blob = await exportDb();
@@ -355,6 +361,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN zones");
       db.exec("DROP TABLE selection_set_groups");
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 26");
     });
     const blob = await exportDb();
@@ -382,6 +390,8 @@ describe("open integration", () => {
     await withTransaction("downgrade", (db) => {
       db.exec("DROP TABLE map_themes");
       db.exec("ALTER TABLE project DROP COLUMN active_map_theme_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 29");
     });
     const blob = await exportDb();
@@ -427,6 +437,8 @@ describe("open integration", () => {
     await withTransaction("downgrade", (db) => {
       db.exec("DROP TABLE map_themes");
       db.exec("ALTER TABLE project DROP COLUMN active_map_theme_id");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("PRAGMA user_version = 28");
     });
     const blob = await exportDb();

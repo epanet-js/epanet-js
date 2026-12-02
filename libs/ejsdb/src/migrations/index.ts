@@ -28,6 +28,7 @@ import m0027 from "./0027_selection_set_zones.sql?raw";
 import m0028 from "./0028_selection_set_groups.sql?raw";
 import m0029 from "./0029_split_selection_set_paths";
 import m0030 from "./0030_map_themes.sql?raw";
+import m0031 from "./0031_pipe_leakage.sql?raw";
 
 export type MigrationDB = Parameters<typeof m0006>[0];
 
@@ -64,6 +65,7 @@ export const migrations: Migration[] = [
   m0028,
   m0029,
   m0030,
+  m0031,
 ];
 
 export const APP_VERSION = migrations.length;
