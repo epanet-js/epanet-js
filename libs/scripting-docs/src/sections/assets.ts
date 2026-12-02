@@ -334,6 +334,33 @@ console.log(added.map((j) => [j.label, j.elevation].join(": ")).join(", "));`,
       candidate: "topology",
     }),
     memberOf("Network")({
+      name: "addPipe",
+      signature:
+        "addPipe(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; diameter?: number | null; roughness?: number | null }): Pipe",
+      summary:
+        "Adds a pipe from one node to another, as drawing one in the app does, and returns it.",
+      description: [
+        "`vertices` are the bends between the two nodes; the line always starts and ends on the nodes, so passing the whole line, ends included, gives the same pipe. Its `length` is measured along the line.",
+        "The pipe takes `label` when given, and otherwise the next free label. `diameter` and `roughness` default to the project's pipe defaults, not the values in the app's drawing toolbar; `null` leaves them blank, and a blank roughness comes from the pipe library. Set anything else on the pipe it returns.",
+        "An inactive node at either end becomes active. The pipe joins the network's lists, lookups and spatial queries straight away, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `diameter` or `roughness` is not a number or `null`, or `label` is not a valid name or a link has it already.",
+      ],
+      examples: [
+        {
+          title: "A branch from the middle of a pipe",
+          code: `const pipe = network.getLink("P1");
+const middle = pipe.pointAt(pipe.geometryLength / 2);
+const [tee, end] = [middle, [middle[0], middle[1] + 0.001]].map((position) => network.addJunction(position, { elevation: null }));
+pipe.split(tee);
+const branch = network.addPipe(tee, end, { diameter: 100 });
+console.log(branch.label, branch.diameter, branch.roughness);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
       name: "mergeNodes",
       signature: "mergeNodes(source: NodeAsset, target: NodeAsset): NodeAsset",
       summary:
