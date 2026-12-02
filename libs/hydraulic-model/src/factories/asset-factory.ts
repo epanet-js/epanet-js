@@ -47,7 +47,7 @@ export type PumpBuildData = {
   coordinates?: Position[];
   connections?: LinkConnections;
   definitionType?: PumpDefinitionType;
-  power?: number;
+  power?: number | null;
   curve?: CurvePoint[];
   curveId?: CurveId;
   speed?: number;

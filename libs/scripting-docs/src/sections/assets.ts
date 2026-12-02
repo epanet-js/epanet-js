@@ -1,6 +1,20 @@
 import { memberOf, propertyOf } from "../members";
 import type { Markdown, Member, SectionDef, TypeDef } from "../types";
 
+const PUMP_DEFINITION = `
+  | { type: "power"; power: number | null }
+  | { type: "designPointCurve"; designPoint: { flow: number; head: number } }
+  | {
+      type: "standardCurve";
+      /** 3 points: shutoff, design, max flow; left out, the current curve is converted */
+      curvePoints?: { flow: number; head: number }[];
+    }
+  | {
+      type: "curveId";
+      /** the label of a pump curve */
+      curve: string | null;
+    }`;
+
 const asset = propertyOf("Asset");
 const node = propertyOf("NodeAsset");
 const junction = propertyOf("Junction");
@@ -394,6 +408,32 @@ const [tee, end] = [middle, [middle[0], middle[1] + 0.001]].map((position) => ne
 pipe.split(tee);
 const branch = network.addPipe(tee, end, { diameter: 100 });
 console.log(branch.label, branch.diameter, branch.roughness);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("Network")({
+      name: "addPump",
+      signature: `addPump(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; definition?:${PUMP_DEFINITION} }): Pump`,
+      summary:
+        "Adds a pump from one node to another, as drawing one in the app does, and returns it. It pumps from `from` to `to`.",
+      description: [
+        "`vertices` and `label` work as on `network.addPipe`. `definition` takes what `pump.setDefinition` takes, with the same checks. Left out, the pump has a blank design point, as when the app draws one, and `network.validate()` reports it until it is set.",
+        "The pump is on, with no speed, patterns or energy settings; set them on the pump it returns. An inactive node at either end becomes active, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `definition` is not one `pump.setDefinition` takes, or `label` is not a valid name or a link has it already.",
+      ],
+      examples: [
+        {
+          title: "A booster pump on a pipe",
+          code: `const pipe = network.getLink("P1");
+const [suction, discharge] = [0.45, 0.55].map((f) => network.addJunction(pipe.pointAt(pipe.geometryLength * f), { elevation: null }));
+const [, rest] = pipe.split(suction);
+const [middle] = rest.split(discharge);
+middle.delete();
+const pump = network.addPump(suction, discharge, { definition: { type: "designPointCurve", designPoint: { flow: 20, head: 40 } } });
+console.log(pump.label, pump.startNode.label, pump.endNode.label);`,
         },
       ],
       candidate: "topology",
@@ -856,19 +896,7 @@ console.log(tank.minLevel, tank.maxLevel, tank.minVolume);`,
 
 const SET_DEFINITION: Member = memberOf("Pump")({
   name: "setDefinition",
-  signature: `setDefinition(definition:
-  | { type: "power"; power: number | null }
-  | { type: "designPointCurve"; designPoint: { flow: number; head: number } }
-  | {
-      type: "standardCurve";
-      /** 3 points: shutoff, design, max flow; left out, the current curve is converted */
-      curvePoints?: { flow: number; head: number }[];
-    }
-  | {
-      type: "curveId";
-      /** the label of a pump curve */
-      curve: string | null;
-    }
+  signature: `setDefinition(definition:${PUMP_DEFINITION}
 ): void`,
   summary:
     "Changes how the pump is defined, as the pump type selector in the app does.",
