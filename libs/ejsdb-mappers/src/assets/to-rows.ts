@@ -174,6 +174,8 @@ const toPipeRow = (pipe: Pipe): PipeRow =>
       wall_reaction_coeff: pipe.wallReactionCoeff ?? null,
       material: pipe.material ?? null,
       year: pipe.year ?? null,
+      leak_area: pipe.leakArea ?? null,
+      leak_expansion: pipe.leakExpansion ?? null,
       custom_attributes: serializeAssetCustomAttributes(pipe),
     },
     "Pipe",

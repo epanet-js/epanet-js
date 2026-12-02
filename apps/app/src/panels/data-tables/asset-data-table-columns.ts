@@ -36,7 +36,7 @@ import {
 } from "@epanet-js/hydraulic-model";
 import type { TranslateFn } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { getDecimals } from "@epanet-js/project-settings";
+import { getDecimals, getLeakageUnits } from "@epanet-js/project-settings";
 import { localizeDecimal } from "@epanet-js/i18n";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import type {
@@ -105,6 +105,8 @@ export const EDITABLE_NUMERIC_KEYS: Record<AssetType, string[]> = {
     "bulkReactionCoeff",
     "wallReactionCoeff",
     "year",
+    "leakArea",
+    "leakExpansion",
   ],
   pump: ["speed", "power", "energyPrice"],
   valve: ["setting", "diameter", "minorLoss"],
@@ -134,6 +136,8 @@ export const OPTIONAL_KEYS = new Set([
   "mixingFraction",
   "speed",
   "initialQuality",
+  "leakArea",
+  "leakExpansion",
 ]);
 
 export const NON_ZERO_KEYS = new Set([
@@ -173,6 +177,9 @@ const optionalColumnDefault = (key: string): number | undefined => {
       return DEFAULT_SPEED;
     case "initialQuality":
       return DEFAULT_INITIAL_QUALITY;
+    case "leakArea":
+    case "leakExpansion":
+      return 0;
     default:
       return undefined;
   }
@@ -466,6 +473,7 @@ type BuildColumnsArgs = [
   customAttributesLock?: AttributesLock,
   labelMaxLength?: number,
   inferRoughness?: RoughnessInferrer,
+  isLeakageOn?: boolean,
 ];
 
 type ExtraPipeColsFn = (
@@ -591,6 +599,7 @@ function _buildColumns(
   customAttributesLock?: AttributesLock,
   labelMaxLength?: number,
   inferRoughness?: RoughnessInferrer,
+  isLeakageOn = false,
 ): GridColumn<AssetRow>[] {
   const ck = makeCk(type, accessorCtx);
   const energyGlobalPatternId = simulationSettings.energyGlobalPatternId;
@@ -652,6 +661,20 @@ function _buildColumns(
       placeholder,
       emptyValue: emptiable ? null : NON_ZERO_KEYS.has(key) ? undefined : 0,
     });
+  };
+
+  const leakageCols = (): GridColumn<AssetRow>[] => {
+    const leakageUnits = getLeakageUnits(units);
+    return [
+      numericCol("leakArea", "Leak area", {
+        unit: leakageUnits.leakArea,
+        commitInvalidValues: true,
+      }),
+      numericCol("leakExpansion", "Leak expansion", {
+        unit: leakageUnits.leakExpansion,
+        commitInvalidValues: true,
+      }),
+    ];
   };
 
   const isSettingSetByControl = (rowIndex: number): boolean => {
@@ -868,6 +891,7 @@ function _buildColumns(
           property: "minorLoss",
           commitInvalidValues: true,
         }),
+        ...(isLeakageOn ? leakageCols() : []),
         floatColumn(ck("customerDemand"), {
           header: headerLabel(translate("customerDemand"), units.baseDemand),
           decimals: getDecimals(formatting, "baseDemand"),

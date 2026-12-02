@@ -48,7 +48,8 @@ import {
   DEFAULT_INITIAL_QUALITY,
 } from "@epanet-js/hydraulic-model";
 import { UnitsSpec } from "@epanet-js/project-settings";
-import { getMinorLossUnit } from "@epanet-js/project-settings";
+import { getLeakageUnits, getMinorLossUnit } from "@epanet-js/project-settings";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useAsyncCompute } from "src/hooks/use-async-compute";
 import { findDownstreamNodes } from "src/lib/valve-target-nodes";
 import { useTranslate } from "src/hooks/use-translate";
@@ -856,6 +857,13 @@ const PipeEditor = ({
   const hasDemandChanges =
     getCustomerCountComparison(customerCount).hasChanged ||
     getCustomerDemandComparison(totalDemand).hasChanged;
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
+  const leakageUnits = getLeakageUnits(units);
+  const leakAreaComparison = getComparison("leakArea", pipe.leakArea);
+  const leakExpansionComparison = getComparison(
+    "leakExpansion",
+    pipe.leakExpansion,
+  );
 
   return (
     <AssetEditorContent
@@ -962,6 +970,42 @@ const PipeEditor = ({
           readOnly={readonly}
         />
       </SectionWrapper>
+      {isLeakageOn && (
+        <SectionWrapper
+          title="Leakage"
+          section="leakage"
+          hasChanged={
+            leakAreaComparison.hasChanged || leakExpansionComparison.hasChanged
+          }
+        >
+          <QuantityRow
+            name="leakArea"
+            displayName="Leak area"
+            value={pipe.leakArea}
+            validate={fieldValidator("pipe", "leakArea")}
+            unit={leakageUnits.leakArea}
+            comparison={leakAreaComparison}
+            isOptional
+            commitInvalidValues
+            placeholder="0"
+            onChange={onPropertyChange}
+            readOnly={readonly}
+          />
+          <QuantityRow
+            name="leakExpansion"
+            displayName="Leak expansion"
+            value={pipe.leakExpansion}
+            validate={fieldValidator("pipe", "leakExpansion")}
+            unit={leakageUnits.leakExpansion}
+            comparison={leakExpansionComparison}
+            isOptional
+            commitInvalidValues
+            placeholder="0"
+            onChange={onPropertyChange}
+            readOnly={readonly}
+          />
+        </SectionWrapper>
+      )}
       <CustomAttributesSection
         asset={pipe}
         type="pipe"

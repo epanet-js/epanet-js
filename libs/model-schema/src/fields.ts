@@ -102,6 +102,8 @@ const pipe: FieldSchemas = {
   wallReactionCoeff: realCell,
   material: textCell,
   year: realCell,
+  leakArea: realCell,
+  leakExpansion: realCell,
 };
 
 const pump: FieldSchemas = {

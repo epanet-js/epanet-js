@@ -660,6 +660,11 @@ function* generateInp(
   );
   yield* emitSection(
     state,
+    ["[LEAKAGE]", ";Pipe\tLeakArea\tLeakExpansion"],
+    leakageRows(hydraulicModel, idMap),
+  );
+  yield* emitSection(
+    state,
     ["[STATUS]", ";Id\tStatus"],
     statusRows(hydraulicModel, idMap),
     { alwaysWrite: true },
@@ -1270,6 +1275,23 @@ function* emitterRows(
     ) {
       yield [idMap.nodeId(junction), junction.emitterCoefficient].join("\t");
     }
+  }
+}
+
+function* leakageRows(
+  hydraulicModel: HydraulicModel,
+  idMap: EpanetIds,
+): Generator<string> {
+  for (const asset of hydraulicModel.assets.values()) {
+    if (asset.type !== "pipe") continue;
+    const pipe = asset as Pipe;
+    if (!pipe.isActive) continue;
+
+    const leakArea = pipe.leakArea ?? 0;
+    const leakExpansion = pipe.leakExpansion ?? 0;
+    if (leakArea === 0 && leakExpansion === 0) continue;
+
+    yield [idMap.linkId(pipe), leakArea, leakExpansion].join("\t");
   }
 }
 

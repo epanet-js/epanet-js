@@ -29,6 +29,8 @@ type CopyablePipeProperties = Pick<
   | "year"
   | "bulkReactionCoeff"
   | "wallReactionCoeff"
+  | "leakArea"
+  | "leakExpansion"
 >;
 type CopyablePipePropertyKeys = keyof CopyablePipeProperties;
 
@@ -371,6 +373,8 @@ const copyPipeProperties = (source: Pipe, target: Pipe) => {
     "year",
     "bulkReactionCoeff",
     "wallReactionCoeff",
+    "leakArea",
+    "leakExpansion",
   ];
 
   for (const property of propertiesToCopy) {

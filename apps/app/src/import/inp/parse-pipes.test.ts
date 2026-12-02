@@ -54,6 +54,46 @@ describe("parse pipes", () => {
     expect(hydraulicModel.topology.hasLink(pipe.id)).toBeTruthy();
   });
 
+  describe("leakage", () => {
+    const inp = `
+    [RESERVOIRS]
+    r1\t10
+    [JUNCTIONS]
+    j1\t10
+    j2\t10
+    [PIPES]
+    p1\tr1\tj1\t10\t100\t130
+    p2\tj1\tj2\t10\t100\t130
+    [LEAKAGE]
+    P1\t1.5\t0.01
+    p2\t0\t0
+    [COORDINATES]
+    r1\t0\t0
+    j1\t1\t1
+    j2\t2\t2
+    `;
+
+    it("reads leak area and expansion from [LEAKAGE] when enabled", () => {
+      const { hydraulicModel, issues } = parseInp(inp, { leakage: true });
+
+      const p1 = getByLabel(hydraulicModel.assets, "p1") as Pipe;
+      const p2 = getByLabel(hydraulicModel.assets, "p2") as Pipe;
+      expect(p1.leakArea).toEqual(1.5);
+      expect(p1.leakExpansion).toEqual(0.01);
+      expect(p2.leakArea).toBeUndefined();
+      expect(p2.leakExpansion).toBeUndefined();
+      expect(issues?.unsupportedSections).toBeUndefined();
+    });
+
+    it("reports [LEAKAGE] as unsupported when not enabled", () => {
+      const { hydraulicModel, issues } = parseInp(inp);
+
+      const p1 = getByLabel(hydraulicModel.assets, "p1") as Pipe;
+      expect(p1.leakArea).toBeUndefined();
+      expect(issues!.unsupportedSections!.values()).toContain("[LEAKAGE]");
+    });
+  });
+
   it("supports case insensitive references", () => {
     const length = 10;
     const diameter = 100;

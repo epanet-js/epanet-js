@@ -34,6 +34,8 @@ export type PipeBuildData = {
   wallReactionCoeff?: number;
   material?: string;
   year?: number;
+  leakArea?: number;
+  leakExpansion?: number;
   isActive?: boolean;
   customAttributes?: Record<string, string | number | null>;
 };
@@ -166,6 +168,8 @@ export class AssetFactory {
     wallReactionCoeff,
     material,
     year,
+    leakArea,
+    leakExpansion,
     isActive = true,
     customAttributes,
   }: PipeBuildData = {}): Pipe {
@@ -183,6 +187,8 @@ export class AssetFactory {
       wallReactionCoeff,
       material,
       year,
+      leakArea,
+      leakExpansion,
       isActive,
     });
     return applyCustomAttributes(pipe, customAttributes);

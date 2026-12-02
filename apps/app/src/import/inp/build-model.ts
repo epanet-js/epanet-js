@@ -944,6 +944,7 @@ const addPipe = (
 
   const bulkReactionCoeff = inpData.reactions.pipeBulk.get(pipeData.id);
   const wallReactionCoeff = inpData.reactions.pipeWall.get(pipeData.id);
+  const leakage = inpData.leakage.get(pipeData.id);
   const pipe = assetFactory.createPipe({
     label: resolveImportLabel(pipeData.id, "pipe", labelMaxLength),
     length: pipeData.length,
@@ -953,6 +954,8 @@ const addPipe = (
     initialStatus,
     bulkReactionCoeff,
     wallReactionCoeff,
+    leakArea: leakage?.area,
+    leakExpansion: leakage?.expansion,
     connections,
     coordinates,
     isActive: pipeData.isActive,

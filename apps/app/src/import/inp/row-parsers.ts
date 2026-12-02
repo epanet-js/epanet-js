@@ -186,6 +186,22 @@ export const parseEmitter: RowParser = ({ trimmedRow, inpData }) => {
   }
 };
 
+export const parseLeakage: RowParser = (params) => {
+  if (!params.options?.leakage) return unsupported(params);
+
+  const [id, area, expansion] = readValues(params.trimmedRow);
+  if (!id) return;
+  const leakArea = parseFloat(area);
+  const leakExpansion = parseFloat(expansion);
+  const data: { area?: number; expansion?: number } = {};
+  if (!isNaN(leakArea) && leakArea !== 0) data.area = leakArea;
+  if (!isNaN(leakExpansion) && leakExpansion !== 0)
+    data.expansion = leakExpansion;
+  if (data.area !== undefined || data.expansion !== undefined) {
+    params.inpData.leakage.set(id, data);
+  }
+};
+
 export const parseMixing: RowParser = ({ trimmedRow, inpData }) => {
   const [id, model, fraction] = readValues(trimmedRow);
   if (!id || !model) return;

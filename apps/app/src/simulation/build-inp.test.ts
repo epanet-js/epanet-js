@@ -2520,6 +2520,54 @@ THEN LINK {{1}} STATUS IS OPEN`,
     });
   });
 
+  describe("leakage", () => {
+    it("writes [LEAKAGE] rows for pipes with leak area or expansion", () => {
+      const IDS = { J1: 1, J2: 2, J3: 3, P1: 4, P2: 5, P3: 6 } as const;
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aJunction(IDS.J2)
+        .aJunction(IDS.J3)
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.J1,
+          endNodeId: IDS.J2,
+          leakArea: 1.5,
+          leakExpansion: 0.01,
+        })
+        .aPipe(IDS.P2, {
+          startNodeId: IDS.J2,
+          endNodeId: IDS.J3,
+          leakExpansion: 0.02,
+        })
+        .aPipe(IDS.P3, { startNodeId: IDS.J1, endNodeId: IDS.J3 })
+        .build();
+
+      const inp = buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: defaultSimulationSettings,
+      });
+
+      const leakageSection = inp.split("[LEAKAGE]")[1].split("[")[0];
+      expect(leakageSection).toContain("4\t1.5\t0.01");
+      expect(leakageSection).toContain("5\t0\t0.02");
+      expect(leakageSection).not.toContain("6\t");
+    });
+
+    it("omits [LEAKAGE] when no pipe leaks", () => {
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aJunction(1)
+        .aJunction(2)
+        .aPipe(3, { startNodeId: 1, endNodeId: 2 })
+        .build();
+
+      const inp = buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: defaultSimulationSettings,
+      });
+
+      expect(inp).not.toContain("[LEAKAGE]");
+    });
+  });
+
   describe("emitters", () => {
     it("writes [EMITTERS] section when junctions have emitter coefficients", () => {
       const IDS = { J1: 1, J2: 2 };

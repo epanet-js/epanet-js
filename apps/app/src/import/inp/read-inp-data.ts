@@ -28,6 +28,7 @@ import {
   parseReaction,
   parseReport,
   parseSource,
+  parseLeakage,
 } from "./row-parsers";
 import { LabelManager } from "@epanet-js/hydraulic-model";
 
@@ -68,7 +69,7 @@ const buildSectionParserDefinitions = (): SectionParserDefinition[] => [
   { names: ["DEMANDS", "DEMAND"], parser: parseDemand },
   { names: ["EMITTERS"], parser: parseEmitter },
   { names: ["TAGS"], parser: unsupported },
-  { names: ["LEAKAGE"], parser: unsupported },
+  { names: ["LEAKAGE"], parser: parseLeakage },
 ];
 
 // Sections where commented-out rows represent inactive assets or references to them.

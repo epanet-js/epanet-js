@@ -199,6 +199,8 @@ const buildPipe = (row: PipeRow, assetFactory: AssetFactory): Pipe =>
     wallReactionCoeff: nullable(row.wall_reaction_coeff),
     material: nullable(row.material),
     year: nullable(row.year),
+    leakArea: nullable(row.leak_area),
+    leakExpansion: nullable(row.leak_expansion),
     isActive: toBool(row.is_active),
   });
 

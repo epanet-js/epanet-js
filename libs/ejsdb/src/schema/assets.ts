@@ -83,6 +83,8 @@ export const pipeRowSchema = z.object({
   wall_reaction_coeff: nullableReal,
   material: z.string().nullable(),
   year: nullableReal,
+  leak_area: nullableReal,
+  leak_expansion: nullableReal,
 });
 
 export const pumpRowSchema = z.object({

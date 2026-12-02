@@ -429,7 +429,7 @@ const BULK_CHUNK_SIZES = {
   junctions: 2500, // 12 cols × 2500 = 30000 params
   reservoirs: 2300, // 13 cols × 2300 = 29900 params
   tanks: 1400, // 21 cols × 1400 = 29400 params
-  pipes: 1800, // 16 cols × 1800 = 28800 params
+  pipes: 1650, // 18 cols × 1650 = 29700 params
   pumps: 1600, // 18 cols × 1600 = 28800 params
   valves: 2000, // 15 cols × 2000 = 30000 params
   customer_points: 3200, //  9 cols × 3200 = 28800 params
@@ -777,6 +777,8 @@ const bulkInsertPipes = (rows: readonly PipeRow[]) => {
       "wall_reaction_coeff",
       "material",
       "year",
+      "leak_area",
+      "leak_expansion",
       "custom_attributes",
     ],
     rows,
@@ -797,6 +799,8 @@ const bulkInsertPipes = (rows: readonly PipeRow[]) => {
         row.wall_reaction_coeff,
         row.material,
         row.year,
+        row.leak_area,
+        row.leak_expansion,
         row.custom_attributes,
       );
     },

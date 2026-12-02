@@ -410,6 +410,61 @@ describe("open integration", () => {
     expect(project.hydraulicModel.assets.size).toBe(1);
   });
 
+  it("migrates a file saved before pipes stored leakage, keeping its pipes", async () => {
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(1, { label: "J1" })
+        .aJunction(2, { label: "J2" })
+        .aPipe(3, { label: "P1", startNodeId: 1, endNodeId: 2 })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+    await withTransaction("downgrade", (db) => {
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
+      db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("PRAGMA user_version = 30");
+    });
+    const blob = await exportDb();
+
+    const result = await openProject(new File([blob], "before.epnt"));
+
+    expect(result).toMatchObject({ status: "migrated", fileVersion: 30 });
+    const project = await fetchProject();
+    const pipe = project.hydraulicModel.assets.get(3) as Pipe;
+    expect(pipe.label).toEqual("P1");
+    expect(pipe.leakArea).toBeUndefined();
+    expect(pipe.leakExpansion).toBeUndefined();
+  });
+
+  it("round-trips pipe leakage through the saved file", async () => {
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(1, { label: "J1" })
+        .aJunction(2, { label: "J2" })
+        .aPipe(3, {
+          label: "P1",
+          startNodeId: 1,
+          endNodeId: 2,
+          leakArea: 1.5,
+          leakExpansion: 0.01,
+        })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+    const blob = await exportDb();
+
+    await openProject(new File([blob], "leakage.epnt"));
+
+    const project = await fetchProject();
+    const pipe = project.hydraulicModel.assets.get(3) as Pipe;
+    expect(pipe.leakArea).toEqual(1.5);
+    expect(pipe.leakExpansion).toEqual(0.01);
+  });
+
   it("migrates a file whose selection set labels hold slashes, moving the sets into groups", async () => {
     await importProject({
       newDb: true,

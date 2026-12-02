@@ -46,6 +46,8 @@ describe("asset row schemas", () => {
     wall_reaction_coeff: null,
     material: null,
     year: null,
+    leak_area: null,
+    leak_expansion: null,
   };
 
   it("rejects pipe rows with an unknown initial_status", () => {

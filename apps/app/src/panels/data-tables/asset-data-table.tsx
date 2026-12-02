@@ -1,3 +1,4 @@
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { dialogAtom } from "src/state/dialog";
@@ -201,6 +202,7 @@ export const AssetDataTable = memo(function AssetDataTableInner({
     [hydraulicModel.customAttributes, assetType],
   );
   const labelMaxLength = useLabelMaxLength();
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
 
   const columns = useMemo(() => {
     const validateLabel = (label: string, row: AssetRow) =>
@@ -238,6 +240,7 @@ export const AssetDataTable = memo(function AssetDataTableInner({
       customAttributesLock,
       labelMaxLength,
       inferRoughness,
+      isLeakageOn,
     );
   }, [
     assetType,
@@ -260,6 +263,7 @@ export const AssetDataTable = memo(function AssetDataTableInner({
     customAttributes,
     labelMaxLength,
     inferRoughness,
+    isLeakageOn,
   ]);
 
   const onChange = useCallback(

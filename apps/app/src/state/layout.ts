@@ -101,6 +101,7 @@ export type AssetPanelSectionExpanded = {
   connections: boolean;
   activeTopology: boolean;
   modelAttributes: boolean;
+  leakage: boolean;
   customAttributes: boolean;
   controls: boolean;
   demands: boolean;
@@ -115,6 +116,7 @@ export const assetPanelSectionsExpandedAtom =
     connections: true,
     activeTopology: true,
     modelAttributes: true,
+    leakage: true,
     customAttributes: true,
     controls: true,
     demands: true,

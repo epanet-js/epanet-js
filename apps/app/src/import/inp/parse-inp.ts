@@ -45,6 +45,7 @@ export type ParseInpOptions = {
   inactiveAssets?: boolean;
   populateAssetIndex?: boolean;
   labelMaxLength?: number;
+  leakage?: boolean;
 };
 
 export type ParseInpResult = {

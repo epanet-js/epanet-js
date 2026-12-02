@@ -61,6 +61,8 @@ const makePipe = (overrides: Partial<PipeRow>): PipeRow => ({
   wall_reaction_coeff: null,
   material: null,
   year: null,
+  leak_area: null,
+  leak_expansion: null,
   custom_attributes: null,
   ...overrides,
 });

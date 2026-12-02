@@ -31,6 +31,7 @@ import FeatureEditor from "../feature-editor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { USelection } from "src/selection";
+import { stubFeatureOn, stubFeatureOff } from "src/__helpers__/feature-flags";
 
 describe("AssetPanel", () => {
   describe("with a pipe", () => {
@@ -397,6 +398,65 @@ describe("AssetPanel", () => {
       expectTextPropertyDisplayed("velocity (m/s)", "10.123");
       expectTextPropertyDisplayed("headloss (m)", "0.234");
       expectTextPropertyDisplayed("unit headloss (m/km)", "0.123");
+    });
+
+    describe("leakage", () => {
+      it("edits leak area and expansion in the Leakage section", async () => {
+        stubFeatureOn("FLAG_LEAKAGE");
+        const IDS = { PIPE1: 1 };
+        const hydraulicModel = HydraulicModelBuilder.with()
+          .aPipe(IDS.PIPE1, { leakArea: 1.5 })
+          .build();
+        const store = setInitialState({
+          hydraulicModel,
+          selectedAssetId: IDS.PIPE1,
+        });
+        const user = userEvent.setup();
+
+        renderComponent(store);
+
+        expect(screen.getByText("Leakage")).toBeInTheDocument();
+        const area = screen.getByRole("textbox", {
+          name: /value for: leak area \(mm²\/100 m\)/i,
+        });
+        const expansion = screen.getByRole("textbox", {
+          name: /value for: leak expansion \(mm²\/m\)/i,
+        });
+        expect(area).toHaveValue("1.5");
+        expect(expansion).toHaveValue("");
+        expect(expansion).toHaveAttribute("placeholder", "0");
+
+        await user.click(expansion);
+        await user.keyboard("0.02{Enter}");
+        await user.clear(area);
+        await user.keyboard("{Enter}");
+
+        const pipe = getPipe(
+          store.get(stagingModelDerivedAtom).assets,
+          IDS.PIPE1,
+        ) as Pipe;
+        expect(pipe.leakExpansion).toBe(0.02);
+        expect(pipe.leakArea).toBeUndefined();
+      });
+
+      it("hides the Leakage section when the feature is off", () => {
+        stubFeatureOff("FLAG_LEAKAGE");
+        const IDS = { PIPE1: 1 };
+        const hydraulicModel = HydraulicModelBuilder.with()
+          .aPipe(IDS.PIPE1, { leakArea: 1.5 })
+          .build();
+        const store = setInitialState({
+          hydraulicModel,
+          selectedAssetId: IDS.PIPE1,
+        });
+
+        renderComponent(store);
+
+        expect(screen.queryByText("Leakage")).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole("textbox", { name: /value for: leak area/i }),
+        ).not.toBeInTheDocument();
+      });
     });
 
     describe("customer points", () => {

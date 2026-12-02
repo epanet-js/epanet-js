@@ -221,6 +221,8 @@ export const pipeMap: ColumnMap<PipeRow> = {
   wallReactionCoeff: column<PipeRow>("wall_reaction_coeff", toNullable),
   material: column<PipeRow>("material", toNullable),
   year: column<PipeRow>("year", toNullable),
+  leakArea: column<PipeRow>("leak_area", toNullable),
+  leakExpansion: column<PipeRow>("leak_expansion", toNullable),
 };
 
 export const pumpMap: ColumnMap<PumpRow> = {

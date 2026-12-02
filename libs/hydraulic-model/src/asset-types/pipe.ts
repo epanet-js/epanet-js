@@ -14,6 +14,8 @@ export type PipeProperties = {
   wallReactionCoeff?: number;
   material?: string;
   year?: number;
+  leakArea?: number;
+  leakExpansion?: number;
 } & LinkProperties;
 
 export const pipeQuantities = [
@@ -79,6 +81,14 @@ export class Pipe extends Link<PipeProperties> {
 
   get year() {
     return this.properties.year;
+  }
+
+  get leakArea() {
+    return this.properties.leakArea;
+  }
+
+  get leakExpansion() {
+    return this.properties.leakExpansion;
   }
 
   copy() {
