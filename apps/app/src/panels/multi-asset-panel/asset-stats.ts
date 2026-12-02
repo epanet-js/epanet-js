@@ -1,5 +1,9 @@
 import { Unit } from "@epanet-js/quantity";
-import { UnitsSpec, FormattingSpec } from "@epanet-js/project-settings";
+import {
+  UnitsSpec,
+  FormattingSpec,
+  getDecimals,
+} from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import type { RoughnessInferrer } from "@epanet-js/hydraulic-model";
@@ -572,6 +576,17 @@ const appendPipeStats = (
   if (headloss !== null) {
     updateQuantityStats(statsMap, "headloss", headloss, units, formatting, id);
   }
+  if (pipeSim) {
+    updateQuantityStats(
+      statsMap,
+      "leakage",
+      pipeSim.leakage ?? 0,
+      units,
+      formatting,
+      id,
+      { unit: units.flow, decimals: getDecimals(formatting, "flow") },
+    );
+  }
   if (status !== null) {
     const statusLabel = "pipe." + status;
     updateCategoryStats(statsMap, "pipeStatus", statusLabel, id);
@@ -633,6 +648,7 @@ const buildPipeSections = (
       "velocity",
       "unitHeadloss",
       "headloss",
+      "leakage",
       "pipeStatus",
       "waterAge",
       "waterTrace",

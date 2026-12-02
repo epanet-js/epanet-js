@@ -181,6 +181,40 @@ describe("computeMultiAssetData", () => {
     expect(pressureStat.unit).toBe("mwc");
   });
 
+  it("includes pipe leakage in the simulation results", () => {
+    const IDS = { J1: 1, J2: 2, P1: 3, P2: 4 } as const;
+    const hydraulicModel = HydraulicModelBuilder.with()
+      .aJunction(IDS.J1)
+      .aJunction(IDS.J2)
+      .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+      .aPipe(IDS.P2, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+      .build();
+    const simulationResults = createMockResultsReader({
+      pipes: {
+        [IDS.P1]: { leakage: 0.5 },
+        [IDS.P2]: { leakage: null },
+      },
+    });
+
+    const result = computeAssetsStatsDeprecated(
+      Array.from(hydraulicModel.assets.values()),
+      units,
+      formatting,
+      hydraulicModel,
+      defaultSimulationSettings,
+      simulationResults,
+      inferRoughnessFor(hydraulicModel),
+    );
+
+    const leakageStat = findQuantityStat(
+      result.data.pipe.simulationResults,
+      "leakage",
+    );
+    expect(leakageStat.min).toBe(0);
+    expect(leakageStat.max).toBe(0.5);
+    expect(leakageStat.unit).toBe(units.flow);
+  });
+
   it("computes pipe stats with sections", () => {
     const IDS = { J1: 1, J2: 2, P1: 3, P2: 4 } as const;
     const hydraulicModel = HydraulicModelBuilder.with()

@@ -331,10 +331,14 @@ export function ReadOnlySummaryValueRow({
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
 
+  const name =
+    propertyStats.property === "leakage"
+      ? "Leakage"
+      : translate(propertyStats.property);
   const label =
     propertyStats.type === "quantity" && propertyStats.unit
-      ? `${translate(propertyStats.property)} (${translateUnit(propertyStats.unit)})`
-      : translate(propertyStats.property);
+      ? `${name} (${translateUnit(propertyStats.unit)})`
+      : name;
 
   const { emptyBucket, isMixed, singleValue, hasOnlyEmpty, decimals } =
     useSummaryPrimitives(propertyStats);

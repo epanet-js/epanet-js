@@ -31,6 +31,7 @@ import { computeAssetsStatsDeprecated } from "./asset-stats-deprecated";
 import { BATCH_EDITABLE_PROPERTIES } from "./batch-edit-property-config";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import { useRoughnessInferrer } from "src/hooks/use-roughness-inferrer";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useUserTracking } from "src/infra/user-tracking";
 import { changeProperty } from "@epanet-js/hydraulic-model-operations";
 import type { ChangeableProperty } from "@epanet-js/hydraulic-model-operations";
@@ -67,8 +68,9 @@ export function MultiAssetPanel({
   const showPumpLibrary = useShowPumpLibrary();
   const showPatternsLibrary = useShowPatternsLibrary();
   const inferRoughness = useRoughnessInferrer();
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
   const { data: multiAssetData, counts: assetCounts } = useMemo(() => {
-    return computeAssetsStats(
+    const computed = computeAssetsStats(
       selectedAssets,
       units,
       formatting,
@@ -77,6 +79,20 @@ export function MultiAssetPanel({
       simulationResults,
       inferRoughness,
     );
+    if (isLeakageOn) return computed;
+    const { pipe } = computed.data;
+    return {
+      ...computed,
+      data: {
+        ...computed.data,
+        pipe: {
+          ...pipe,
+          simulationResults: pipe.simulationResults.filter(
+            (stat) => stat.property !== "leakage",
+          ),
+        },
+      },
+    };
   }, [
     selectedAssets,
     units,
@@ -85,6 +101,7 @@ export function MultiAssetPanel({
     simulationResults,
     simulationSettings,
     inferRoughness,
+    isLeakageOn,
   ]);
 
   const assetIdsByType = useMemo(() => {

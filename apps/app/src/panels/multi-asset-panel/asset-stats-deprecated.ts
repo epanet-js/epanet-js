@@ -1,5 +1,9 @@
 import { Unit } from "@epanet-js/quantity";
-import { UnitsSpec, FormattingSpec } from "@epanet-js/project-settings";
+import {
+  UnitsSpec,
+  FormattingSpec,
+  getDecimals,
+} from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import type { RoughnessInferrer } from "@epanet-js/hydraulic-model";
@@ -598,6 +602,17 @@ const appendPipeStatsDeprecated = (
       id,
     );
   }
+  if (pipeSim) {
+    updateQuantityStatsDeprecated(
+      statsMap,
+      "leakage",
+      pipeSim.leakage ?? 0,
+      units,
+      formatting,
+      id,
+      { unit: units.flow, decimals: getDecimals(formatting, "flow") },
+    );
+  }
   if (status !== null) {
     const statusLabel = "pipe." + status;
     updateCategoryStatsDeprecated(statsMap, "pipeStatus", statusLabel, id);
@@ -666,6 +681,7 @@ const buildPipeSectionsDeprecated = (
       "velocity",
       "unitHeadloss",
       "headloss",
+      "leakage",
       "pipeStatus",
       "waterAge",
       "waterTrace",
