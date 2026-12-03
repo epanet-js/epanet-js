@@ -84,8 +84,8 @@ export const WelcomeDialog = () => {
   return (
     <BaseDialog size="lg" isOpen={true} onClose={closeDialog}>
       <LocaleProvider>
-        <div className="flex flex-col sm:h-[528px]">
-          <div className="flex-1 min-h-0 grid sm:grid-cols-[208px_minmax(0,1fr)]">
+        <div className="flex flex-col md:h-[528px]">
+          <div className="flex-1 min-h-0 grid md:grid-cols-[208px_minmax(0,1fr)]">
             <WelcomeNav pane={pane} onSelectPane={selectPane} />
             <section className="p-6 flex flex-col min-h-0 min-w-0">
               <div className="h-8 -mt-1 flex items-center justify-between gap-2 shrink-0">
@@ -142,7 +142,7 @@ const WelcomeNav = ({
   };
 
   return (
-    <div className="bg-panel sm:border-r border-b sm:border-b-0 px-4 pt-6 pb-4 flex flex-col">
+    <div className="bg-panel md:border-r border-b md:border-b-0 px-4 pt-6 pb-4 flex flex-col">
       <div className="h-8 -mt-1 pl-1 flex items-center">
         <LogoIconAndWordmarkIcon size={112} />
       </div>
@@ -174,7 +174,7 @@ const WelcomeNav = ({
           </NavItem>
         )}
       </nav>
-      <div className="mt-6 sm:mt-auto flex flex-col">
+      <div className="mt-6 md:mt-auto flex flex-col">
         <a
           href={quickStartTutorialUrl}
           target="_blank"
@@ -520,14 +520,14 @@ const foundingPartners = [
     href: "https://optimatics.com/",
     logoUrl: optimaticsLogoUrl.src,
     className: "",
-    logoClassName: "block h-6.75 mt-3.25",
+    logoClassName: "block h-6.75 sm:mt-3.25",
   },
   {
     link: "affinityWater",
     name: "Affinity Water",
     href: "https://www.affinitywater.co.uk/",
     logoUrl: affinityWaterLogoUrl.src,
-    className: "pt-3.5",
+    className: "sm:pt-3.5",
     logoClassName: "block h-3.25",
   },
   {
@@ -535,7 +535,7 @@ const foundingPartners = [
     name: "AtkinsRéalis",
     href: "https://www.atkinsrealis.com/",
     logoUrl: atkinsRealisLogoUrl.src,
-    className: "pt-2.75",
+    className: "sm:pt-2.75",
     logoClassName: "block h-3.25",
   },
   {
@@ -543,7 +543,7 @@ const foundingPartners = [
     name: "Anglian Water",
     href: "https://www.anglianwater.co.uk/",
     logoUrl: anglianWaterLogoUrl.src,
-    className: "pt-2.75 -mt-5.25",
+    className: "sm:pt-2.75 sm:-mt-5.25",
     logoClassName: "block h-9",
   },
   {
@@ -551,7 +551,7 @@ const foundingPartners = [
     name: "Tetra Tech",
     href: "https://www.tetratech.com/",
     logoUrl: tetraTechLogoUrl.src,
-    className: "pt-2.75",
+    className: "sm:pt-2.75",
     logoClassName: "block h-5.75",
   },
 ] as const;
@@ -565,7 +565,7 @@ const FoundingPartners = () => {
       <h3 className="pb-4 text-subtle font-bold">
         {translate("foundersPartnerTitle")}
       </h3>
-      <ul className="flex place-content-between">
+      <ul className="flex flex-col items-center gap-6 sm:flex-row sm:items-stretch sm:place-content-between sm:gap-0">
         {foundingPartners.map((partner) => (
           <li key={partner.link} className={partner.className}>
             <a
