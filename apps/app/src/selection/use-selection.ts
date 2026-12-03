@@ -55,6 +55,13 @@ export const useSelection = (selection: Sel) => {
     activateAssetPanel();
   };
 
+  const toggleSingleCustomerPointSelection = (customerPointId: number) => {
+    setSelection(
+      USelection.toggleSingleCustomerPoint(selection, customerPointId),
+    );
+    activateAssetPanel();
+  };
+
   const selectCustomerPoints = (customerPointIds: number[]) => {
     userTracking.capture({
       name: "multiSelect.updated",
@@ -125,6 +132,11 @@ export const useSelection = (selection: Sel) => {
     activateAssetPanel();
   };
 
+  const toggleSingleZoneSelection = (zoneId: number) => {
+    setSelection(USelection.toggleSingleZone(selection, zoneId));
+    activateAssetPanel();
+  };
+
   const toggleZoneSelection = (zoneId: number) => {
     setSelection(USelection.toggleId(selection, "zone", zoneId));
     activateAssetPanel();
@@ -165,8 +177,10 @@ export const useSelection = (selection: Sel) => {
     toggleCustomerPointSelection,
     removeCustomerPointFromSelection,
     isCustomerPointSelected,
+    toggleSingleCustomerPointSelection,
     selectZone,
     selectZones,
+    toggleSingleZoneSelection,
     toggleZoneSelection,
     getSelectionIds,
   };

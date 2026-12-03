@@ -509,11 +509,13 @@ export const useMapStateUpdates = (map: MapEngine | null) => {
       }
 
       const movingCustomerPointId =
-        mapState.ephemeralState.type === "moveCustomerPoint"
+        mapState.ephemeralState.type === "moveCustomerPoint" &&
+        mapState.ephemeralState.moveActivated
           ? mapState.ephemeralState.customerPoint.id
           : null;
       const prevMovingCustomerPointId =
-        previousMapState.ephemeralState.type === "moveCustomerPoint"
+        previousMapState.ephemeralState.type === "moveCustomerPoint" &&
+        previousMapState.ephemeralState.moveActivated
           ? previousMapState.ephemeralState.customerPoint.id
           : null;
       const customerPointExclusionChanged =
@@ -1016,15 +1018,18 @@ const updateZoneColors = (
 };
 
 const updateSelectedZones = (map: MapEngine, zoneIds: readonly number[]) => {
-  map.setLayerFilter("zones-selected-outline", [
+  const filter: mapboxgl.Expression = [
     "in",
     ["get", "id"],
     ["literal", [...zoneIds]],
-  ]);
+  ];
+  map.setLayerFilter("zones-selected-fill", filter);
+  map.setLayerFilter("zones-selected-outline", filter);
 };
 
 const ZONE_LAYERS = [
   "zones-fill",
+  "zones-selected-fill",
   "zones-outline",
   "zones-selected-outline",
   "zones-labels",
@@ -1039,7 +1044,12 @@ const toggleZoneLayers = (
     return;
   }
 
-  map.showLayers(["zones-fill", "zones-outline", "zones-selected-outline"]);
+  map.showLayers([
+    "zones-fill",
+    "zones-selected-fill",
+    "zones-outline",
+    "zones-selected-outline",
+  ]);
 
   if (zone.labelRule) {
     map.showLayers(["zones-labels"]);

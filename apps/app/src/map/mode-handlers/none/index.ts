@@ -66,12 +66,12 @@ export function useNoneHandlers({
     extendSelection,
     removeFromSelection,
     getSelectionIds,
-    selectCustomerPoint,
+    toggleSingleCustomerPointSelection,
     selectAsset,
     isCustomerPointSelected,
     extendCustomerPointSelection,
     removeCustomerPointFromSelection,
-    selectZone,
+    toggleSingleZoneSelection,
     toggleZoneSelection,
   } = useSelection(selection);
   const zonesVisible = useAtomValue(zonesVisibleAtom);
@@ -213,7 +213,7 @@ export function useNoneHandlers({
         transact(() => moveCustomerPoint(hydraulicModel, data));
       }
       resetCustomerPointMove();
-      return;
+      return skipMove(e);
     }
 
     if (!USelection.isSingleAsset(selection) || !isMoving) {
@@ -267,7 +267,7 @@ export function useNoneHandlers({
 
     if (!shouldCommit) {
       resetMove();
-      return;
+      return skipMove(e);
     }
 
     const settleCommit = () => {
@@ -324,9 +324,6 @@ export function useNoneHandlers({
         if (!node) return;
 
         setStartPoint(e.point);
-        if (!readonly) {
-          setCursor("move");
-        }
         return;
       }
 
@@ -343,9 +340,6 @@ export function useNoneHandlers({
 
         e.preventDefault();
         setCustomerPointStartPoint(clickedCustomerPoint, e.point);
-        if (!readonly) {
-          setCursor("move");
-        }
         return;
       }
 
@@ -425,10 +419,6 @@ export function useNoneHandlers({
             snappingCandidate.id,
           );
 
-        setCursor(
-          isNodeSnapping ? (!shareLink ? "replace" : "not-allowed") : "move",
-        );
-
         if (isPipeSnapping) {
           newCoordinates = snappingCandidate.coordinates as [number, number];
           snappingInfo = {
@@ -458,6 +448,9 @@ export function useNoneHandlers({
             return;
           }
         }
+        setCursor(
+          isNodeSnapping ? (!shareLink ? "replace" : "not-allowed") : "move",
+        );
         updateMoveWithSnapping([node, ...links], snappingInfo);
       },
       16,
@@ -481,7 +474,7 @@ export function useNoneHandlers({
               extendCustomerPointSelection(clickedCustomerPoint.id);
             }
           } else {
-            selectCustomerPoint(clickedCustomerPoint.id);
+            toggleSingleCustomerPointSelection(clickedCustomerPoint.id);
           }
           return;
         }
@@ -491,7 +484,7 @@ export function useNoneHandlers({
           if (isShiftHeld()) {
             toggleZoneSelection(clickedZoneId);
           } else {
-            selectZone(clickedZoneId);
+            toggleSingleZoneSelection(clickedZoneId);
           }
           return;
         }

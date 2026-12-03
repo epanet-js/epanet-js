@@ -1,6 +1,7 @@
 export {
   zoneFillLayer,
   zoneOutlineLayer,
+  zoneSelectedFillLayer,
   zoneSelectedOutlineLayer,
   zoneLabelsLayer,
 } from "./layers";

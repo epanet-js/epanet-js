@@ -155,6 +155,18 @@ export const USelection = {
     }
     return this.singleAsset(id);
   },
+  toggleSingleCustomerPoint(selection: Sel, id: number): Sel {
+    if (this.singleCustomerPointId(selection) === id) {
+      return SELECTION_NONE;
+    }
+    return this.singleCustomerPoint(id);
+  },
+  toggleSingleZone(selection: Sel, id: number): Sel {
+    if (this.singleZoneId(selection) === id) {
+      return SELECTION_NONE;
+    }
+    return this.singleZone(id);
+  },
   addAssetIds(selection: Sel, newIds: IWrappedFeature["id"][]): Sel {
     return rebuild(
       selection,

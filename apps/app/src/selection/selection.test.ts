@@ -440,6 +440,38 @@ describe("USelection", () => {
       );
     });
 
+    it("toggles a single customer point on and off", () => {
+      const selected = USelection.toggleSingleCustomerPoint(
+        USelection.none(),
+        7,
+      );
+      expect(USelection.singleCustomerPointId(selected)).toBe(7);
+
+      expect(
+        USelection.isNone(USelection.toggleSingleCustomerPoint(selected, 7)),
+      ).toBe(true);
+
+      const other = USelection.toggleSingleCustomerPoint(selected, 8);
+      expect(USelection.singleCustomerPointId(other)).toBe(8);
+    });
+
+    it("toggles a single zone on and off", () => {
+      const selected = USelection.toggleSingleZone(USelection.none(), 5);
+      expect(USelection.singleZoneId(selected)).toBe(5);
+
+      expect(USelection.isNone(USelection.toggleSingleZone(selected, 5))).toBe(
+        true,
+      );
+
+      const other = USelection.toggleSingleZone(selected, 6);
+      expect(USelection.singleZoneId(other)).toBe(6);
+
+      const multi = USelection.fromIds([1], [], [5]);
+      expect(
+        USelection.singleZoneId(USelection.toggleSingleZone(multi, 5)),
+      ).toBe(5);
+    });
+
     it("keeps the other kinds' references when only zones change", () => {
       const start = USelection.fromIds([1], [7]);
       const afterZoneChange = USelection.addId(start, "zone", 5);

@@ -31,6 +31,21 @@ export const zoneOutlineLayer = ({
   },
 });
 
+export const zoneSelectedFillLayer = ({
+  source,
+}: {
+  source: DataSource;
+}): FillLayer => ({
+  id: "zones-selected-fill",
+  type: "fill",
+  source,
+  filter: ["in", ["get", "id"], ["literal", []]],
+  paint: {
+    "fill-color": colors.fuchsia500,
+    "fill-opacity": 0.15,
+  },
+});
+
 export const zoneSelectedOutlineLayer = ({
   source,
 }: {

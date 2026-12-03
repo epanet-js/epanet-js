@@ -108,6 +108,7 @@ import {
 import {
   zoneFillLayer,
   zoneOutlineLayer,
+  zoneSelectedFillLayer,
   zoneSelectedOutlineLayer,
   zoneLabelsLayer,
 } from "src/map/layers/zones";
@@ -233,6 +234,7 @@ export function makeLayers({
     gridMinorLayer(),
     gridMajorLayer(),
     zoneFillLayer({ source: "zones" }),
+    zoneSelectedFillLayer({ source: "zones" }),
     zoneOutlineLayer({ source: "zones" }),
     zoneSelectedOutlineLayer({ source: "zones" }),
     zoneLabelsLayer({ source: "zones" }),
