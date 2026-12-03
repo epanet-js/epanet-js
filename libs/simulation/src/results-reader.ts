@@ -39,6 +39,7 @@ export type JunctionSimulation = {
   pressure: number;
   head: number;
   demand: number;
+  leakage: number | null;
   minPressure: number;
   maxPressure: number;
   waterAge: number | null;
@@ -115,6 +116,7 @@ export const simulationProperties = [
   "velocity",
   "unitHeadloss",
   "leakage",
+  "junctionLeakage",
   "pressure",
   "minPressure",
   "maxPressure",

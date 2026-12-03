@@ -64,8 +64,8 @@ const RESULTS_TYPES: TypeDef[] = [
   resultsType(
     "JunctionResults",
     "junction",
-    "pressure: number;\n  head: number;\n  demand: number;",
-    '"pressure" | "head" | "demand"',
+    "pressure: number;\n  head: number;\n  demand: number;\n  leakage: number;",
+    '"pressure" | "head" | "demand" | "leakage"',
     NODE_STATS,
     "A junction's simulation results at one timestep.",
   ),
@@ -151,7 +151,7 @@ const resultsOf = (
 const junctionResults = resultsOf(
   "Junction",
   "junction",
-  `Values are in \`network.units[name]\`, except \`demand\`, which is in \`units.actualDemand\`. ${STATS_UNITS}`,
+  `Values are in \`network.units[name]\`, except \`demand\`, which is in \`units.actualDemand\`, and \`leakage\`, which is in \`units.flow\`: the flow lost through leaks in the pipes around the junction, \`0\` when there are none. \`demand\` already includes it. ${STATS_UNITS}`,
   `const low = network.junctions.filter((junction) => junction.results?.pressure < 20);
 console.log(low.length, "junctions below 20", network.units.pressure, "at the selected timestep");
 const j1 = network.getNode("J1").results;

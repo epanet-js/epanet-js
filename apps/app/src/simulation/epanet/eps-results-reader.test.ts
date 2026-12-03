@@ -1003,6 +1003,50 @@ describe("EPSResultsReader", () => {
         expect(Array.from(other!.values)).toEqual([0, 0, 0]);
       });
 
+      it("reads a junction's leakage at every timestep, within its demand", async () => {
+        const { IDS, hydraulicModel } = leakyModel(10);
+        const reader = await runEps(hydraulicModel, "test-junction-leakage");
+
+        const series = await reader.getTimeSeries(
+          IDS.J1,
+          "junction",
+          "leakage",
+        );
+
+        expect(series!.values.length).toBe(3);
+        for (let step = 0; step < 3; step++) {
+          const results = await reader.getResultsForTimestep(step);
+          const junction = results.getJunction(IDS.J1)!;
+          expect(series!.values[step]).toEqual(Math.fround(junction.leakage!));
+          expect(junction.leakage).toBeGreaterThan(0);
+          expect(junction.demand).toBeCloseTo(junction.leakage!, 3);
+        }
+        const leaks = await reader.getResultsForTimestep(0);
+        expect(leaks.getJunction(IDS.J2)!.leakage).toEqual(0);
+        expect(Array.from(leaks.getAllValues("junctionLeakage"))).toEqual([
+          Math.fround(leaks.getJunction(IDS.J1)!.leakage!),
+          0,
+        ]);
+      });
+
+      it("reads zero junction leakage when no pipe leaks", async () => {
+        const { IDS, hydraulicModel } = leakyModel();
+        const reader = await runEps(hydraulicModel, "test-no-junction-leak");
+
+        const series = await reader.getTimeSeries(
+          IDS.J1,
+          "junction",
+          "leakage",
+        );
+        const results = await reader.getResultsForTimestep(0);
+
+        expect(Array.from(series!.values)).toEqual([0, 0, 0]);
+        expect(results.getJunction(IDS.J1)!.leakage).toBeNull();
+        expect(Array.from(results.getAllValues("junctionLeakage"))).toEqual([
+          0, 0,
+        ]);
+      });
+
       it("reads zero leakage when no pipe leaks", async () => {
         const { IDS, hydraulicModel } = leakyModel();
         const reader = await runEps(hydraulicModel, "test-no-leakage-series");

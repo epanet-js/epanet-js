@@ -124,6 +124,15 @@ export const MapStylingEditor = () => {
           ),
     [isLeakageOn],
   );
+  const nodeProperties = useMemo(
+    () =>
+      isLeakageOn
+        ? supportedNodeProperties
+        : supportedNodeProperties.filter(
+            (property) => !leakageProperties.includes(property),
+          ),
+    [isLeakageOn],
+  );
   const isPlaying = useAtomValue(isPlayingAtom);
   const zoneFeatures = useAtomValue(zoneFeaturesAtom);
   const showZoneSymbology = zoneFeatures.length > 0;
@@ -133,10 +142,7 @@ export const MapStylingEditor = () => {
       <SectionList gap={1} padding={3}>
         <PanelHeading title={translate("mapThemes.symbology")} />
         <MapThemeBar />
-        <SymbologyEditor
-          geometryType="node"
-          properties={supportedNodeProperties}
-        />
+        <SymbologyEditor geometryType="node" properties={nodeProperties} />
         <SymbologyEditor geometryType="link" properties={linkProperties} />
         {showZoneSymbology && <ZoneSymbologySection />}
         <CustomerPointsSection readonly={isPlaying} />

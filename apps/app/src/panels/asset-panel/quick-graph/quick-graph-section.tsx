@@ -255,7 +255,7 @@ const QuickGraphSection = ({
       : null;
 
     const baseOptions =
-      assetType === "pipe" && isLeakageOn
+      (assetType === "pipe" || assetType === "junction") && isLeakageOn
         ? [...QUICK_GRAPH_PROPERTIES[assetType], LEAKAGE_OPTION]
         : QUICK_GRAPH_PROPERTIES[assetType];
     const options =

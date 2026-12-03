@@ -103,6 +103,12 @@ export const defaultPropertyColorConfigs: PropertyColorConfigMap = {
     reversedRamp: false,
     numIntervals: 5,
   },
+  junctionLeakage: {
+    rampName: "OrYel",
+    mode: "prettyBreaks",
+    reversedRamp: false,
+    numIntervals: 5,
+  },
   head: {
     rampName: "Purp",
     mode: "prettyBreaks",

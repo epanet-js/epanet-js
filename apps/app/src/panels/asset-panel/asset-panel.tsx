@@ -487,6 +487,10 @@ const JunctionEditor = ({
   const simPressure = junctionSimulation?.pressure ?? null;
   const simHead = junctionSimulation?.head ?? null;
   const simDemand = junctionSimulation?.demand ?? null;
+  const simLeakage = junctionSimulation
+    ? (junctionSimulation.leakage ?? 0)
+    : null;
+  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
 
   const customerPoints = useMemo(() => {
     return getActiveCustomerPoints(
@@ -707,6 +711,15 @@ const JunctionEditor = ({
           readOnly={true}
           placeholder={translate("notAvailable")}
         />
+        {isLeakageOn && (
+          <QuantityRow
+            name="leakage"
+            value={simLeakage}
+            unit={units.flow}
+            readOnly={true}
+            placeholder={translate("notAvailable")}
+          />
+        )}
         {junctionSimulation?.waterAge != null && (
           <QuantityRow
             name="waterAge"

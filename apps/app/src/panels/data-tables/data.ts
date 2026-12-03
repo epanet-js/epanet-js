@@ -207,6 +207,7 @@ function buildSimRow(
         sim_maxPressure: sim?.maxPressure ?? null,
         sim_head: sim?.head ?? null,
         sim_demand: sim?.demand ?? null,
+        sim_leakage: sim ? (sim.leakage ?? 0) : null,
         ...qualityFields(sim),
       };
     }

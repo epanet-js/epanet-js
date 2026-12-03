@@ -22,6 +22,7 @@ import {
   PUMP_STATUS_KEY,
   NODE_STATS_KEY,
   LINK_LEAKAGE_KEY,
+  NODE_LEAKAGE_KEY,
 } from "./results-store";
 import {
   SimulationMetadata,
@@ -87,6 +88,7 @@ export type JunctionProperty =
   | "demand"
   | "head"
   | "pressure"
+  | "leakage"
   | "quality"
   | "waterAge"
   | "waterTrace"
@@ -229,6 +231,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   private nodeMinPressure: Float32Array | null = null;
   private nodeMaxPressure: Float32Array | null = null;
   private hasLinkLeakage = false;
+  private hasNodeLeakage = false;
   // Diagnostic only: reported with read failures to tell a superseded run
   // (disposed, its directory deleted) apart from results vanishing under a
   // live one. Does not gate reads.
@@ -252,6 +255,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     this.pumpEnergy = pumpEnergy;
     await this.loadNodeStats(this.metadata.simulationMetadata.nodeCount);
     this.hasLinkLeakage = await this.hasStoredData(LINK_LEAKAGE_KEY);
+    this.hasNodeLeakage = await this.hasStoredData(NODE_LEAKAGE_KEY);
   }
 
   private async hasStoredData(key: string): Promise<boolean> {
@@ -430,6 +434,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   ): SeriesRead | null {
     switch (assetType) {
       case "junction":
+        if (property === "leakage") return this.nodeLeakageSeriesRead(assetId);
         if (
           property === "waterAge" ||
           property === "waterTrace" ||
@@ -707,6 +712,33 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       key: LINK_LEAKAGE_KEY,
       baseOffset: linkIndex * FLOAT_SIZE,
       blockSize: linkCount * FLOAT_SIZE,
+      map: null,
+    };
+  }
+
+  private nodeLeakageSeriesRead(nodeId: AssetId): SeriesRead | null {
+    if (!this.metadata) return null;
+
+    const nodeIndex = this.metadata.simulationIds.nodeIdToIndex.get(
+      String(nodeId),
+    );
+    if (nodeIndex === undefined) return null;
+
+    if (!this.hasNodeLeakage) {
+      const pressure = this.nodePropertySeriesRead(nodeId, "pressure");
+      return (
+        pressure && {
+          ...pressure,
+          map: (values) => new Float32Array(values.length),
+        }
+      );
+    }
+
+    const { nodeCount } = this.metadata.simulationMetadata;
+    return {
+      key: NODE_LEAKAGE_KEY,
+      baseOffset: nodeIndex * FLOAT_SIZE,
+      blockSize: nodeCount * FLOAT_SIZE,
       map: null,
     };
   }
@@ -1153,7 +1185,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   getResultsForTimestep = async (
     timestepIndex: number,
   ): Promise<ResultsReader> => {
-    const { results, tankVolumes, pumpStatus, linkLeakage } =
+    const { results, tankVolumes, pumpStatus, linkLeakage, nodeLeakage } =
       this.timestepSlicesOf(timestepIndex);
     if (!results) return new NullResultsReader();
 
@@ -1179,11 +1211,17 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         linkLeakage,
       );
 
+      const nodeLeakageForTimestep = await this.readOptionalSlice(
+        NODE_LEAKAGE_KEY,
+        nodeLeakage,
+      );
+
       return this.timestepReaderOf(
         timestepData,
         tankVolumesForTimestep,
         pumpStatuses,
         linkLeakageForTimestep,
+        nodeLeakageForTimestep,
       );
     } catch (error) {
       this.timestepReadFailed(error, timestepIndex);
@@ -1195,7 +1233,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     this: EPSResultsReader<SyncKeyBufferStore>,
     timestepIndex: number,
   ): ResultsReader {
-    const { results, tankVolumes, pumpStatus, linkLeakage } =
+    const { results, tankVolumes, pumpStatus, linkLeakage, nodeLeakage } =
       this.timestepSlicesOf(timestepIndex);
     if (!results) return new NullResultsReader();
 
@@ -1210,6 +1248,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         this.readOptionalSliceSync(TANK_VOLUMES_KEY, tankVolumes),
         this.readOptionalSliceSync(PUMP_STATUS_KEY, pumpStatus),
         this.readOptionalSliceSync(LINK_LEAKAGE_KEY, linkLeakage),
+        this.readOptionalSliceSync(NODE_LEAKAGE_KEY, nodeLeakage),
       );
     } catch (error) {
       this.timestepReadFailed(error, timestepIndex);
@@ -1222,6 +1261,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     tankVolumes: Slice | null;
     pumpStatus: Slice | null;
     linkLeakage: Slice | null;
+    nodeLeakage: Slice | null;
   } {
     if (!this.metadata) {
       throw new Error(
@@ -1246,10 +1286,12 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         tankVolumes: null,
         pumpStatus: null,
         linkLeakage: null,
+        nodeLeakage: null,
       };
     }
 
-    const { resAndTankCount, pumpCount, linkCount } = simulationMetadata;
+    const { resAndTankCount, pumpCount, linkCount, nodeCount } =
+      simulationMetadata;
     return {
       results: {
         offset: resultsBaseOffset + timestepIndex * timestepBlockSize,
@@ -1275,6 +1317,12 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
             offset: timestepIndex * linkCount * FLOAT_SIZE,
             length: linkCount * FLOAT_SIZE,
           },
+      nodeLeakage: !this.hasNodeLeakage
+        ? null
+        : {
+            offset: timestepIndex * nodeCount * FLOAT_SIZE,
+            length: nodeCount * FLOAT_SIZE,
+          },
     };
   }
 
@@ -1283,6 +1331,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     tankVolumes: Float32Array | null,
     pumpStatuses: Float32Array | null,
     linkLeakage: Float32Array | null,
+    nodeLeakage: Float32Array | null,
   ): ResultsReader {
     const { simulationMetadata, simulationIds, linkLengths } = this.metadata!;
     return new TimestepResultsReader(
@@ -1297,6 +1346,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       this.nodeMinPressure,
       this.nodeMaxPressure,
       linkLeakage,
+      nodeLeakage,
     );
   }
 
@@ -1524,6 +1574,7 @@ class TimestepResultsReader implements ResultsReader {
   private nodeMinPressure: Float32Array | null;
   private nodeMaxPressure: Float32Array | null;
   private linkLeakage: Float32Array | null;
+  private nodeLeakage: Float32Array | null;
 
   constructor(
     view: DataView,
@@ -1537,6 +1588,7 @@ class TimestepResultsReader implements ResultsReader {
     nodeMinPressure: Float32Array | null,
     nodeMaxPressure: Float32Array | null,
     linkLeakage: Float32Array | null,
+    nodeLeakage: Float32Array | null,
   ) {
     this.view = view;
     this.simulationMetadata = simulationMetadata;
@@ -1549,6 +1601,7 @@ class TimestepResultsReader implements ResultsReader {
     this.nodeMinPressure = nodeMinPressure;
     this.nodeMaxPressure = nodeMaxPressure;
     this.linkLeakage = linkLeakage;
+    this.nodeLeakage = nodeLeakage;
   }
 
   getValve(valveId: number): ValveSimulation | null {
@@ -1623,6 +1676,7 @@ class TimestepResultsReader implements ResultsReader {
       pressure: nodeData.pressure,
       head: nodeData.head,
       demand: nodeData.demand,
+      leakage: this.nodeLeakage?.[nodeIndex] ?? null,
       minPressure: this.nodeMinPressure?.[nodeIndex] ?? nodeData.pressure,
       maxPressure: this.nodeMaxPressure?.[nodeIndex] ?? nodeData.pressure,
       waterAge: qualityType === "age" ? nodeData.quality : null,
@@ -1803,6 +1857,13 @@ class TimestepResultsReader implements ResultsReader {
       return this.linkLeakage
         ? this.linkLeakage.filter(Number.isFinite)
         : new Float32Array(linkCount);
+
+    if (property === "junctionLeakage") {
+      const junctionCount = nodeCount - this.simulationMetadata.resAndTankCount;
+      return this.nodeLeakage
+        ? this.nodeLeakage.subarray(0, junctionCount).filter(Number.isFinite)
+        : new Float32Array(junctionCount);
+    }
 
     const nodePropertyIndex: Partial<Record<SimulationProperty, number>> = {
       actualDemand: NODE_PROPERTY_INDEX.demand,

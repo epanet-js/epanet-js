@@ -349,6 +349,17 @@ const appendJunctionStatsDeprecated = (
       id,
     );
   }
+  if (junctionSim) {
+    updateQuantityStatsDeprecated(
+      statsMap,
+      "leakage",
+      junctionSim.leakage ?? 0,
+      units,
+      formatting,
+      id,
+      { unit: units.flow, decimals: getDecimals(formatting, "flow") },
+    );
+  }
   const waterAge = junctionSim?.waterAge ?? null;
   if (waterAge !== null) {
     updateQuantityStatsDeprecated(
@@ -424,6 +435,7 @@ const buildJunctionSectionsDeprecated = (
       "pressure",
       "head",
       "actualDemand",
+      "leakage",
       "waterAge",
       "waterTrace",
       "chemicalConcentration",

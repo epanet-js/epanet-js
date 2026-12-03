@@ -20,6 +20,7 @@ import {
   PUMP_STATUS_KEY,
   NODE_STATS_KEY,
   LINK_LEAKAGE_KEY,
+  NODE_LEAKAGE_KEY,
 } from "../results-store";
 
 export type EPSSimulationResult = {
@@ -46,6 +47,7 @@ export type EngineProgressCallback = (
 const LEAK_AREA = 26 as LinkProperty;
 const LEAK_EXPANSION = 27 as LinkProperty;
 const LINK_LEAKAGE = 28 as LinkProperty;
+const NODE_LEAKAGE = 30 as NodeProperty;
 
 let sharedWorkspace: Workspace | null = null;
 
@@ -189,6 +191,7 @@ export const runSimulation = async (
       await store.save(PUMP_STATUS_KEY, missingDataAccumulator.pumpStatus());
       await store.save(NODE_STATS_KEY, missingDataAccumulator.nodeStats());
       await store.save(LINK_LEAKAGE_KEY, missingDataAccumulator.linkLeakage());
+      await store.save(NODE_LEAKAGE_KEY, missingDataAccumulator.nodeLeakage());
     } catch (error) {
       // The simulation succeeded; only persisting results to the store failed.
       return {
@@ -297,6 +300,7 @@ class MissingSimulationDataAccumulator {
   private pumpStatusPerTimestep: number[][] = [];
   private hasLeakage = false;
   private linkLeakagePerTimestep: number[][] = [];
+  private nodeLeakagePerTimestep: number[][] = [];
   private readonly _nodeStats: {
     headMin: Float32Array;
     headMax: Float32Array;
@@ -378,6 +382,7 @@ class MissingSimulationDataAccumulator {
 
     if (this.hasLeakage) {
       this.linkLeakagePerTimestep.push(model.getLinkValues(LINK_LEAKAGE));
+      this.nodeLeakagePerTimestep.push(model.getNodeValues(NODE_LEAKAGE));
     }
   }
 
@@ -403,6 +408,12 @@ class MissingSimulationDataAccumulator {
     if (!this.hasLeakage) return new ArrayBuffer(0);
 
     return new Float32Array(this.linkLeakagePerTimestep.flat()).buffer;
+  }
+
+  nodeLeakage(): ArrayBuffer {
+    if (!this.hasLeakage) return new ArrayBuffer(0);
+
+    return new Float32Array(this.nodeLeakagePerTimestep.flat()).buffer;
   }
 
   nodeStats(): ArrayBuffer {

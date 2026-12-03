@@ -37,3 +37,4 @@ export const TANK_VOLUMES_KEY = "tank-volumes.bin";
 export const PUMP_STATUS_KEY = "pump-status.bin";
 export const NODE_STATS_KEY = "node_stats.bin";
 export const LINK_LEAKAGE_KEY = "link-leakage.bin";
+export const NODE_LEAKAGE_KEY = "node-leakage.bin";

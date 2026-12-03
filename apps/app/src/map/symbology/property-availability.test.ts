@@ -32,6 +32,8 @@ describe("isColorPropertyAvailable", () => {
     expect(isColorPropertyAvailable("pressure", aRun())).toBe(true);
     expect(isColorPropertyAvailable("leakage", idle)).toBe(false);
     expect(isColorPropertyAvailable("leakage", aRun())).toBe(true);
+    expect(isColorPropertyAvailable("junctionLeakage", idle)).toBe(false);
+    expect(isColorPropertyAvailable("junctionLeakage", aRun())).toBe(true);
   });
 
   it("always allows model properties", () => {

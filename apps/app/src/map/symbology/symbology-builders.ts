@@ -45,6 +45,7 @@ type SymbologyBuilders = {
   minPressure: SymbologyBuilderFn<NodeSymbology>;
   maxPressure: SymbologyBuilderFn<NodeSymbology>;
   actualDemand: SymbologyBuilderFn<NodeSymbology>;
+  junctionLeakage: SymbologyBuilderFn<NodeSymbology>;
   elevation: SymbologyBuilderFn<NodeSymbology>;
   head: SymbologyBuilderFn<NodeSymbology>;
   waterAge: SymbologyBuilderFn<NodeSymbology & LinkSymbology>;
@@ -182,6 +183,16 @@ export const symbologyBuilders: SymbologyBuilders = {
       unit: units.actualDemand,
       ...defaults.actualDemand,
       fallbackEndpoints: [0, 100],
+      sortedData,
+    });
+    return { ...nullSymbologySpec.node, colorRule, labelRule: nullLabelRule };
+  },
+
+  junctionLeakage: (units, sortedData): NodeSymbology => {
+    const colorRule = initializeColorRule({
+      property: "junctionLeakage",
+      unit: getPropertyUnit("junctionLeakage", units),
+      ...defaults.junctionLeakage,
       sortedData,
     });
     return { ...nullSymbologySpec.node, colorRule, labelRule: nullLabelRule };

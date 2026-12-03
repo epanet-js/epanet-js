@@ -370,6 +370,17 @@ const appendJunctionStats = (
       id,
     );
   }
+  if (junctionSim) {
+    updateQuantityStats(
+      statsMap,
+      "leakage",
+      junctionSim.leakage ?? 0,
+      units,
+      formatting,
+      id,
+      { unit: units.flow, decimals: getDecimals(formatting, "flow") },
+    );
+  }
   const waterAge = junctionSim?.waterAge ?? null;
   if (waterAge !== null) {
     updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
@@ -438,6 +449,7 @@ const buildJunctionSections = (
       "pressure",
       "head",
       "actualDemand",
+      "leakage",
       "waterAge",
       "waterTrace",
       "chemicalConcentration",

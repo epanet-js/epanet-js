@@ -287,6 +287,7 @@ export type SimulationData = {
       pressure: number;
       head: number;
       demand: number;
+      leakage: number | null;
       minPressure: number;
       maxPressure: number;
       waterAge: number | null;
@@ -377,6 +378,7 @@ export const createMockResultsReader = (
       pressure,
       head: sim.head ?? 0,
       demand: sim.demand ?? 0,
+      leakage: sim.leakage ?? null,
       minPressure: sim.minPressure ?? pressure,
       maxPressure: sim.maxPressure ?? pressure,
       waterAge: sim.waterAge ?? null,

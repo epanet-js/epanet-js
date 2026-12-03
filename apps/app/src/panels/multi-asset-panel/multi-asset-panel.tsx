@@ -80,7 +80,9 @@ export function MultiAssetPanel({
       inferRoughness,
     );
     if (isLeakageOn) return computed;
-    const { pipe } = computed.data;
+    const { pipe, junction } = computed.data;
+    const withoutLeakage = (stats: typeof pipe.simulationResults) =>
+      stats.filter((stat) => stat.property !== "leakage");
     return {
       ...computed,
       data: {
@@ -88,9 +90,11 @@ export function MultiAssetPanel({
         pipe: {
           ...pipe,
           leakage: [],
-          simulationResults: pipe.simulationResults.filter(
-            (stat) => stat.property !== "leakage",
-          ),
+          simulationResults: withoutLeakage(pipe.simulationResults),
+        },
+        junction: {
+          ...junction,
+          simulationResults: withoutLeakage(junction.simulationResults),
         },
       },
     };

@@ -324,6 +324,16 @@ function buildSimColumns(
           units.actualDemand,
           "actualDemand",
         ),
+        ...(isLeakageOn
+          ? [
+              simNumericValue(
+                "sim_leakage",
+                translate("leakage"),
+                units.flow,
+                "flow",
+              ),
+            ]
+          : []),
         ...qualityCols(),
       ];
     case "pipe":

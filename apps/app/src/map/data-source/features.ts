@@ -252,6 +252,7 @@ const appendPipeSymbologyProps = (
 // Maps symbology property names to simulation property names
 const getJunctionSimProperty = (property: string): keyof JunctionSimulation => {
   if (property === "actualDemand") return "demand";
+  if (property === "junctionLeakage") return "leakage";
   return property as keyof JunctionSimulation;
 };
 

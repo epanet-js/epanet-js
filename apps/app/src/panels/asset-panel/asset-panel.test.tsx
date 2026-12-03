@@ -460,6 +460,27 @@ describe("AssetPanel", () => {
         });
       });
 
+      it("shows the junction leakage in the simulation results", async () => {
+        stubFeatureOn("FLAG_LEAKAGE");
+        const IDS = { J1: 1 };
+        const hydraulicModel = HydraulicModelBuilder.with()
+          .aJunction(IDS.J1)
+          .build();
+        const store = setInitialState({
+          hydraulicModel,
+          selectedAssetId: IDS.J1,
+          simulationData: {
+            junctions: { [IDS.J1]: { pressure: 30, leakage: 1.2345 } },
+          },
+        });
+
+        renderComponent(store);
+
+        await waitFor(() => {
+          expectTextPropertyDisplayed("leakage (l/s)", "1.235");
+        });
+      });
+
       it("hides the Leakage section when the feature is off", () => {
         stubFeatureOff("FLAG_LEAKAGE");
         const IDS = { PIPE1: 1 };

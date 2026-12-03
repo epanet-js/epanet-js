@@ -1163,6 +1163,7 @@
   "naturalBreaksCkMeans": "Natural breaks (ckmeans)",
   "unitHeadloss": "Unit headloss",
   "leakage": "Leakage",
+  "junctionLeakage": "Leakage",
   "leakArea": "Leak area",
   "leakExpansion": "Leak expansion",
   "showLabels": "Show labels",

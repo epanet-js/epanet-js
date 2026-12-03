@@ -7,6 +7,7 @@ export const supportedNodeProperties = [
   "minPressure",
   "maxPressure",
   "actualDemand",
+  "junctionLeakage",
   "head",
   "waterAge",
   "waterTrace",
@@ -32,6 +33,7 @@ export type SupportedProperty = (typeof supportedProperties)[number];
 
 export const leakageProperties: readonly SupportedProperty[] = [
   "leakage",
+  "junctionLeakage",
   "leakArea",
 ];
 

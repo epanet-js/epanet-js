@@ -131,6 +131,35 @@ describe("computeAssetsStats (light summary)", () => {
       expect(stats.unit).toBe(units.flow);
     });
 
+    it("summarises the leakage of the selected junctions", () => {
+      const IDS = { J1: 1, J2: 2 } as const;
+      const junctions = HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aJunction(IDS.J2)
+        .build();
+
+      const stats = find(
+        computeAssetsStats(
+          Array.from(junctions.assets.values()),
+          units,
+          formatting,
+          junctions,
+          defaultSimulationSettings,
+          createMockResultsReader({
+            junctions: {
+              [IDS.J1]: { leakage: 0.5 },
+              [IDS.J2]: { leakage: null },
+            },
+          }),
+          inferRoughnessFor(junctions),
+        ).data.junction.simulationResults,
+        "leakage",
+      ) as QuantityStats;
+
+      expect(stats.distinctCount).toBe(2);
+      expect(stats.unit).toBe(units.flow);
+    });
+
     it("counts pipes without a leakage result as zero", () => {
       const stats = leakageStats({
         [IDS.P1]: { leakage: null },
