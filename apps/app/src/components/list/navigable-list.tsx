@@ -8,8 +8,15 @@ import {
   useImperativeHandle,
   useContext,
 } from "react";
+import type { ListItemId } from "./list-item";
 
-export type NavItem<S extends string = string> = { id?: number; section: S };
+export type NavItem<
+  S extends string = string,
+  I extends ListItemId = number,
+> = {
+  id?: I;
+  section: S;
+};
 
 export type NavigableListHandle = {
   openSection: (section: string) => void;
@@ -24,16 +31,16 @@ export const NavigableListContext = createContext<{
 
 export const useNavigableListContext = () => useContext(NavigableListContext);
 
-type NavigableListProps<S extends string> = {
-  navItems: NavItem<S>[];
-  focusedItem?: NavItem<S>;
-  onSelectItem: (item: NavItem<S>) => void;
-  onActivateItem?: (item: NavItem<S>) => void;
+type NavigableListProps<S extends string, I extends ListItemId> = {
+  navItems: NavItem<S, I>[];
+  focusedItem?: NavItem<S, I>;
+  onSelectItem: (item: NavItem<S, I>) => void;
+  onActivateItem?: (item: NavItem<S, I>) => void;
   isNavBlocked?: boolean;
   children: React.ReactNode;
 };
 
-function NavigableListInner<S extends string>(
+function NavigableListInner<S extends string, I extends ListItemId>(
   {
     navItems,
     focusedItem,
@@ -41,7 +48,7 @@ function NavigableListInner<S extends string>(
     onActivateItem,
     isNavBlocked,
     children,
-  }: NavigableListProps<S>,
+  }: NavigableListProps<S, I>,
   ref: React.ForwardedRef<NavigableListHandle>,
 ) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -124,8 +131,8 @@ function NavigableListInner<S extends string>(
   }, []);
 
   const fullNavItems = useMemo(() => {
-    const result: NavItem<S>[] = [];
-    const itemsBySection = new Map<string, NavItem<S>[]>();
+    const result: NavItem<S, I>[] = [];
+    const itemsBySection = new Map<string, NavItem<S, I>[]>();
     for (const item of navItems) {
       if (!itemsBySection.has(item.section)) {
         itemsBySection.set(item.section, []);
@@ -152,12 +159,13 @@ function NavigableListInner<S extends string>(
   }, [focusedItem, fullNavItems]);
 
   const navigateToItem = useCallback(
-    (item: NavItem<S>) => {
+    (item: NavItem<S, I>) => {
       onSelectItem(item);
       listRef.current?.focus();
-      const querySelector = item.id
-        ? `[data-item-id="${item.id}"]`
-        : `[data-section-type="${item.section}"]`;
+      const querySelector =
+        item.id != null
+          ? `[data-item-id="${item.id}"]`
+          : `[data-section-type="${item.section}"]`;
       const el = listRef.current?.querySelector(querySelector);
       el?.scrollIntoView({ block: "nearest" });
     },
@@ -264,7 +272,7 @@ function NavigableListInner<S extends string>(
         onKeyDown={handleKeyDown}
         onScroll={handleScroll}
         tabIndex={0}
-        {...(focusedItem?.id && {
+        {...(focusedItem?.id != null && {
           "data-capture-escape-key": true,
         })}
       >
@@ -276,6 +284,7 @@ function NavigableListInner<S extends string>(
 
 export const NavigableList = forwardRef(NavigableListInner) as <
   S extends string = string,
+  I extends ListItemId = number,
 >(
-  props: NavigableListProps<S> & React.RefAttributes<NavigableListHandle>,
+  props: NavigableListProps<S, I> & React.RefAttributes<NavigableListHandle>,
 ) => React.ReactElement | null;

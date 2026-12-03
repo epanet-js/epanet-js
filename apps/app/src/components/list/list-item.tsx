@@ -4,8 +4,10 @@ import { ItemAction, ItemActions } from "./item-actions";
 import { Button } from "../elements";
 import { IndentGuides, rowIndent } from "./indent-guides";
 
+export type ListItemId = number | string;
+
 type LabelledItem = {
-  id: number;
+  id: ListItemId;
   label: string;
 };
 
@@ -19,7 +21,7 @@ type ListItemProps<T extends LabelledItem> = {
   item: T;
   isSelected: boolean;
   isFocused?: boolean;
-  onSelect: (id: number) => void;
+  onSelect: (id: T["id"]) => void;
   actions?: ItemAction[];
   actionsLabel?: string;
   onAction?: (action: string, item: T) => void;

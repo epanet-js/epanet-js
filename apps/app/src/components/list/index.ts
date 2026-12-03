@@ -7,3 +7,4 @@ export { CollapsibleListSection } from "./collapsible-section";
 export { NavigableList } from "./navigable-list";
 export type { ItemAction } from "./item-actions";
 export type { NavItem, NavigableListHandle } from "./navigable-list";
+export type { ListItemId } from "./list-item";

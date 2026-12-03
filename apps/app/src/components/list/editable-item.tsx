@@ -1,9 +1,13 @@
 import { ItemAction } from "./item-actions";
 import { ItemInput } from "./item-input";
-import { ListItem, type ItemSecondaryAction } from "./list-item";
+import {
+  ListItem,
+  type ItemSecondaryAction,
+  type ListItemId,
+} from "./list-item";
 
 type LabelledItem = {
-  id: number;
+  id: ListItemId;
   label: string;
 };
 
@@ -11,7 +15,7 @@ type EditableListItemProps<T extends LabelledItem> = {
   item: T;
   isSelected: boolean;
   isFocused?: boolean;
-  onSelect: (id: number) => void;
+  onSelect: (id: T["id"]) => void;
   actions?: ItemAction[];
   actionsLabel?: string;
   onAction?: (action: string, item: T) => void;
