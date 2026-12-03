@@ -628,6 +628,32 @@ console.log(pump.startNode.label, pump.endNode.label);`,
       ],
       candidate: "topology",
     }),
+    memberOf("LinkAsset")({
+      name: "redraw",
+      signature:
+        "redraw(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[] }): LinkAsset",
+      summary:
+        "Draws the link again between two nodes, as the app's redraw action does, and returns it.",
+      description: [
+        "The link keeps its label and attributes, and runs from `from` through `vertices` to `to`; left out, `vertices` draws a straight line. To keep an end where it is, pass the link's own node, as `link.redraw(link.startNode, node)` does; swapping the ends reverses the link. A pipe's `length` is measured along the new line.",
+        "It does not split a pipe an end lands on: split it with `pipe.split(node)` first and redraw onto that node. The nodes the link leaves stay in the network, and a node left with only inactive links becomes inactive. Customer points on a pipe move to the nearest point on the new line and connect to its nearer junction, or are disconnected when neither end is a junction.",
+        "The link reads its new ends and line straight away, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `from` or `to` is not a node from the network, both are the same node, `options` has a key other than `vertices`, or `vertices` is not an array of `[lng, lat]` positions.",
+      ],
+      examples: [
+        {
+          title: "Move a pipe's end to a new junction",
+          code: `const pipe = network.getLink("P1");
+const [lng, lat] = pipe.endNode.coordinates;
+const end = network.addJunction([lng + 0.001, lat], { elevation: pipe.endNode.elevation });
+pipe.redraw(pipe.startNode, end);
+console.log(pipe.endNode.label, pipe.length);`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     pipe(
       "diameter",
