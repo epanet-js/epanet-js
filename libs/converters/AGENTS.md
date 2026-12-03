@@ -277,10 +277,10 @@ series travels beside it.
 
 ### `tankFloat`
 
-`minLevel` is how far the tank must fall below full before the float lets the link open again, in
-`units.level`. Only the drop, because only the drop is stated — the level it closes at is the tank's
-own full level, which the consumer holds. Computing it here would ship an inference dressed as
-source data.
+`minLevel` is how far the tank must fall below the level the float closes at before it lets the
+link open again, in `units.level`. `closeLevel` is that closing level, and it is set only when the
+source states one. Left out, the float closes at the tank's own full level, which the consumer
+holds — filling it in here would ship an inference dressed as source data.
 
 ### `remotePressure` and `flowModulatedSetpoint`
 

@@ -1337,7 +1337,13 @@ const tankLevelControlOf = (
 };
 
 const tankFloatControlOf = (
-  { link, tankRef, minLevel, continuousRegulation }: TankFloatControlData,
+  {
+    link,
+    tankRef,
+    minLevel,
+    closeLevel,
+    continuousRegulation,
+  }: TankFloatControlData,
   hydraulicModel: HydraulicModel,
   { linkIdByRef, linkLabelByRef, nodeIdByRef, toLevel }: LinkContext,
   issues: IssueCollector,
@@ -1348,8 +1354,9 @@ const tankFloatControlOf = (
     linkId === undefined ? undefined : hydraulicModel.assets.get(linkId);
   const tank =
     tankId === undefined ? undefined : hydraulicModel.assets.get(tankId);
-  const close =
+  const fullLevel =
     tank?.type === "tank" ? ((tank as Tank).maxLevel ?? undefined) : undefined;
+  const close = closeLevel === undefined ? fullLevel : toLevel(closeLevel);
   const drop = toLevel(minLevel);
 
   if (

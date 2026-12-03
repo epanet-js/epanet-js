@@ -2365,7 +2365,7 @@ describe("labels across node kinds", () => {
 
   describe("tank float", () => {
     const aFloatNetwork = (
-      float: { continuousRegulation?: boolean } = {},
+      float: { continuousRegulation?: boolean; closeLevel?: number } = {},
       valve: Partial<ValveData> = {},
     ) =>
       aNetwork({
@@ -2425,6 +2425,21 @@ describe("labels across node kinds", () => {
           tankId: tank?.id,
           level: { open: 2.5, close: 3 },
           continuous: true,
+        }),
+      ]);
+      expect(issues).toEqual([]);
+    });
+
+    it("closes the valve at the level the source states, when it states one", () => {
+      const { hydraulicModel, issues } = buildModel(
+        aFloatNetwork({ continuousRegulation: true, closeLevel: 2 }),
+        { projections: aCatalogue() },
+      );
+
+      expect(hydraulicModel.controls).toEqual([
+        expect.objectContaining({
+          type: "level-opening",
+          level: { open: 1.5, close: 2 },
         }),
       ]);
       expect(issues).toEqual([]);

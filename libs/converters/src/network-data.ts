@@ -190,6 +190,7 @@ export type TankFloatControlData = {
   link: ControlLinkRef;
   tankRef: string;
   minLevel: number;
+  closeLevel?: number;
   continuousRegulation?: boolean;
 };
 
