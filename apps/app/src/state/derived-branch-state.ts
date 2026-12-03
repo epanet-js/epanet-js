@@ -27,6 +27,10 @@ import {
   type SimulationSettings,
   defaultSimulationSettings,
 } from "src/simulation/simulation-settings";
+import {
+  type DemandAdjustments,
+  demandAdjustmentsFromMultiplier,
+} from "@epanet-js/hydraulic-model";
 
 export const emptyHydraulicModel = (): HydraulicModel =>
   initializeHydraulicModel({});
@@ -178,6 +182,20 @@ export const simulationSettingsDerivedAtom = atom(
   },
   (get, set, value: SimulationSettings) => {
     updateActiveBranchState(get, set, { simulationSettings: value });
+  },
+);
+
+export const demandAdjustmentsDerivedAtom = atom(
+  (get): DemandAdjustments => {
+    const state = getActiveBranchState(get);
+    if (state?.demandAdjustments) return state.demandAdjustments;
+    return demandAdjustmentsFromMultiplier(
+      (state?.simulationSettings ?? defaultSimulationSettings)
+        .globalDemandMultiplier,
+    );
+  },
+  (get, set, value: DemandAdjustments) => {
+    updateActiveBranchState(get, set, { demandAdjustments: value });
   },
 );
 

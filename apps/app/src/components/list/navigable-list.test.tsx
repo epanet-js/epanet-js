@@ -224,4 +224,48 @@ describe("NavigableList", () => {
       expect(getList(container)).not.toHaveAttribute("data-capture-escape-key");
     });
   });
+
+  describe("item with id 0", () => {
+    const zeroIdItems: NavItem[] = [
+      { id: 0, section: "alpha" },
+      { id: 1, section: "alpha" },
+    ];
+
+    const zeroIdChildren = (
+      <>
+        <div data-section-type="alpha" />
+        <div data-item-id="0" />
+        <div data-item-id="1" />
+      </>
+    );
+
+    it("scrolls to the item, not its section", async () => {
+      const scrolled: Element[] = [];
+      vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(
+        function (this: Element) {
+          scrolled.push(this);
+        },
+      );
+      const user = setupUser();
+      const { container } = renderList({
+        items: zeroIdItems,
+        focusedItem: { section: "alpha" },
+        children: zeroIdChildren,
+      });
+      await user.tab();
+      await user.keyboard("{ArrowDown}");
+
+      expect(onSelectItem).toHaveBeenCalledWith({ id: 0, section: "alpha" });
+      expect(scrolled).toContain(container.querySelector('[data-item-id="0"]'));
+    });
+
+    it("sets data-capture-escape-key when focused", () => {
+      const { container } = renderList({
+        items: zeroIdItems,
+        focusedItem: { id: 0, section: "alpha" },
+        children: zeroIdChildren,
+      });
+      expect(getList(container)).toHaveAttribute("data-capture-escape-key");
+    });
+  });
 });

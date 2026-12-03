@@ -1,0 +1,64 @@
+import { useCallback } from "react";
+import { useSetAtom } from "jotai";
+import { useAtomCallback } from "jotai/utils";
+import {
+  BASE_DEMAND_ADJUSTMENT_ID,
+  type DemandAdjustment,
+  type DemandAdjustmentId,
+  isDemandAdjustmentAvailable,
+  replaceDemandAdjustments,
+} from "@epanet-js/hydraulic-model";
+import { useUserTracking } from "src/infra/user-tracking";
+import { dialogAtom } from "src/state/dialog";
+import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
+import { worktreeAtom } from "src/state/scenarios";
+
+export const useShowDemandAdjustments = () => {
+  const setDialog = useSetAtom(dialogAtom);
+  const userTracking = useUserTracking();
+  return useCallback(
+    ({ source }: { source: "footer" }) => {
+      userTracking.capture({ name: "demandAdjustments.opened", source });
+      setDialog({ type: "demandAdjustments" });
+    },
+    [setDialog, userTracking],
+  );
+};
+
+export const useSwitchDemandAdjustment = () => {
+  const userTracking = useUserTracking();
+  return useAtomCallback(
+    useCallback(
+      (get, set, id: DemandAdjustmentId) => {
+        const demandAdjustments = get(demandAdjustmentsDerivedAtom);
+        if (demandAdjustments.activeId === id) return;
+        if (!isDemandAdjustmentAvailable(demandAdjustments, id)) return;
+        const worktree = get(worktreeAtom);
+        userTracking.capture({
+          name: "demandAdjustment.switched",
+          toBase: id === BASE_DEMAND_ADJUSTMENT_ID,
+          adjustmentsCount: demandAdjustments.adjustments.length,
+          isMain: worktree.activeBranchId === worktree.mainId,
+        });
+        set(demandAdjustmentsDerivedAtom, {
+          ...demandAdjustments,
+          activeId: id,
+        });
+      },
+      [userTracking],
+    ),
+  );
+};
+
+export const useSaveDemandAdjustments = () =>
+  useAtomCallback(
+    useCallback((get, set, adjustments: DemandAdjustment[]) => {
+      set(
+        demandAdjustmentsDerivedAtom,
+        replaceDemandAdjustments(
+          get(demandAdjustmentsDerivedAtom),
+          adjustments,
+        ),
+      );
+    }, []),
+  );

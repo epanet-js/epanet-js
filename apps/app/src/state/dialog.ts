@@ -208,6 +208,10 @@ export type PumpLibraryDialogState = {
   initialSection?: "pump" | "efficiency";
 };
 
+export type DemandAdjustmentsDialogState = {
+  type: "demandAdjustments";
+};
+
 export type PipeLibraryDialogState = {
   type: "pipeLibrary";
 };
@@ -427,6 +431,7 @@ export type DialogState =
   | { type: "scriptRun" }
   | PatternsLibraryDialog
   | PipeLibraryDialogState
+  | DemandAdjustmentsDialogState
   | PumpLibraryDialogState
   | CurveLibraryDialogState
   | CustomAttributesDialogState

@@ -1467,6 +1467,37 @@ type PatternsImportedFromFile = {
   count: number;
 };
 
+type DemandAdjustmentsOpened = {
+  name: "demandAdjustments.opened";
+  source: "footer";
+};
+
+type DemandAdjustmentSwitcherOpened = {
+  name: "demandAdjustmentSwitcher.opened";
+};
+
+type DemandAdjustmentSwitched = {
+  name: "demandAdjustment.switched";
+  toBase: boolean;
+  adjustmentsCount: number;
+  isMain: boolean;
+};
+
+type DemandAdjustmentsSaved = {
+  name: "demandAdjustments.saved";
+  adjustmentsCount: number;
+};
+
+type DemandAdjustmentsClosed = {
+  name: "demandAdjustments.closed";
+  hadChanges: boolean;
+};
+
+type DemandAdjustmentAdded = {
+  name: "demandAdjustment.added";
+  source: "new" | "clone";
+};
+
 type PipeLibraryOpened = {
   name: "pipeLibrary.opened";
   source: "toolbar";
@@ -2215,6 +2246,12 @@ export type UserEvent =
   | CurvesExported
   | PatternsImportedFromFile
   | CurvesImportedFromFile
+  | DemandAdjustmentsOpened
+  | DemandAdjustmentSwitcherOpened
+  | DemandAdjustmentSwitched
+  | DemandAdjustmentsSaved
+  | DemandAdjustmentsClosed
+  | DemandAdjustmentAdded
   | PipeLibraryOpened
   | PipeLibraryMaterialChanged
   | PipeLibraryRoughnessRowChanged

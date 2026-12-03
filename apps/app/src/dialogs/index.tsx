@@ -54,6 +54,7 @@ import { LoadingScenarioDialog } from "src/dialogs/loading-scenario";
 import { ControlsDialog } from "src/dialogs/controls-dialog";
 import { PatternsDialog } from "src/dialogs/patterns";
 import { PipeLibraryDialog } from "src/dialogs/pipe-library";
+import { DemandAdjustmentsDialog } from "src/dialogs/demand-adjustments";
 import { PumpLibraryDialog } from "src/dialogs/pump-library";
 import { CurveLibraryDialog } from "src/dialogs/curves";
 import { CustomAttributesDialog } from "src/dialogs/custom-attributes";
@@ -284,6 +285,9 @@ export const Dialogs = memo(function Dialogs() {
         initialSection={dialog.initialSection}
       />
     );
+  }
+  if (dialog.type === "demandAdjustments") {
+    return <DemandAdjustmentsDialog />;
   }
   if (dialog.type === "pipeLibrary") {
     return <PipeLibraryDialog />;

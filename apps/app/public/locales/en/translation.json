@@ -2007,6 +2007,17 @@
     "setAsQualitySourceStrength": "Set as Quality source strength",
     "setAsEnergyPrice": "Set as Energy price"
   },
+  "demandAdjustments": {
+    "title": "Demands",
+    "switcherLabel": "Demand",
+    "switcherTooltip": "Switch demand",
+    "manage": "Manage demands…",
+    "base": "Base",
+    "baseDescription": "Base runs the model's demands as they are.",
+    "addDemandAdjustment": "Add demand adjustment",
+    "demandAdjustmentName": "Demand adjustment name",
+    "noSelection": "Select a demand adjustment to view its details."
+  },
   "curves": {
     "title": "Curves",
     "curveName": "Curve name",

@@ -17,6 +17,8 @@ import * as Popover from "@radix-ui/react-popover";
 import { Button, StyledPopoverArrow, StyledPopoverContent } from "../elements";
 import { HydraulicModel } from "src/hydraulic-model";
 import { ScenarioSwitcher } from "./scenario-switcher";
+import { DemandAdjustmentSwitcher } from "./demand-adjustment-switcher";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 
 import {
   ErrorIcon,
@@ -35,6 +37,7 @@ export const Footer = () => {
   const translateUnit = useTranslateUnit();
   const isLgOrLarger = useBreakpoint("lg");
   const isSmOrLarger = useBreakpoint("sm");
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
 
   const flowUnitDisplay = translateUnit(projectSettings.units.flow);
   const pressureUnitDisplay = translateUnit(projectSettings.units.pressure);
@@ -45,7 +48,11 @@ export const Footer = () => {
         {!isLgOrLarger && (
           <div className="px-2">
             <CollapsedPopover
-              demandMultiplier={simulationSettings.globalDemandMultiplier}
+              demandMultiplier={
+                isDemandScalingOn
+                  ? null
+                  : simulationSettings.globalDemandMultiplier
+              }
               headlossFormula={projectSettings.headlossFormula}
               flowUnitDisplay={flowUnitDisplay}
               pressureUnitDisplay={pressureUnitDisplay}
@@ -55,6 +62,12 @@ export const Footer = () => {
         <div className="border-r-2 h-10"></div>
         <ScenarioSwitcher />
         <div className="border-r-2 border-base h-10"></div>
+        {isDemandScalingOn && (
+          <>
+            <DemandAdjustmentSwitcher />
+            <div className="border-r-2 border-base h-10"></div>
+          </>
+        )}
         {isLgOrLarger && (
           <>
             <span className="px-4 py-2">
@@ -71,7 +84,7 @@ export const Footer = () => {
             <div className="border-r-2 border-base h-10"></div>
           </>
         )}
-        {isSmOrLarger && (
+        {isSmOrLarger && !isDemandScalingOn && (
           <>
             <span className="px-4 py-2">
               {translate("demandMultiplier")}:{" "}
@@ -95,7 +108,7 @@ const CollapsedPopover = ({
   pressureUnitDisplay,
 }: {
   headlossFormula: string;
-  demandMultiplier: number;
+  demandMultiplier: number | null;
   flowUnitDisplay: string;
   pressureUnitDisplay: string;
 }) => {
@@ -132,7 +145,7 @@ const CollapsedPopover = ({
               </>
             )}
 
-            {!isSmOrLarger && (
+            {!isSmOrLarger && demandMultiplier !== null && (
               <>
                 <span>{translate("demandMultiplier")}</span>
                 <span className="text-default">

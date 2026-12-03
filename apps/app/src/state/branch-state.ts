@@ -3,7 +3,10 @@ import type { SessionHistory } from "src/lib/persistence/session-history";
 import type { SimulationState } from "src/state/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import { HydraulicModel } from "src/hydraulic-model";
-import { LabelManager } from "@epanet-js/hydraulic-model";
+import {
+  LabelManager,
+  type DemandAdjustments,
+} from "@epanet-js/hydraulic-model";
 
 export type BranchState = {
   version: string;
@@ -13,6 +16,7 @@ export type BranchState = {
   simulation: SimulationState | null;
   simulationSourceId: string;
   simulationSettings: SimulationSettings;
+  demandAdjustments?: DemandAdjustments;
 };
 
 export type UnloadedBranchState = Omit<

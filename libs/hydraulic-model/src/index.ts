@@ -34,6 +34,7 @@ export * from "./assets-geo";
 export * from "./customer-points-geo";
 export * from "./spatial-queries";
 export * from "./demands";
+export * from "./demand-adjustments";
 export * from "./raw-controls";
 export * from "./controls";
 export * from "./topology";

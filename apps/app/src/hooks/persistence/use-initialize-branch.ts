@@ -52,6 +52,7 @@ const branchFromMain = (
     simulation: mainState.simulation,
     simulationSourceId: mainState.simulationSourceId,
     simulationSettings: mainState.simulationSettings,
+    demandAdjustments: mainState.demandAdjustments,
   };
 };
 
@@ -91,6 +92,7 @@ export const buildUnloadedBranchStates = async (
               defaultSimulationSettings,
             )
           : mainState.simulationSettings,
+      demandAdjustments: undefined,
     });
   }
 
@@ -132,12 +134,14 @@ export const unloadBranch = ({
   simulation,
   simulationSourceId,
   simulationSettings,
+  demandAdjustments,
 }: BranchState | UnloadedBranchState): UnloadedBranchState => ({
   version,
   sessionHistory,
   simulation,
   simulationSourceId,
   simulationSettings,
+  demandAdjustments,
 });
 
 export const commitStoredBranches = (
