@@ -46,6 +46,8 @@
       "pipeParallelCountUnsupported_other": "{{count}} Pipes stand for several parallel pipes, so they were imported as single pipes of the stated diameter",
       "valveKindUnknown_one": "1 Valve has a type we do not support, and was imported as a TCV",
       "valveKindUnknown_other": "{{count}} Valves have a type we do not support, and were imported as TCVs",
+      "valveBuiltinCurveUnknown_one": "1 Valve is partly open using an unsupported built-in curve, so it was imported as a TCV with no setting",
+      "valveBuiltinCurveUnknown_other": "{{count}} Valves are partly open using unsupported built-in curves, so they were imported as TCVs with no setting",
       "valveFlowModulationUnsupported_one": "1 Valve sets its pressure from a flow curve, which is not imported yet, so it was imported as a TCV with no setting",
       "valveFlowModulationUnsupported_other": "{{count}} Valves set their pressure from a flow curve, which is not imported yet, so they were imported as TCVs with no setting",
       "valveScheduleUnreadable_one": "1 Valve names a setting schedule with no points, so it was imported as a TCV with no setting",
