@@ -12,6 +12,7 @@ import {
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
 import { Export } from "src/lib/export";
+import { ErrorIcon, WarningIcon } from "src/icons";
 import {
   combineMetrics,
   type ExportSimulationResultsProperties,
@@ -479,15 +480,18 @@ export const ExportSimulationResultsDialog = ({
 
         {showSizeWarning && (
           <div
-            className={`p-3 rounded-base space-y-1 ${
+            className={`relative p-3 pl-9 rounded-base space-y-1 text-default ${
               exceedsLimit
-                ? "bg-error-subtle border border-red-200"
-                : "bg-yellow-50 border border-yellow-200"
+                ? "bg-error-subtle border border-error-line"
+                : "bg-warning-subtle border border-warning-line"
             }`}
           >
-            <p
-              className={`text-size-base font-medium ${exceedsLimit ? "text-red-800" : "text-yellow-800"}`}
-            >
+            {exceedsLimit ? (
+              <ErrorIcon className="absolute left-3 top-3.5 text-error" />
+            ) : (
+              <WarningIcon className="absolute left-3 top-3.5 text-warning" />
+            )}
+            <p className="text-size-base font-semibold">
               {translate(
                 exceedsLimit
                   ? "exportTimeSeries.exceededSizeTitle"
@@ -495,9 +499,7 @@ export const ExportSimulationResultsDialog = ({
                 estimatedGB.toFixed(1),
               )}
             </p>
-            <p
-              className={`text-size-base ${exceedsLimit ? "text-red-800" : "text-yellow-800"}`}
-            >
+            <p className="text-size-base">
               {translate(
                 exceedsLimit
                   ? "exportTimeSeries.exceededSizeExportDescription"

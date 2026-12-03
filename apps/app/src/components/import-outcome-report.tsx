@@ -30,18 +30,22 @@ const STATS = [
 // itself rather than to a bubble inside it.
 const report = {
   success: {
-    background: "bg-success-subtle",
+    background: "bg-success-subtle border border-success-line",
     tint: "text-success",
     Icon: SuccessIcon,
   },
-  info: { background: "bg-info-subtle", tint: "text-info", Icon: InfoIcon },
+  info: {
+    background: "bg-info-subtle border border-info-line",
+    tint: "text-info",
+    Icon: InfoIcon,
+  },
   warning: {
-    background: "bg-warning-subtle",
+    background: "bg-warning-subtle border border-warning-line",
     tint: "text-warning",
     Icon: WarningIcon,
   },
   failed: {
-    background: "bg-error-subtle",
+    background: "bg-error-subtle border border-error-line",
     tint: "text-error",
     Icon: ErrorIcon,
   },

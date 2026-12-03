@@ -7,7 +7,7 @@ import {
 } from "src/components/dialog";
 import type { LocationData } from "src/components/form/location-search";
 import { isLikelyLatLng } from "@epanet-js/projections";
-import { MapPinnedIcon } from "src/icons";
+import { ErrorIcon, MapPinnedIcon, WarningIcon } from "src/icons";
 import { MapPreview } from "./map-preview";
 import { ProjectionSearch, type SearchMetadata } from "./projection-search";
 import { ProjectionResults } from "./projection-results";
@@ -407,7 +407,8 @@ export const NetworkProjectionDialog = ({
           />
 
           {isSearchUnavailable && (
-            <p className="mt-2 text-size-base p-2 border text-warning border-warning rounded-base bg-warning-subtle shrink-0">
+            <p className="mt-2 flex items-start gap-2 text-size-base p-3 border text-default border-warning-line rounded-base bg-warning-subtle shrink-0">
+              <WarningIcon className="mt-0.5 text-warning" />
               {t("networkProjection.searchUnavailable")}
             </p>
           )}
@@ -426,7 +427,8 @@ export const NetworkProjectionDialog = ({
                 showEmptyState={!!selectedLocation || !!initialProjection}
               />
               {projectionError && (
-                <p className="mt-2 text-size-base text-error p-2 border border-red-200 dark:border-red-800 rounded-base bg-error-subtle dark:bg-red-950 shrink-0">
+                <p className="mt-2 flex items-start gap-2 text-size-base text-default p-3 border border-error-line dark:border-red-800 rounded-base bg-error-subtle dark:bg-red-950 shrink-0">
+                  <ErrorIcon className="mt-0.5 text-error" />
                   {projectionError}
                 </p>
               )}

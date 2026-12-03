@@ -20,7 +20,7 @@ import {
 } from "src/lib/customer-points";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { TranslateFn, useTranslate } from "src/hooks/use-translate";
-import { SuccessIcon, WarningIcon } from "src/icons";
+import { ErrorIcon, SuccessIcon, WarningIcon } from "src/icons";
 import { Button } from "src/components/elements";
 import { Checkbox } from "src/components/form/Checkbox";
 import { useUserTracking } from "src/infra/user-tracking";
@@ -519,8 +519,9 @@ const ExcludedPipesWarning = ({
 };
 
 const ErrorMessage = ({ error }: { error: string }) => (
-  <div className="bg-error-subtle border border-red-200 rounded-base p-3">
-    <p className="text-error text-size-base">{error}</p>
+  <div className="flex items-start gap-2 bg-error-subtle border border-error-line rounded-base p-3">
+    <ErrorIcon className="mt-0.5 text-error" />
+    <p className="text-default text-size-base">{error}</p>
   </div>
 );
 
