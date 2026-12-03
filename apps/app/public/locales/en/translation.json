@@ -66,6 +66,8 @@
       "valveOperatingRuleUnsupported_other": "{{count}} Valves are opened and closed by tank level rules, which are not imported yet, so they keep their starting status",
       "valveParallelRegulatorUnsupported_one": "1 Regulating valve runs in parallel with a larger one between the same nodes, which EPANET cannot solve, so it was imported closed",
       "valveParallelRegulatorUnsupported_other": "{{count}} Regulating valves run in parallel with a larger one between the same nodes, which EPANET cannot solve, so they were imported closed",
+      "valveParallelRegulatorSeparated_one": "1 Regulating valve holds the same node as another, which EPANET cannot solve, so it regulates at a junction of its own joined to that node by a 1 m pipe",
+      "valveParallelRegulatorSeparated_other": "{{count}} Regulating valves hold the same node as another, which EPANET cannot solve, so each regulates at a junction of its own joined to that node by a 1 m pipe",
       "pumpDefinitionUnsupported_one": "1 Pump names a flow and head curve with no points, so it was imported with no definition",
       "pumpDefinitionUnsupported_other": "{{count}} Pumps name a flow and head curve with no points, so they were imported with no definition",
       "pumpControlUnsupported_one": "1 Pump is switched by a rule that could not be imported, so it keeps its starting status",
