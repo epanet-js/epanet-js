@@ -911,7 +911,30 @@ describe("valve remote target", () => {
     expect(issues).toEqual([]);
   });
 
-  it("raises issue for a remote target on a valve that is not a PRV", () => {
+  it("builds a PSV with a remote setpoint sustaining at its own inlet and raises an issue for it", () => {
+    const { hydraulicModel, issues } = buildModel(
+      aNetwork({
+        junctions: threeJunctions,
+        valves: [
+          aValve({ ref: "10", label: "V1", kind: "psv", targetNodeRef: "3" }),
+        ],
+      }),
+      { projections: aCatalogue() },
+    );
+
+    const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
+    expect(valve.targetNodeId).toBeUndefined();
+    expect(issues).toEqual([
+      {
+        code: "remoteSetpointPsvUnsupported",
+        severity: "warning",
+        ref: "10",
+        label: "V1",
+      },
+    ]);
+  });
+
+  it("ignores a remote setpoint on a valve that is neither a PRV nor a PSV, without raising an issue", () => {
     const { hydraulicModel, issues } = buildModel(
       aNetwork({
         junctions: threeJunctions,
@@ -924,15 +947,10 @@ describe("valve remote target", () => {
 
     const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
     expect(valve.targetNodeId).toBeUndefined();
-    expect(issues).toContainEqual({
-      code: "remotePressureControlUnsupported",
-      severity: "warning",
-      ref: "10",
-      label: "V1",
-    });
+    expect(issues).toEqual([]);
   });
 
-  it("raises issue for a remote target that is not defined in the network", () => {
+  it("raises issue for a PRV whose remote setpoint node is not defined in the network", () => {
     const { hydraulicModel, issues } = buildModel(
       aNetwork({
         junctions: threeJunctions,
@@ -946,7 +964,7 @@ describe("valve remote target", () => {
     const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
     expect(valve.targetNodeId).toBeUndefined();
     expect(issues).toContainEqual({
-      code: "remotePressureControlUnsupported",
+      code: "remoteSetpointNodeMissing",
       severity: "warning",
       ref: "10",
       label: "V1",
@@ -984,7 +1002,7 @@ describe("valve remote target", () => {
     expect(valve.targetNodeId).toBeDefined();
     expect(hydraulicModel.rawControls.simple).toHaveLength(2);
     expect(issues).toContainEqual({
-      code: "remotePressureControlUnsupported",
+      code: "remoteSetpointScheduleUnsupported",
       severity: "warning",
       ref: "10",
       label: "V1",

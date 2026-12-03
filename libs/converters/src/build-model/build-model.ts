@@ -861,14 +861,31 @@ const addValve = (
     context,
   );
 
-  if (valveData.targetNodeRef !== undefined && targetNodeId === undefined) {
+  const remoteSetpointIssue = remoteSetpointIssueOf(
+    valveData,
+    kind,
+    targetNodeId,
+  );
+  if (remoteSetpointIssue !== undefined) {
     issues.add({
-      code: "remotePressureControlUnsupported",
+      code: remoteSetpointIssue,
       severity: "warning",
       ref: valveData.ref,
       label: valve.label,
     });
   }
+};
+
+const remoteSetpointIssueOf = (
+  { targetNodeRef }: ValveData,
+  kind: ValveKind,
+  targetNodeId: AssetId | undefined,
+): "remoteSetpointPsvUnsupported" | "remoteSetpointNodeMissing" | undefined => {
+  if (targetNodeRef === undefined) return undefined;
+  if (kind === "psv") return "remoteSetpointPsvUnsupported";
+
+  const isMissingNode = kind === "prv" && targetNodeId === undefined;
+  return isMissingNode ? "remoteSetpointNodeMissing" : undefined;
 };
 
 const remoteTargetOf = (
@@ -1071,7 +1088,7 @@ const reportScheduledRemoteTarget = (
     return;
 
   issues.add({
-    code: "remotePressureControlUnsupported",
+    code: "remoteSetpointScheduleUnsupported",
     severity: "warning",
     ref: link.ref,
     label: context.linkLabelByRef.get(link.ref),
