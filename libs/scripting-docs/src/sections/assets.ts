@@ -510,6 +510,29 @@ console.log(kept.label, kept.type, kept.links.length);`,
     ),
     node("links", "LinkAsset[]", "The links connected to the node."),
     memberOf("NodeAsset")({
+      name: "moveTo",
+      signature: "moveTo(position: Position): void",
+      summary: "Moves the node to a position, as dragging it in the app does.",
+      description: [
+        "The ends of its links follow it, their other vertices stay where they are, and their `length` is measured along the new lines. Customer points on those pipes move to the nearest point on the new lines and connect to their nearer junction.",
+        "The node keeps its elevation; to use the ground elevation at the new position, look it up with `network.elevationAt` and set it. It does not split a pipe it lands on or merge with a node it lands on: use `pipe.split(node)` or `network.mergeNodes`.",
+        "The node reads its new position straight away, spatial queries find it there, and the change reaches the network with the other changes.",
+      ].join(" "),
+      throws: ["`TypeError` when `position` is not a `[lng, lat]` position."],
+      examples: [
+        {
+          title: "Move a node and take the ground elevation there",
+          code: `const node = network.getNode("J1");
+const [lng, lat] = node.coordinates;
+const position = [lng + 0.001, lat];
+node.moveTo(position);
+node.set({ elevation: await network.elevationAt(position) });
+console.log(JSON.stringify(node.coordinates), node.elevation);`,
+        },
+      ],
+      candidate: "topology",
+    }),
+    memberOf("NodeAsset")({
       name: "replaceWith",
       signature:
         'replaceWith(type: "junction" | "reservoir" | "tank", options?: { elevationFallback?: number | null }): NodeAsset',
