@@ -4,7 +4,7 @@ import { BaseDialog, SimpleDialogActions } from "src/components/dialog";
 import { Button } from "src/components/elements";
 import { Callout } from "@epanet-js/ui-kit";
 import { TranslateFn, useTranslate } from "src/hooks/use-translate";
-import { UnavailableIcon, WarningIcon } from "src/icons";
+import { ErrorIcon, WarningIcon } from "src/icons";
 import type { ElevationFetchStatus } from "src/lib/elevations";
 import type {
   RecomputeElevationsProgressDialogState,
@@ -227,7 +227,7 @@ const describeSummary = (
     case "noSources":
       return {
         variant: "warning",
-        Icon: UnavailableIcon,
+        Icon: WarningIcon,
         title: translate("elevations.recompute.noSourcesTitle"),
         description: translate("elevations.recompute.noSources"),
         hint: translate("elevations.recompute.noSourcesHint"),
@@ -235,7 +235,7 @@ const describeSummary = (
     case "error":
       return {
         variant: "error",
-        Icon: UnavailableIcon,
+        Icon: ErrorIcon,
         title: translate("elevations.recompute.failedTitle"),
         description: translate("elevations.recompute.failed"),
         hint: reviewHint,
@@ -251,7 +251,7 @@ const describeSummary = (
       if (summary.resolved === 0) {
         return {
           variant: "warning",
-          Icon: UnavailableIcon,
+          Icon: WarningIcon,
           title: translate("elevations.recompute.noneResolvedTitle"),
           description: translate("elevations.recompute.noneResolved"),
           hint: reviewHint,

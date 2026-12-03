@@ -39,6 +39,7 @@ import {
   InfoIcon,
   LanguagesIcon,
   RecentProjectsIcon,
+  WarningIcon,
 } from "src/icons";
 import { LanguageSelector } from "src/components/language-selector";
 import optimaticsLogoUrl from "src/assets/images/logos/optimatics-logo-black.webp";
@@ -321,6 +322,7 @@ const RecentsPane = () => {
           <div className="mb-4">
             <Callout
               variant="info"
+              Icon={InfoIcon}
               title={translate("startNotificationLanguageTitle")}
             >
               {translate("startNotificationLanguageDescription")}
@@ -593,9 +595,13 @@ const FoundingPartners = () => {
 const SmallDeviceWarning = () => {
   const translate = useTranslate();
   return (
-    <Callout variant="warning" title={translate("headsUpSmallScreen")}>
+    <Callout
+      variant="warning"
+      Icon={WarningIcon}
+      title={translate("headsUpSmallScreen")}
+    >
       <p>{translate("smallScreenExplain")}</p>
-      <hr className="my-4" />
+      <hr className="my-4 border-warning-line" />
       <p className="pb-2">{translate("hereYourOptions")}:</p>
       <div className="ml-2 space-y-2">
         <ul>

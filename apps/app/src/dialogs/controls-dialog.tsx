@@ -21,6 +21,7 @@ import { changeRawControls } from "@epanet-js/hydraulic-model-operations";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import { Callout } from "@epanet-js/ui-kit";
+import { InfoIcon } from "src/icons";
 
 type Tab = "simple" | "ruleBased";
 
@@ -101,6 +102,7 @@ export const ControlsDialog = () => {
             <div className="flex flex-col gap-4 p-4">
               <Callout
                 variant="info"
+                Icon={InfoIcon}
                 title={translate("controls.nativeControlsInfoTitle")}
               >
                 <div className="space-y-2">
