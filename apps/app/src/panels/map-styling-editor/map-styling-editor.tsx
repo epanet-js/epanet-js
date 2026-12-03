@@ -17,7 +17,6 @@ import {
   leakageProperties,
   supportedLinkProperties,
   supportedNodeProperties,
-  untranslatedPropertyLabels,
   type ZoneLabelRule,
   type ZoneColorRule,
 } from "src/map/symbology/symbology-types";
@@ -66,7 +65,7 @@ const colorPropertyLabelFor = (
   if (property === "flow") {
     return translate("flowAbs");
   } else {
-    return untranslatedPropertyLabels[property] ?? translate(property);
+    return translate(property);
   }
 };
 

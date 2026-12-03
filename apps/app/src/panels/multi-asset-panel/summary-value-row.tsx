@@ -43,12 +43,6 @@ import {
   useFeatureLock,
 } from "src/components/form/paywall";
 
-const UNTRANSLATED_LABELS: Record<string, string> = {
-  leakage: "Leakage",
-  leakArea: "Leak area",
-  leakExpansion: "Leak expansion",
-};
-
 const useSummaryPrimitives = (propertyStats: PropertyStats) => {
   const distinctBuckets = getDistinctBucketCount(propertyStats);
   const emptyBucket = getEmptyBucket(propertyStats);
@@ -259,11 +253,10 @@ export function SummaryValueRow({
     "labelKey" in config && config.labelKey
       ? config.labelKey
       : propertyStats.property;
-  const name = UNTRANSLATED_LABELS[labelKey] ?? translate(labelKey);
   const label =
     propertyStats.type === "quantity" && propertyStats.unit
-      ? `${name} (${translateUnit(propertyStats.unit)})`
-      : name;
+      ? `${translate(labelKey)} (${translateUnit(propertyStats.unit)})`
+      : translate(labelKey);
 
   const paywallFeature = config.paywall;
   const { isLocked } = useFeatureLock(paywallFeature);
@@ -338,13 +331,10 @@ export function ReadOnlySummaryValueRow({
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
 
-  const name =
-    UNTRANSLATED_LABELS[propertyStats.property] ??
-    translate(propertyStats.property);
   const label =
     propertyStats.type === "quantity" && propertyStats.unit
-      ? `${name} (${translateUnit(propertyStats.unit)})`
-      : name;
+      ? `${translate(propertyStats.property)} (${translateUnit(propertyStats.unit)})`
+      : translate(propertyStats.property);
 
   const { emptyBucket, isMixed, singleValue, hasOnlyEmpty, decimals } =
     useSummaryPrimitives(propertyStats);

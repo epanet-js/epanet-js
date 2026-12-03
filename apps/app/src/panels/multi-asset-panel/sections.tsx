@@ -76,7 +76,7 @@ export function AssetTypeSections({
     return (
       <Section
         key={sectionKey}
-        title={sectionKey === "leakage" ? "Leakage" : translate(sectionKey)}
+        title={translate(sectionKey)}
         variant="secondary"
       >
         {sections[sectionKey].map((stat) => {

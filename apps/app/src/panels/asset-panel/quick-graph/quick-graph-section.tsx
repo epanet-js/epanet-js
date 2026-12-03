@@ -54,7 +54,7 @@ const QUALITY_OPTIONS: {
 
 const LEAKAGE_OPTION = {
   value: "leakage" as const,
-  label: "Leakage",
+  labelKey: "leakage",
   quantityKey: "flow" as QuantityProperty,
 };
 
@@ -256,14 +256,7 @@ const QuickGraphSection = ({
 
     const baseOptions =
       assetType === "pipe" && isLeakageOn
-        ? [
-            ...QUICK_GRAPH_PROPERTIES[assetType],
-            {
-              value: LEAKAGE_OPTION.value,
-              labelKey: LEAKAGE_OPTION.value,
-              quantityKey: LEAKAGE_OPTION.quantityKey,
-            },
-          ]
+        ? [...QUICK_GRAPH_PROPERTIES[assetType], LEAKAGE_OPTION]
         : QUICK_GRAPH_PROPERTIES[assetType];
     const options =
       qualityType === "age"
@@ -296,10 +289,7 @@ const QuickGraphSection = ({
             : baseOptions;
 
     return options.map((opt) => {
-      const label =
-        opt.value === LEAKAGE_OPTION.value
-          ? LEAKAGE_OPTION.label
-          : translate(opt.labelKey);
+      const label = translate(opt.labelKey);
       let quantityKey = opt.quantityKey;
       if (assetType === "valve" && opt.value === "setting") {
         const valve = hydraulicModel.assets.get(assetId) as Valve | undefined;

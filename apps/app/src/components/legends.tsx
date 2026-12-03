@@ -4,10 +4,7 @@ import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { useUserTracking } from "src/infra/user-tracking";
 import { RangeColorRule } from "src/map/symbology/range-color-rule";
-import {
-  type SupportedProperty,
-  untranslatedPropertyLabels,
-} from "src/map/symbology/symbology-types";
+
 import { useAtomValue } from "jotai";
 import {
   linkColorRuleAvailableAtom,
@@ -59,9 +56,7 @@ const Legend = ({
   const userTracking = useUserTracking();
   const { property, unit } = symbology;
 
-  const name =
-    untranslatedPropertyLabels[property as SupportedProperty] ??
-    translate(property);
+  const name = translate(property);
   const title = unit ? `${name} (${translateUnit(unit)})` : name;
 
   const isSmOrLarger = useBreakpoint("sm");

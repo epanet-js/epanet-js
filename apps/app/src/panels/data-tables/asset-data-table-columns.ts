@@ -348,7 +348,14 @@ function buildSimColumns(
           "unitHeadloss",
         ),
         ...(isLeakageOn
-          ? [simNumericValue("sim_leakage", "Leakage", units.flow, "flow")]
+          ? [
+              simNumericValue(
+                "sim_leakage",
+                translate("leakage"),
+                units.flow,
+                "flow",
+              ),
+            ]
           : []),
         simTextValue("sim_status", translate("actualStatus")),
         ...qualityCols(),
@@ -671,11 +678,11 @@ function _buildColumns(
   const leakageCols = (): GridColumn<AssetRow>[] => {
     const leakageUnits = getLeakageUnits(units);
     return [
-      numericCol("leakArea", "Leak area", {
+      numericCol("leakArea", translate("leakArea"), {
         unit: leakageUnits.leakArea,
         commitInvalidValues: true,
       }),
-      numericCol("leakExpansion", "Leak expansion", {
+      numericCol("leakExpansion", translate("leakExpansion"), {
         unit: leakageUnits.leakExpansion,
         commitInvalidValues: true,
       }),

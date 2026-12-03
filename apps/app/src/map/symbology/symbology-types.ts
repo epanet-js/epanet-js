@@ -35,13 +35,6 @@ export const leakageProperties: readonly SupportedProperty[] = [
   "leakArea",
 ];
 
-export const untranslatedPropertyLabels: Partial<
-  Record<SupportedProperty, string>
-> = {
-  leakage: "Leakage",
-  leakArea: "Leak area",
-};
-
 export type LabelRule = string | null;
 
 export type NodeDefaults = {

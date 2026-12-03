@@ -973,7 +973,7 @@ const PipeEditor = ({
       </SectionWrapper>
       {isLeakageOn && (
         <SectionWrapper
-          title="Leakage"
+          title={translate("leakage")}
           section="leakage"
           hasChanged={
             leakAreaComparison.hasChanged || leakExpansionComparison.hasChanged
@@ -981,7 +981,6 @@ const PipeEditor = ({
         >
           <QuantityRow
             name="leakArea"
-            displayName="Leak area"
             value={pipe.leakArea}
             validate={fieldValidator("pipe", "leakArea")}
             unit={leakageUnits.leakArea}
@@ -994,7 +993,6 @@ const PipeEditor = ({
           />
           <QuantityRow
             name="leakExpansion"
-            displayName="Leak expansion"
             value={pipe.leakExpansion}
             validate={fieldValidator("pipe", "leakExpansion")}
             unit={leakageUnits.leakExpansion}
@@ -1109,7 +1107,6 @@ const PipeEditor = ({
         {isLeakageOn && (
           <QuantityRow
             name="leakage"
-            displayName="Leakage"
             value={simLeakage}
             unit={units.flow}
             readOnly={true}
