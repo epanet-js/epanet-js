@@ -307,6 +307,7 @@ const AssetColorRampSelector = ({
               <Button
                 variant="quiet"
                 size="full-width"
+                className="text-size-base"
                 onClick={reverseRampColors}
               >
                 <RefreshIcon />
