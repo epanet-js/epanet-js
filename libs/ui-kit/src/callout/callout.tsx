@@ -85,7 +85,7 @@ export const Callout = ({
                 <Button
                   variant={action.variant ?? "primary"}
                   size="sm"
-                  className="shrink-0"
+                  className="shrink-0 -my-1.5"
                   onClick={() => {
                     action.onClick();
                     onActionClick?.();
@@ -97,7 +97,7 @@ export const Callout = ({
               {onDismiss && (
                 <button
                   onClick={onDismiss}
-                  className="shrink-0 p-1 rounded-base inline-flex items-center justify-center text-default hover:text-subtle hover:cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-accent"
+                  className="shrink-0 -my-1 p-1 rounded-base inline-flex items-center justify-center text-default hover:text-subtle hover:cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-inset focus:ring-accent"
                 >
                   <span className="sr-only">{dismissLabel}</span>
                   <X size={16} />
