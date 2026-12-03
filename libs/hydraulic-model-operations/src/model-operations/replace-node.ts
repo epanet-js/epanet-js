@@ -29,7 +29,7 @@ type InputData = {
   oldNodeId: AssetId;
   newNodeType: NodeType;
   assetFactory: AssetFactory;
-  elevation?: number | null;
+  elevationFallback?: number | null;
 };
 
 export const replaceNode: ModelOperation<InputData> = (
@@ -57,7 +57,7 @@ export const replaceNode: ModelOperation<InputData> = (
 
 const planReplacement = (
   hydraulicModel: HydraulicModel,
-  { oldNodeId, newNodeType, assetFactory, elevation }: InputData,
+  { oldNodeId, newNodeType, assetFactory, elevationFallback }: InputData,
 ) => {
   const { assets, topology, customerPointsLookup, controlsLookup } =
     hydraulicModel;
@@ -68,14 +68,14 @@ const planReplacement = (
   }
 
   const oldCoordinates = oldNode.coordinates;
-  const oldElevation = oldNode.elevation ?? elevation;
+  const newElevation = oldNode.elevation ?? elevationFallback;
   const oldIsActive = oldNode.isActive;
 
   const newNode = createNode(
     assetFactory,
     newNodeType,
     oldCoordinates,
-    oldElevation,
+    newElevation,
     oldIsActive,
   );
 

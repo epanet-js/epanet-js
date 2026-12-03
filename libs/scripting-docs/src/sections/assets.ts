@@ -509,6 +509,31 @@ console.log(kept.label, kept.type, kept.links.length);`,
       "The label of the quality source's pattern.",
     ),
     node("links", "LinkAsset[]", "The links connected to the node."),
+    memberOf("NodeAsset")({
+      name: "replaceWith",
+      signature:
+        'replaceWith(type: "junction" | "reservoir" | "tank", options?: { elevationFallback?: number | null }): NodeAsset',
+      summary:
+        "Replaces the node with one of another type at the same place, as drawing a node on top of it in the app does, and returns the new node.",
+      description: [
+        "The new node takes the next free label for its type, the node's elevation and active state, and its links, customer points and controls; a level control on a tank that becomes something else goes. Its other attributes start blank or at the type's defaults, as when the app draws one, and `network.validate()` reports the blank ones until they are set. A junction's demands and custom attribute values go with it.",
+        "`elevationFallback` is in `units.elevation` and is the new node's elevation only when the node has none, as the app uses the ground elevation when drawing on a node without one. To give the new node a different elevation, set it afterwards with `set`.",
+        "The node is deleted, and reading it afterwards throws. The change reaches the network with the other changes.",
+      ].join(" "),
+      throws: [
+        "`TypeError` when `type` is not a node type, or `options` has a key other than `elevationFallback` or an `elevationFallback` that is not a number or `null`.",
+        "`Error` when the node is of that type already.",
+      ],
+      examples: [
+        {
+          title: "Turn a junction into a tank",
+          code: `const tank = network.getNode("J1").replaceWith("tank");
+tank.set({ initialLevel: 2, minLevel: 0, maxLevel: 5, diameter: 20 });
+console.log(tank.label, tank.elevation, tank.links.map((l) => l.label));`,
+        },
+      ],
+      candidate: "topology",
+    }),
 
     junction("emitterCoefficient", "number | null", "The emitter coefficient."),
     junction("demands", "Demand[]", "The demand categories."),

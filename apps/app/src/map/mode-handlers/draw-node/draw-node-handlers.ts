@@ -116,7 +116,7 @@ export function useDrawNodeHandlers({
       oldNodeId,
       newNodeType: nodeType,
       assetFactory,
-      elevation,
+      elevationFallback: elevation,
     };
 
     const changeSet = transact(() => replaceNode(hydraulicModel, data));

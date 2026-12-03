@@ -26,13 +26,13 @@ const replace = (
   { assetFactory, labelManager }: ReturnType<typeof buildTestFactories>,
   oldNodeId: AssetId,
   newNodeType: NodeType,
-  elevation?: number | null,
+  elevationFallback?: number | null,
 ) => {
   const changeSet = replaceNode(model, {
     assetFactory,
     oldNodeId,
     newNodeType,
-    elevation,
+    elevationFallback,
   });
   applyOperation(model, changeSet, labelManager);
   return changeSet;
@@ -90,7 +90,7 @@ describe("replaceNode", () => {
     expect(model.topology.getNodes(IDS.P1)).toEqual([newNode.id, IDS.J2]);
   });
 
-  it("uses the provided elevation when the replaced node has none", () => {
+  it("uses the elevation fallback when the replaced node has none", () => {
     const IDS = { J1: 1 } as const;
     const { builder, ...factories } = setUp();
     const model = builder
@@ -102,7 +102,7 @@ describe("replaceNode", () => {
     expect(createdNode(model, changeSet).elevation).toBe(42);
   });
 
-  it("keeps the existing elevation and ignores the provided fallback", () => {
+  it("keeps the existing elevation and ignores the elevation fallback", () => {
     const IDS = { J1: 1 } as const;
     const { builder, ...factories } = setUp();
     const model = builder
