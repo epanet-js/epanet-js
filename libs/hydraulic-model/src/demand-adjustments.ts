@@ -1,16 +1,135 @@
 import { nanoid } from "nanoid";
+import { getActiveCustomerPoints } from "./customer-points";
+import { getCustomerPointDemands, getJunctionDemands } from "./demands";
+import type { HydraulicModel } from "./hydraulic-model";
+import type { PatternId } from "./patterns";
 
 export type DemandAdjustmentId = string;
+
+export const CONSTANT_PATTERN = "constant";
+
+export type DemandPatternKey = PatternId | typeof CONSTANT_PATTERN;
+
+export type PatternRule = { factor?: number };
+
+export type PatternRules = Partial<Record<DemandPatternKey, PatternRule>>;
 
 export type DemandAdjustment = {
   id: DemandAdjustmentId;
   label: string;
   defaultFactor?: number;
+  byPattern?: PatternRules;
 };
+
+export const demandPatternKey = (patternId?: PatternId): DemandPatternKey =>
+  patternId ?? CONSTANT_PATTERN;
 
 export const demandAdjustmentDefaultFactor = (
   adjustment: DemandAdjustment,
 ): number => adjustment.defaultFactor ?? 1;
+
+export const ownPatternFactor = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+): number | undefined => adjustment.byPattern?.[key]?.factor;
+
+export const patternFactor = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+): number =>
+  ownPatternFactor(adjustment, key) ??
+  demandAdjustmentDefaultFactor(adjustment);
+
+export const demandAdjustmentFactor = (
+  adjustment: DemandAdjustment,
+  patternId?: PatternId,
+): number => patternFactor(adjustment, demandPatternKey(patternId));
+
+export const withDefaultFactor = (
+  adjustment: DemandAdjustment,
+  factor: number | undefined,
+): DemandAdjustment => {
+  const next: DemandAdjustment = { ...adjustment, defaultFactor: factor };
+  if (factor === undefined) delete next.defaultFactor;
+  return next;
+};
+
+export const withPatternFactor = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  factor: number | undefined,
+): DemandAdjustment => {
+  const rule: PatternRule = { ...adjustment.byPattern?.[key], factor };
+  if (factor === undefined) delete rule.factor;
+  const byPattern: PatternRules = { ...adjustment.byPattern, [key]: rule };
+  if (Object.keys(rule).length === 0) delete byPattern[key];
+  const next: DemandAdjustment = { ...adjustment, byPattern };
+  if (Object.keys(byPattern).length === 0) delete next.byPattern;
+  return next;
+};
+
+export type DemandDistribution = Map<DemandPatternKey, number>;
+
+export function* demandDistributionSteps({
+  assets,
+  demands,
+  customerPointsLookup,
+}: Pick<
+  HydraulicModel,
+  "assets" | "demands" | "customerPointsLookup"
+>): Generator<void, DemandDistribution> {
+  const distribution: DemandDistribution = new Map();
+  const add = (baseDemand: number, patternId?: PatternId) => {
+    if (baseDemand === 0) return;
+    const key = demandPatternKey(patternId);
+    distribution.set(key, (distribution.get(key) ?? 0) + baseDemand);
+  };
+
+  for (const asset of assets.values()) {
+    if (asset.type !== "junction" || !asset.isActive) continue;
+    yield;
+    for (const demand of getJunctionDemands(demands, asset.id)) {
+      add(demand.baseDemand, demand.patternId);
+    }
+    for (const customerPoint of getActiveCustomerPoints(
+      customerPointsLookup,
+      assets,
+      asset.id,
+    )) {
+      yield;
+      for (const demand of getCustomerPointDemands(demands, customerPoint.id)) {
+        add(demand.baseDemand, demand.patternId);
+      }
+    }
+  }
+  return distribution;
+}
+
+export const computeDemandDistribution = (
+  model: Pick<HydraulicModel, "assets" | "demands" | "customerPointsLookup">,
+): DemandDistribution => {
+  const steps = demandDistributionSteps(model);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+};
+
+export const totalBaseDemand = (distribution: DemandDistribution) => {
+  let total = 0;
+  for (const base of distribution.values()) total += base;
+  return total;
+};
+
+export const totalScaledDemand = (
+  distribution: DemandDistribution,
+  adjustment: DemandAdjustment,
+) => {
+  let total = 0;
+  for (const [key, base] of distribution) {
+    total += base * patternFactor(adjustment, key);
+  }
+  return total;
+};
 
 export type DemandAdjustments = {
   adjustments: DemandAdjustment[];
@@ -85,5 +204,18 @@ export const areDemandAdjustmentListsEqual = (
       adjustment.id === b[i].id &&
       adjustment.label === b[i].label &&
       demandAdjustmentDefaultFactor(adjustment) ===
-        demandAdjustmentDefaultFactor(b[i]),
+        demandAdjustmentDefaultFactor(b[i]) &&
+      areRulesByPatternEqual(adjustment.byPattern, b[i].byPattern),
   );
+
+const areRulesByPatternEqual = (
+  a: PatternRules = {},
+  b: PatternRules = {},
+): boolean => {
+  const entries = Object.entries(a);
+  const other: Record<string, PatternRule | undefined> = b;
+  return (
+    entries.length === Object.keys(b).length &&
+    entries.every(([key, rule]) => other[key]?.factor === rule?.factor)
+  );
+};

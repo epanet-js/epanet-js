@@ -1,26 +1,37 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
   type DemandAdjustment,
   type DemandAdjustmentId,
+  type DemandDistribution,
   areDemandAdjustmentListsEqual,
+  demandDistributionSteps,
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
 } from "@epanet-js/hydraulic-model";
 import { BaseDialog } from "../../components/dialog";
+import { Loading } from "src/components/elements";
 import { useTranslate } from "src/hooks/use-translate";
 import { useIsEditionBlocked } from "src/hooks/use-is-edition-blocked";
 import { useUserTracking } from "src/infra/user-tracking";
-import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
+import { runSteps } from "src/infra/yield-to-main";
+import { isAbortError } from "src/infra/abort";
+import { captureError } from "src/infra/error-tracking";
+import {
+  demandAdjustmentsDerivedAtom,
+  stagingModelDerivedAtom,
+} from "src/state/derived-branch-state";
 import { useSaveDemandAdjustments } from "src/commands/demand-adjustments";
 import { VerticalResizer } from "../vertical-resizer";
 import { DialogActions, DialogActionsHandle } from "../dialog-actions-row";
 import { DemandAdjustmentSidebar } from "./demand-adjustment-sidebar";
+import { DemandAdjustmentEditor } from "./demand-adjustment-editor";
 
 export const DemandAdjustmentsDialog = () => {
   const translate = useTranslate();
   const demandAdjustments = useAtomValue(demandAdjustmentsDerivedAtom);
+  const hydraulicModel = useAtomValue(stagingModelDerivedAtom);
   const saveDemandAdjustments = useSaveDemandAdjustments();
   const isEditionBlocked = useIsEditionBlocked();
   const userTracking = useUserTracking();
@@ -32,6 +43,20 @@ export const DemandAdjustmentsDialog = () => {
   const [selectedId, setSelectedId] = useState<DemandAdjustmentId | null>(
     demandAdjustments.activeId,
   );
+
+  const [distribution, setDistribution] = useState<DemandDistribution | null>(
+    null,
+  );
+  useEffect(() => {
+    const controller = new AbortController();
+    runSteps(demandDistributionSteps(hydraulicModel), controller.signal)
+      .then(setDistribution)
+      .catch((error: unknown) => {
+        if (isAbortError(error)) return;
+        captureError(error instanceof Error ? error : new Error(String(error)));
+      });
+    return () => controller.abort();
+  }, [hydraulicModel]);
 
   const hasChanges = useMemo(
     () => !areDemandAdjustmentListsEqual(demandAdjustments.adjustments, draft),
@@ -66,6 +91,14 @@ export const DemandAdjustmentsDialog = () => {
     );
   }, []);
 
+  const handleChange = useCallback((changed: DemandAdjustment) => {
+    setDraft((prev) =>
+      prev.map((adjustment) =>
+        adjustment.id === changed.id ? changed : adjustment,
+      ),
+    );
+  }, []);
+
   const handleDelete = useCallback((id: DemandAdjustmentId) => {
     setDraft((prev) => prev.filter((adjustment) => adjustment.id !== id));
   }, []);
@@ -85,10 +118,10 @@ export const DemandAdjustmentsDialog = () => {
     [userTracking],
   );
 
-  const selected =
-    selectedId === BASE_DEMAND_ADJUSTMENT_ID
-      ? { label: baseLabel, isBase: true }
-      : draft.find((adjustment) => adjustment.id === selectedId);
+  const isBaseSelected = selectedId === BASE_DEMAND_ADJUSTMENT_ID;
+  const selected: DemandAdjustment | undefined = isBaseSelected
+    ? { id: BASE_DEMAND_ADJUSTMENT_ID, label: baseLabel }
+    : draft.find((adjustment) => adjustment.id === selectedId);
 
   return (
     <BaseDialog
@@ -128,11 +161,24 @@ export const DemandAdjustmentsDialog = () => {
         <div className="flex-1 flex flex-col min-h-0 w-full p-4 gap-2">
           {selected ? (
             <>
-              <h3 className="text-size-base font-semibold">{selected.label}</h3>
-              {"isBase" in selected && (
+              <h3 className="text-size-base font-semibold">
+                {translate("demandAdjustments.scaling")}
+              </h3>
+              {isBaseSelected && (
                 <p className="text-size-base text-subtle">
                   {translate("demandAdjustments.baseDescription")}
                 </p>
+              )}
+              {distribution ? (
+                <DemandAdjustmentEditor
+                  key={selected.id}
+                  distribution={distribution}
+                  adjustment={selected}
+                  readOnly={isBaseSelected || isEditionBlocked}
+                  onChange={handleChange}
+                />
+              ) : (
+                <Loading />
               )}
             </>
           ) : (

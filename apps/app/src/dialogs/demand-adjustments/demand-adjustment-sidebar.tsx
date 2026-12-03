@@ -120,19 +120,17 @@ export const DemandAdjustmentSidebar = ({
     }
   };
 
-  const duplicateAction: ItemAction = {
-    action: "duplicate",
-    label: translate("duplicate"),
-    icon: <DuplicateIcon size="sm" />,
-  };
-
   const itemActions: ItemAction[] = [
     {
       action: "rename",
       label: translate("rename"),
       icon: <RenameIcon size="sm" />,
     },
-    duplicateAction,
+    {
+      action: "duplicate",
+      label: translate("duplicate"),
+      icon: <DuplicateIcon size="sm" />,
+    },
     {
       action: "delete",
       label: translate("delete"),
@@ -172,7 +170,7 @@ export const DemandAdjustmentSidebar = ({
                 onSelect={() =>
                   handleSelectItem({ id: adjustment.id, section: SECTION })
                 }
-                actions={isBase ? [duplicateAction] : itemActions}
+                actions={isBase ? undefined : itemActions}
                 onAction={handleAction}
                 actionsLabel={moreActionsLabel}
                 editLabelMode={getEditMode(actionState, adjustment.id)}

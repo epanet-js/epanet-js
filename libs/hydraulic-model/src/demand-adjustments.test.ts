@@ -1,8 +1,19 @@
 import { describe, it, expect } from "vitest";
+import { AssetsMap } from "./assets-map";
+import { CustomerPoint } from "./customer-points";
+import { CustomerPointsLookup } from "./customer-points-lookup";
+import { Demand, createEmptyDemands } from "./demands";
+import { buildJunction } from "./test-helpers";
 import {
+  CONSTANT_PATTERN,
+  demandAdjustmentFactor,
+  computeDemandDistribution,
+  withDefaultFactor,
+  withPatternFactor,
   BASE_DEMAND_ADJUSTMENT_ID,
   type DemandAdjustment,
   type DemandAdjustments,
+  type DemandPatternKey,
   areDemandAdjustmentListsEqual,
   demandAdjustmentDefaultFactor,
   demandAdjustmentsFromMultiplier,
@@ -11,6 +22,9 @@ import {
   newDemandAdjustmentId,
   replaceDemandAdjustments,
 } from "./demand-adjustments";
+
+const RESIDENTIAL = 1;
+const LEAKAGE = 2;
 
 const maxDay: DemandAdjustment = {
   id: "max-day",
@@ -194,5 +208,214 @@ describe("areDemandAdjustmentListsEqual", () => {
     expect(areDemandAdjustmentListsEqual([maxDay], [maxDay, minNight])).toBe(
       false,
     );
+  });
+});
+
+describe("demandAdjustmentFactor", () => {
+  const minNightFactors: DemandAdjustment = {
+    ...minNight,
+    defaultFactor: 0.4,
+    byPattern: { [LEAKAGE]: { factor: 1 } },
+  };
+
+  it("uses the pattern's own factor", () => {
+    expect(demandAdjustmentFactor(minNightFactors, LEAKAGE)).toEqual(1);
+  });
+
+  it("falls back to the default factor for a pattern without its own", () => {
+    expect(demandAdjustmentFactor(minNightFactors, RESIDENTIAL)).toEqual(0.4);
+  });
+
+  it("falls back to the default factor for demands without a pattern", () => {
+    expect(demandAdjustmentFactor(minNightFactors)).toEqual(0.4);
+  });
+
+  it("uses the constant pattern factor for demands without a pattern", () => {
+    const adjustment = withPatternFactor(minNightFactors, CONSTANT_PATTERN, 2);
+
+    expect(demandAdjustmentFactor(adjustment)).toEqual(2);
+  });
+
+  it("is 1 when nothing is set", () => {
+    expect(demandAdjustmentFactor(minNight, RESIDENTIAL)).toEqual(1);
+  });
+
+  it("keeps an own factor of 0", () => {
+    const adjustment = withPatternFactor(minNightFactors, RESIDENTIAL, 0);
+
+    expect(demandAdjustmentFactor(adjustment, RESIDENTIAL)).toEqual(0);
+  });
+});
+
+describe("withDefaultFactor", () => {
+  it("sets the default factor", () => {
+    expect(withDefaultFactor(minNight, 0.4).defaultFactor).toEqual(0.4);
+  });
+
+  it("removes the default factor when cleared", () => {
+    expect(withDefaultFactor(maxDay, undefined)).toEqual({
+      id: maxDay.id,
+      label: maxDay.label,
+    });
+  });
+});
+
+describe("withPatternFactor", () => {
+  it("sets a pattern's own factor and keeps the others", () => {
+    const adjustment = withPatternFactor(
+      withPatternFactor(minNight, RESIDENTIAL, 1.8),
+      LEAKAGE,
+      1.2,
+    );
+
+    expect(adjustment.byPattern).toEqual({
+      [RESIDENTIAL]: { factor: 1.8 },
+      [LEAKAGE]: { factor: 1.2 },
+    });
+  });
+
+  it("removes a pattern's own factor when cleared", () => {
+    const adjustment = withPatternFactor(
+      withPatternFactor(
+        withPatternFactor(minNight, RESIDENTIAL, 1.8),
+        LEAKAGE,
+        1.2,
+      ),
+      RESIDENTIAL,
+      undefined,
+    );
+
+    expect(adjustment.byPattern).toEqual({ [LEAKAGE]: { factor: 1.2 } });
+  });
+
+  it("drops the factors when the last one is cleared", () => {
+    const adjustment = withPatternFactor(
+      withPatternFactor(minNight, RESIDENTIAL, 1.8),
+      RESIDENTIAL,
+      undefined,
+    );
+
+    expect(adjustment).toEqual(minNight);
+  });
+});
+
+describe("areDemandAdjustmentListsEqual with pattern factors", () => {
+  it("is false when a pattern factor changes", () => {
+    expect(
+      areDemandAdjustmentListsEqual(
+        [withPatternFactor(minNight, RESIDENTIAL, 1.8)],
+        [withPatternFactor(minNight, RESIDENTIAL, 1.5)],
+      ),
+    ).toBe(false);
+  });
+
+  it("is false when a pattern factor is added", () => {
+    expect(
+      areDemandAdjustmentListsEqual(
+        [minNight],
+        [withPatternFactor(minNight, RESIDENTIAL, 1.8)],
+      ),
+    ).toBe(false);
+  });
+
+  it("is true for the same pattern factors", () => {
+    expect(
+      areDemandAdjustmentListsEqual(
+        [withPatternFactor(minNight, RESIDENTIAL, 1.8)],
+        [withPatternFactor(minNight, RESIDENTIAL, 1.8)],
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("computeDemandDistribution", () => {
+  const IDS = { J1: 1, J2: 2, J3: 3, P1: 4, CP1: 5 } as const;
+
+  const buildModel = ({
+    junctionDemands,
+    customerDemands = [],
+    inactiveJunction = false,
+  }: {
+    junctionDemands: [number, Demand[]][];
+    customerDemands?: Demand[];
+    inactiveJunction?: boolean;
+  }) => {
+    const assets: AssetsMap = new Map();
+    assets.set(IDS.J1, buildJunction({ id: IDS.J1 }));
+    assets.set(IDS.J2, buildJunction({ id: IDS.J2 }));
+    assets.set(
+      IDS.J3,
+      buildJunction({ id: IDS.J3, isActive: !inactiveJunction }),
+    );
+
+    const customerPointsLookup = new CustomerPointsLookup();
+    const customerPoint = new CustomerPoint(IDS.CP1, [0, 0], { label: "CP1" });
+    customerPoint.connect({
+      pipeId: IDS.P1,
+      snapPoint: [0, 0],
+      junctionId: IDS.J1,
+    });
+    customerPointsLookup.addConnection(customerPoint);
+
+    const demands = createEmptyDemands();
+    junctionDemands.forEach(([id, list]) => demands.junctions.set(id, list));
+    demands.customerPoints.set(IDS.CP1, customerDemands);
+
+    return { assets, demands, customerPointsLookup };
+  };
+
+  it("sums junction base demands per pattern, with constant demands apart", () => {
+    const distribution = computeDemandDistribution(
+      buildModel({
+        junctionDemands: [
+          [
+            IDS.J1,
+            [
+              { baseDemand: 5, patternId: RESIDENTIAL },
+              { baseDemand: 0.4, patternId: LEAKAGE },
+            ],
+          ],
+          [
+            IDS.J2,
+            [{ baseDemand: 3, patternId: RESIDENTIAL }, { baseDemand: 2 }],
+          ],
+        ],
+      }),
+    );
+
+    expect(distribution).toEqual(
+      new Map<DemandPatternKey, number>([
+        [RESIDENTIAL, 8],
+        [LEAKAGE, 0.4],
+        [CONSTANT_PATTERN, 2],
+      ]),
+    );
+  });
+
+  it("adds the demands of connected customer points", () => {
+    const distribution = computeDemandDistribution(
+      buildModel({
+        junctionDemands: [
+          [IDS.J1, [{ baseDemand: 5, patternId: RESIDENTIAL }]],
+        ],
+        customerDemands: [{ baseDemand: 1.5, patternId: RESIDENTIAL }],
+      }),
+    );
+
+    expect(distribution.get(RESIDENTIAL)).toEqual(6.5);
+  });
+
+  it("skips inactive junctions and zero demands", () => {
+    const distribution = computeDemandDistribution(
+      buildModel({
+        junctionDemands: [
+          [IDS.J2, [{ baseDemand: 0, patternId: LEAKAGE }]],
+          [IDS.J3, [{ baseDemand: 7, patternId: RESIDENTIAL }]],
+        ],
+        inactiveJunction: true,
+      }),
+    );
+
+    expect(distribution.size).toEqual(0);
   });
 });

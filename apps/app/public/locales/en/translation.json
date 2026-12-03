@@ -2026,7 +2026,15 @@
     "baseDescription": "Base runs the model's demands as they are.",
     "addDemandAdjustment": "Add demand adjustment",
     "demandAdjustmentName": "Demand adjustment name",
-    "noSelection": "Select a demand adjustment to view its details."
+    "noSelection": "Select a demand adjustment to view its details.",
+    "scaling": "Demand scaling",
+    "patternColumn": "Pattern",
+    "baseColumn": "Base",
+    "factorColumn": "Factor",
+    "scaledColumn": "Scaled",
+    "fallbackFactor": "Fallback factor",
+    "total": "Total",
+    "noDemands": "This model has no demands to scale."
   },
   "curves": {
     "title": "Curves",

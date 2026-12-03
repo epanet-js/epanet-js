@@ -1,3 +1,5 @@
+import { throwIfAborted } from "./abort";
+
 export const yieldToMain = (): Promise<void> => {
   const scheduler = (globalThis as Record<string, unknown>)["scheduler"] as
     | {
@@ -34,4 +36,19 @@ export const createTimeSlicer = (
       sliceStart = performance.now();
     }
   };
+};
+
+export const runSteps = async <T>(
+  steps: Generator<void, T>,
+  signal?: AbortSignal,
+): Promise<T> => {
+  throwIfAborted(signal);
+  const yieldIfSliceElapsed = createTimeSlicer();
+  let step = steps.next();
+  while (!step.done) {
+    await yieldIfSliceElapsed();
+    throwIfAborted(signal);
+    step = steps.next();
+  }
+  return step.value;
 };
