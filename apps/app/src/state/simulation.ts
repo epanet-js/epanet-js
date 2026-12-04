@@ -41,3 +41,18 @@ export type SimulationState =
 export const initialSimulationState: SimulationIdle = {
   status: "idle",
 };
+
+export type SimulationInputVersions = {
+  modelVersion: string;
+  settingsVersion: string;
+  demandAdjustmentVersion: string | undefined;
+};
+
+export const isSimulationOutdated = (
+  simulation: SimulationState,
+  current: SimulationInputVersions,
+): boolean =>
+  "modelVersion" in simulation &&
+  (simulation.modelVersion !== current.modelVersion ||
+    simulation.settingsVersion !== current.settingsVersion ||
+    simulation.demandAdjustmentVersion !== current.demandAdjustmentVersion);

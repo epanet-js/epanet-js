@@ -72,6 +72,7 @@ import {
 import { selectionAtom } from "src/state/selection";
 import {
   isScriptSimulatingAtom,
+  isSimulationOutdated,
   simulationStepAtom,
   type SimulationRunLocation,
 } from "src/state/simulation";
@@ -531,14 +532,13 @@ const lastResultsOf = (
   return {
     status: simulation.status,
     report: simulation.report,
-    isStale:
-      simulation.modelVersion !== get(stagingModelDerivedAtom).version ||
-      simulation.settingsVersion !==
-        get(simulationSettingsDerivedAtom).version ||
-      simulation.demandAdjustmentVersion !==
-        (isDemandScalingOn
-          ? activeDemandAdjustment(get(demandAdjustmentsDerivedAtom))?.version
-          : undefined),
+    isStale: isSimulationOutdated(simulation, {
+      modelVersion: get(stagingModelDerivedAtom).version,
+      settingsVersion: get(simulationSettingsDerivedAtom).version,
+      demandAdjustmentVersion: isDemandScalingOn
+        ? activeDemandAdjustment(get(demandAdjustmentsDerivedAtom))?.version
+        : undefined,
+    }),
     currentStep: get(simulationStepAtom) ?? 0,
     location: simulation.runLocation ?? null,
   };
