@@ -1,6 +1,7 @@
 import type {
   AssetId,
   CustomerPointId,
+  DemandAdjustments,
   HeadlossFormula,
   ModelFactories,
   PatternId,
@@ -179,6 +180,7 @@ export type Scripting = {
       simulationSettings: SimulationSettings;
       projection: Projection;
       isInpBufferOn: boolean;
+      demandAdjustments?: DemandAdjustments;
     };
     lastResults: ScriptLastResults | null;
     hasScenarios: boolean;

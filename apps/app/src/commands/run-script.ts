@@ -29,7 +29,11 @@ import { useCreateSelectionSet } from "src/commands/selection-sets";
 import { useBookmarksTransaction } from "src/hooks/persistence/use-bookmarks-transaction";
 import { newBookmark, setPath } from "src/lib/collections";
 import { USelection, type Sel } from "src/selection";
-import { type Zones, activeDemandAdjustment } from "@epanet-js/hydraulic-model";
+import {
+  type DemandAdjustments,
+  type Zones,
+  activeDemandAdjustment,
+} from "@epanet-js/hydraulic-model";
 import {
   chooseUnitSystem,
   defaultAccuracy,
@@ -212,6 +216,7 @@ export const useRunScript = () => {
         hasEdits: boolean;
         modelVersion: string;
         simulationSettings: SimulationSettings;
+        demandAdjustmentVersion: string | undefined;
       },
     ): Promise<boolean> => {
       const isCurrent =
@@ -220,6 +225,9 @@ export const useRunScript = () => {
           store.get(stagingModelDerivedAtom).version === script.modelVersion) &&
         store.get(simulationSettingsDerivedAtom).version ===
           script.simulationSettings.version &&
+        activeDemandAdjustmentVersionOf(
+          currentDemandAdjustmentsOf(store.get, isDemandScalingOn),
+        ) === script.demandAdjustmentVersion &&
         store.get(worktreeAtom).activeBranchId === run.location.scenarioKey &&
         store.get(simulationDerivedAtom).status !== "running";
       if (isCurrent) {
@@ -229,6 +237,7 @@ export const useRunScript = () => {
             ...run,
             modelVersion: store.get(stagingModelDerivedAtom).version,
             simulationSettings: script.simulationSettings,
+            demandAdjustmentVersion: script.demandAdjustmentVersion,
             previousReader:
               "epsResultsReader" in previous
                 ? previous.epsResultsReader
@@ -246,7 +255,7 @@ export const useRunScript = () => {
         .catch(() => {});
       return false;
     },
-    [store, recordSimulationRun],
+    [store, recordSimulationRun, isDemandScalingOn],
   );
 
   return useCallback(
@@ -315,6 +324,10 @@ export const useRunScript = () => {
 
       const model = store.get(stagingModelDerivedAtom);
       const simulationSettings = store.get(simulationSettingsDerivedAtom);
+      const demandAdjustments = currentDemandAdjustmentsOf(
+        store.get,
+        isDemandScalingOn,
+      );
       const scriptRuns = new Map<string, ScriptSimulationRecord>();
       const handle = scripting.startScriptRun({
         source,
@@ -339,6 +352,7 @@ export const useRunScript = () => {
           simulationSettings,
           projection: store.get(projectSettingsAtom).projection,
           isInpBufferOn,
+          demandAdjustments,
         },
         lastResults: lastResultsOf(store.get, isDemandScalingOn),
         hasScenarios: store.get(hasScenariosAtom),
@@ -390,6 +404,8 @@ export const useRunScript = () => {
             hasEdits: outcome.status === "success" && outcome.edits !== null,
             modelVersion: model.version,
             simulationSettings,
+            demandAdjustmentVersion:
+              activeDemandAdjustmentVersionOf(demandAdjustments),
           }).then((isKept) =>
             addLine(
               isKept
@@ -521,6 +537,17 @@ const selectedTargets = (selection: Sel): ScriptTargets => ({
   customerPointIds: [...USelection.getCustomerPointIds(selection)],
 });
 
+const currentDemandAdjustmentsOf = (
+  get: Getter,
+  isDemandScalingOn: boolean,
+): DemandAdjustments | undefined =>
+  isDemandScalingOn ? get(demandAdjustmentsDerivedAtom) : undefined;
+
+const activeDemandAdjustmentVersionOf = (
+  demandAdjustments: DemandAdjustments | undefined,
+): string | undefined =>
+  demandAdjustments && activeDemandAdjustment(demandAdjustments)?.version;
+
 const lastResultsOf = (
   get: Getter,
   isDemandScalingOn: boolean,
@@ -535,9 +562,9 @@ const lastResultsOf = (
     isStale: isSimulationOutdated(simulation, {
       modelVersion: get(stagingModelDerivedAtom).version,
       settingsVersion: get(simulationSettingsDerivedAtom).version,
-      demandAdjustmentVersion: isDemandScalingOn
-        ? activeDemandAdjustment(get(demandAdjustmentsDerivedAtom))?.version
-        : undefined,
+      demandAdjustmentVersion: activeDemandAdjustmentVersionOf(
+        currentDemandAdjustmentsOf(get, isDemandScalingOn),
+      ),
     }),
     currentStep: get(simulationStepAtom) ?? 0,
     location: simulation.runLocation ?? null,
