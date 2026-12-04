@@ -40,6 +40,7 @@ export const issueCodes = [
   "zoneGeometryUnreadable",
   "selectionSetMembersUnreadable",
   "selectionSetGroupUnreadable",
+  "selectionSetCustomerPointsUnsupported",
   "unitSystemMissing",
   "unitSystemUnsupported",
   "coordinateSystemMissing",

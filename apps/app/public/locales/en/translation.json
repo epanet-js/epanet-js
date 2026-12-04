@@ -86,6 +86,8 @@
       "selectionSetMembersUnreadable_other": "{{count}} Selection sets reference assets not found in the model, so they were not imported",
       "selectionSetGroupUnreadable_one": "1 Selection set folder could not be placed in the folder tree, so its contents were imported at the top level",
       "selectionSetGroupUnreadable_other": "{{count}} Selection set folders could not be placed in the folder tree, so their contents were imported at the top level",
+      "selectionSetCustomerPointsUnsupported_one": "1 Selection set includes customer points, which were not added to the set",
+      "selectionSetCustomerPointsUnsupported_other": "{{count}} Selection sets include customer points, which were not added to the sets",
       "sourceUnreadable": "The file could not be read. It may be corrupted, or in a format we do not read yet.",
       "sourceEmpty": "The file has nothing we can import.",
       "sourceFilesIncomplete": "Some of the files this source needs are missing. Add them and try again.",
