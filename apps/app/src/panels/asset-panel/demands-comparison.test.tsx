@@ -43,6 +43,7 @@ const INDUSTRIAL = 2;
 
 const MIN_NIGHT: DemandAdjustment = {
   id: "min-night",
+  version: "min-night-v1",
   label: "Min night",
   defaultFactor: 0.5,
 };

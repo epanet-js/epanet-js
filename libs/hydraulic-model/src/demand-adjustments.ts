@@ -20,6 +20,7 @@ export type PatternRules = Partial<Record<DemandPatternKey, PatternRule>>;
 
 export type DemandAdjustment = {
   id: DemandAdjustmentId;
+  version: string;
   label: string;
   defaultFactor?: number;
   byPattern?: PatternRules;
@@ -155,10 +156,17 @@ export type DemandAdjustments = {
 
 export const BASE_DEMAND_ADJUSTMENT_ID: DemandAdjustmentId = "base";
 
+export const baseDemandAdjustment = (label: string): DemandAdjustment => ({
+  id: BASE_DEMAND_ADJUSTMENT_ID,
+  version: BASE_DEMAND_ADJUSTMENT_ID,
+  label,
+});
+
 const MULTIPLIER_ADJUSTMENT_ID: DemandAdjustmentId = "multiplier";
 
 export const demandAdjustmentsFromMultiplier = (
   globalDemandMultiplier: number,
+  version: string,
 ): DemandAdjustments => {
   if (globalDemandMultiplier === 1) {
     return { adjustments: [], activeId: BASE_DEMAND_ADJUSTMENT_ID };
@@ -167,6 +175,7 @@ export const demandAdjustmentsFromMultiplier = (
     adjustments: [
       {
         id: MULTIPLIER_ADJUSTMENT_ID,
+        version,
         label: `×${globalDemandMultiplier}`,
         defaultFactor: globalDemandMultiplier,
       },
@@ -193,17 +202,25 @@ export const isDemandAdjustmentAvailable = (
   id === BASE_DEMAND_ADJUSTMENT_ID ||
   findDemandAdjustment(demandAdjustments, id) !== undefined;
 
-export const replaceDemandAdjustments = (
+export const buildUpdatedDemandAdjustments = (
   demandAdjustments: DemandAdjustments,
   adjustments: DemandAdjustment[],
 ): DemandAdjustments => {
-  const next = { adjustments, activeId: demandAdjustments.activeId };
+  const versioned = adjustments.map((adjustment) => {
+    const previous = findDemandAdjustment(demandAdjustments, adjustment.id);
+    return previous && areDemandFactorsEqual(previous, adjustment)
+      ? { ...adjustment, version: previous.version }
+      : { ...adjustment, version: newDemandAdjustmentVersion() };
+  });
+  const next = { adjustments: versioned, activeId: demandAdjustments.activeId };
   return isDemandAdjustmentAvailable(next, next.activeId)
     ? next
-    : { adjustments, activeId: BASE_DEMAND_ADJUSTMENT_ID };
+    : { adjustments: versioned, activeId: BASE_DEMAND_ADJUSTMENT_ID };
 };
 
 export const newDemandAdjustmentId = (): DemandAdjustmentId => nanoid();
+
+export const newDemandAdjustmentVersion = (): string => nanoid();
 
 export const isDemandAdjustmentLabelAvailable = (
   adjustments: DemandAdjustment[],
@@ -231,10 +248,17 @@ export const areDemandAdjustmentListsEqual = (
     (adjustment, i) =>
       adjustment.id === b[i].id &&
       adjustment.label === b[i].label &&
-      demandAdjustmentDefaultFactor(adjustment) ===
-        demandAdjustmentDefaultFactor(b[i]) &&
-      areRulesByPatternEqual(adjustment.byPattern, b[i].byPattern),
+      areDemandFactorsEqual(adjustment, b[i]),
   );
+
+export const areDemandFactorsEqual = (
+  a: DemandAdjustment | undefined,
+  b: DemandAdjustment | undefined,
+): boolean =>
+  a === undefined || b === undefined
+    ? a === b
+    : demandAdjustmentDefaultFactor(a) === demandAdjustmentDefaultFactor(b) &&
+      areRulesByPatternEqual(a.byPattern, b.byPattern);
 
 const areRulesByPatternEqual = (
   a: PatternRules = {},

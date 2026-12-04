@@ -73,7 +73,12 @@ describe("cpAccessor with a demand adjustment", () => {
     const ctx = {
       model,
       units,
-      demandAdjustment: { id: "half", label: "Half", defaultFactor: 0.5 },
+      demandAdjustment: {
+        id: "half",
+        version: "half-v1",
+        label: "Half",
+        defaultFactor: 0.5,
+      },
     };
 
     expect(cpAccessor("baseDemand", ctx)(row)).toBe(2.5);

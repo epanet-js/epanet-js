@@ -124,6 +124,7 @@ describe("assetAccessor with a demand adjustment", () => {
 
   const DOUBLE_RESIDENTIAL: DemandAdjustment = {
     id: "double-residential",
+    version: "double-residential-v1",
     label: "Double residential",
     defaultFactor: 0.5,
     byPattern: { [RESIDENTIAL]: { factor: 2 } },

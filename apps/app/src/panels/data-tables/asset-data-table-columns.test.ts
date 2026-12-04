@@ -249,6 +249,7 @@ describe("pipe roughness default (inferred from the pipe library)", () => {
 describe("demand columns with a demand adjustment", () => {
   const HALF: DemandAdjustment = {
     id: "half",
+    version: "half-v1",
     label: "Half",
     defaultFactor: 0.5,
   };

@@ -1,9 +1,11 @@
 import { projectSettingsAtom } from "src/state/project-settings";
 import { inpFileInfoAtom, projectFileInfoAtom } from "src/state/file-system";
 import {
+  demandAdjustmentsDerivedAtom,
   stagingModelDerivedAtom,
   simulationSettingsDerivedAtom,
 } from "src/state/derived-branch-state";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { isDemoNetworkAtom } from "src/state/file-system";
 import { ExportOptions } from "src/types/export";
 import { useAtomCallback } from "jotai/utils";
@@ -29,6 +31,7 @@ export const useSaveInp = () => {
   const { addRecent } = useRecentFiles();
   const userTracking = useUserTracking();
   const map = useContext(MapContext);
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
 
   const saveInp = useAtomCallback(
     useCallback(
@@ -60,6 +63,9 @@ export const useSaveInp = () => {
             simulationSettings,
             units: projectSettings.units,
             headlossFormula: projectSettings.headlossFormula,
+            demandAdjustments: isDemandScalingOn
+              ? get(demandAdjustmentsDerivedAtom)
+              : undefined,
           };
 
           const lsxRequirements = getLsxRequirements(hydraulicModel);
@@ -185,7 +191,7 @@ export const useSaveInp = () => {
           return false;
         }
       },
-      [userTracking, translate, map, addRecent],
+      [userTracking, translate, map, addRecent, isDemandScalingOn],
     ),
   );
 

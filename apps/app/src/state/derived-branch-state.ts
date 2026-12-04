@@ -187,12 +187,15 @@ export const simulationSettingsDerivedAtom = atom(
 
 const demandAdjustmentsOf = (
   state: BranchState | UnloadedBranchState | undefined,
-): DemandAdjustments =>
-  state?.demandAdjustments ??
-  demandAdjustmentsFromMultiplier(
-    (state?.simulationSettings ?? defaultSimulationSettings)
-      .globalDemandMultiplier,
+): DemandAdjustments => {
+  if (state?.demandAdjustments) return state.demandAdjustments;
+  const simulationSettings =
+    state?.simulationSettings ?? defaultSimulationSettings;
+  return demandAdjustmentsFromMultiplier(
+    simulationSettings.globalDemandMultiplier,
+    simulationSettings.version,
   );
+};
 
 export const baseDemandAdjustmentsDerivedAtom = atom(
   (get): DemandAdjustments => {

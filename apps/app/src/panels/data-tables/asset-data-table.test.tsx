@@ -179,7 +179,12 @@ describe("AssetDataTable", () => {
       .aJunctionDemand(1, [{ baseDemand: 10 }])
       .build();
     const store = setInitialState({ hydraulicModel });
-    const half = { id: "half", label: "Half", defaultFactor: 0.5 };
+    const half = {
+      id: "half",
+      version: "half-v1",
+      label: "Half",
+      defaultFactor: 0.5,
+    };
 
     renderTable(store);
     expect(await screen.findByDisplayValue("J1")).toBeInTheDocument();

@@ -20,18 +20,25 @@ import {
   isDemandAdjustmentAvailable,
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
-  replaceDemandAdjustments,
+  buildUpdatedDemandAdjustments,
+  areDemandFactorsEqual,
 } from "./demand-adjustments";
 
 const RESIDENTIAL = 1;
 const LEAKAGE = 2;
+const VERSION = "v1";
 
 const maxDay: DemandAdjustment = {
   id: "max-day",
+  version: "max-day-v1",
   label: "Max day",
   defaultFactor: 1.5,
 };
-const minNight: DemandAdjustment = { id: "min-night", label: "Min night" };
+const minNight: DemandAdjustment = {
+  id: "min-night",
+  version: "min-night-v1",
+  label: "Min night",
+};
 
 describe("demandAdjustmentDefaultFactor", () => {
   it("returns the stored factor", () => {
@@ -45,19 +52,23 @@ describe("demandAdjustmentDefaultFactor", () => {
 
 describe("demandAdjustmentsFromMultiplier", () => {
   it("has no adjustments and Base active for a multiplier of 1", () => {
-    expect(demandAdjustmentsFromMultiplier(1)).toEqual({
+    expect(demandAdjustmentsFromMultiplier(1, VERSION)).toEqual({
       adjustments: [],
       activeId: BASE_DEMAND_ADJUSTMENT_ID,
     });
   });
 
   it("creates an active adjustment named after the multiplier", () => {
-    const { adjustments, activeId } = demandAdjustmentsFromMultiplier(0.9);
+    const { adjustments, activeId } = demandAdjustmentsFromMultiplier(
+      0.9,
+      VERSION,
+    );
 
     expect(adjustments).toHaveLength(1);
     expect(adjustments[0].label).toEqual("×0.9");
     expect(adjustments[0].defaultFactor).toEqual(0.9);
     expect(activeId).toEqual(adjustments[0].id);
+    expect(adjustments[0].version).toEqual(VERSION);
   });
 });
 
@@ -86,20 +97,32 @@ describe("isDemandAdjustmentAvailable", () => {
   });
 });
 
-describe("replaceDemandAdjustments", () => {
+describe("buildUpdatedDemandAdjustments", () => {
   it("keeps the active adjustment when it is still listed", () => {
-    const current = { adjustments: [maxDay], activeId: maxDay.id };
-
-    expect(replaceDemandAdjustments(current, [maxDay, minNight])).toEqual({
-      adjustments: [maxDay, minNight],
+    const current = {
+      adjustments: [maxDay],
       activeId: maxDay.id,
-    });
+    };
+
+    const { adjustments, activeId } = buildUpdatedDemandAdjustments(current, [
+      maxDay,
+      minNight,
+    ]);
+
+    expect(adjustments.map((adjustment) => adjustment.id)).toEqual([
+      maxDay.id,
+      minNight.id,
+    ]);
+    expect(activeId).toEqual(maxDay.id);
   });
 
   it("falls back to Base when the active adjustment was removed", () => {
-    const current = { adjustments: [maxDay, minNight], activeId: maxDay.id };
+    const current = {
+      adjustments: [maxDay, minNight],
+      activeId: maxDay.id,
+    };
 
-    expect(replaceDemandAdjustments(current, [minNight])).toEqual({
+    expect(buildUpdatedDemandAdjustments(current, [minNight])).toEqual({
       adjustments: [minNight],
       activeId: BASE_DEMAND_ADJUSTMENT_ID,
     });
@@ -111,9 +134,86 @@ describe("replaceDemandAdjustments", () => {
       activeId: BASE_DEMAND_ADJUSTMENT_ID,
     };
 
-    expect(replaceDemandAdjustments(current, []).activeId).toEqual(
+    expect(buildUpdatedDemandAdjustments(current, []).activeId).toEqual(
       BASE_DEMAND_ADJUSTMENT_ID,
     );
+  });
+});
+
+describe("buildUpdatedDemandAdjustments versions", () => {
+  const current = { adjustments: [maxDay, minNight], activeId: maxDay.id };
+
+  it("keeps the version of an adjustment whose factors did not change", () => {
+    const renamed = { ...maxDay, label: "Peak day" };
+
+    const { adjustments } = buildUpdatedDemandAdjustments(current, [
+      renamed,
+      minNight,
+    ]);
+
+    expect(adjustments[0].version).toEqual(maxDay.version);
+  });
+
+  it("gives a new version to an adjustment whose factors changed", () => {
+    const { adjustments } = buildUpdatedDemandAdjustments(current, [
+      withPatternFactor(maxDay, RESIDENTIAL, 2),
+      minNight,
+    ]);
+
+    expect(adjustments[0].version).not.toEqual(maxDay.version);
+    expect(adjustments[1].version).toEqual(minNight.version);
+  });
+
+  it("gives a new adjustment a fresh version", () => {
+    const added: DemandAdjustment = {
+      id: "added",
+      version: "added-draft",
+      label: "Added",
+    };
+
+    const { adjustments } = buildUpdatedDemandAdjustments(current, [
+      maxDay,
+      minNight,
+      added,
+    ]);
+
+    expect(adjustments[2].version).not.toEqual("added-draft");
+  });
+
+  it("does not share a version between an edited duplicate and its source", () => {
+    const duplicate = withPatternFactor(
+      { ...maxDay, id: "max-day-copy", label: "Max day copy" },
+      RESIDENTIAL,
+      2,
+    );
+
+    const { adjustments } = buildUpdatedDemandAdjustments(current, [
+      maxDay,
+      minNight,
+      duplicate,
+    ]);
+
+    expect(adjustments[0].version).toEqual(maxDay.version);
+    expect(adjustments[2].version).not.toEqual(maxDay.version);
+  });
+});
+
+describe("areDemandFactorsEqual", () => {
+  it("is true for adjustments with the same factors and different labels", () => {
+    expect(
+      areDemandFactorsEqual(maxDay, { ...maxDay, id: "other", label: "Other" }),
+    ).toBe(true);
+  });
+
+  it("is false when a pattern factor differs", () => {
+    expect(
+      areDemandFactorsEqual(maxDay, withPatternFactor(maxDay, LEAKAGE, 0)),
+    ).toBe(false);
+  });
+
+  it("treats Base as equal only to Base", () => {
+    expect(areDemandFactorsEqual(undefined, undefined)).toBe(true);
+    expect(areDemandFactorsEqual(undefined, minNight)).toBe(false);
   });
 });
 
@@ -255,6 +355,7 @@ describe("withDefaultFactor", () => {
   it("removes the default factor when cleared", () => {
     expect(withDefaultFactor(maxDay, undefined)).toEqual({
       id: maxDay.id,
+      version: maxDay.version,
       label: maxDay.label,
     });
   });

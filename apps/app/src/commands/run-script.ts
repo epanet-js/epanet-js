@@ -29,7 +29,7 @@ import { useCreateSelectionSet } from "src/commands/selection-sets";
 import { useBookmarksTransaction } from "src/hooks/persistence/use-bookmarks-transaction";
 import { newBookmark, setPath } from "src/lib/collections";
 import { USelection, type Sel } from "src/selection";
-import type { Zones } from "@epanet-js/hydraulic-model";
+import { type Zones, activeDemandAdjustment } from "@epanet-js/hydraulic-model";
 import {
   chooseUnitSystem,
   defaultAccuracy,
@@ -53,6 +53,7 @@ import {
   projectFileInfoAtom,
 } from "src/state/file-system";
 import {
+  demandAdjustmentsDerivedAtom,
   simulationDerivedAtom,
   simulationSettingsDerivedAtom,
   simulationSourceIdDerivedAtom,
@@ -103,6 +104,7 @@ export const useRunScript = () => {
   );
   const { candidate } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const { transact } = useModelTransaction();
   const editionBlock = useEditionBlock();
   const editionBlockRef = useRef(editionBlock);
@@ -337,7 +339,7 @@ export const useRunScript = () => {
           projection: store.get(projectSettingsAtom).projection,
           isInpBufferOn,
         },
-        lastResults: lastResultsOf(store.get),
+        lastResults: lastResultsOf(store.get, isDemandScalingOn),
         hasScenarios: store.get(hasScenariosAtom),
         isDeleteZoneOn,
         candidate,
@@ -437,6 +439,7 @@ export const useRunScript = () => {
       candidate,
       fetchElevations,
       isInpBufferOn,
+      isDemandScalingOn,
       showScriptOutput,
       keepScriptRun,
     ],
@@ -517,7 +520,10 @@ const selectedTargets = (selection: Sel): ScriptTargets => ({
   customerPointIds: [...USelection.getCustomerPointIds(selection)],
 });
 
-const lastResultsOf = (get: Getter): ScriptLastResults | null => {
+const lastResultsOf = (
+  get: Getter,
+  isDemandScalingOn: boolean,
+): ScriptLastResults | null => {
   const simulation = get(simulationDerivedAtom);
   if (simulation.status === "idle" || simulation.status === "running") {
     return null;
@@ -527,7 +533,12 @@ const lastResultsOf = (get: Getter): ScriptLastResults | null => {
     report: simulation.report,
     isStale:
       simulation.modelVersion !== get(stagingModelDerivedAtom).version ||
-      simulation.settingsVersion !== get(simulationSettingsDerivedAtom).version,
+      simulation.settingsVersion !==
+        get(simulationSettingsDerivedAtom).version ||
+      simulation.demandAdjustmentVersion !==
+        (isDemandScalingOn
+          ? activeDemandAdjustment(get(demandAdjustmentsDerivedAtom))?.version
+          : undefined),
     currentStep: get(simulationStepAtom) ?? 0,
     location: simulation.runLocation ?? null,
   };

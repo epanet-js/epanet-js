@@ -17,6 +17,7 @@ type ExecutionResult = {
   report: string;
   modelVersion: string;
   settingsVersion: string;
+  demandAdjustmentVersion?: string;
   epsResultsReader?: EPSResultsReader;
   runLocation?: SimulationRunLocation;
 };

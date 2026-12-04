@@ -19,6 +19,7 @@ import { HydraulicModel } from "src/hydraulic-model";
 import { ScenarioSwitcher } from "./scenario-switcher";
 import { DemandAdjustmentSwitcher } from "./demand-adjustment-switcher";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 
 import {
   ErrorIcon,
@@ -162,17 +163,24 @@ const CollapsedPopover = ({
 };
 
 const isOutdated = (
-  simulation: { modelVersion: string; settingsVersion: string },
+  simulation: {
+    modelVersion: string;
+    settingsVersion: string;
+    demandAdjustmentVersion?: string;
+  },
   hydraulicModel: HydraulicModel,
   settingsVersion: string,
+  demandAdjustmentVersion: string | undefined,
 ) =>
   hydraulicModel.version !== simulation.modelVersion ||
-  settingsVersion !== simulation.settingsVersion;
+  settingsVersion !== simulation.settingsVersion ||
+  demandAdjustmentVersion !== simulation.demandAdjustmentVersion;
 
 const buildSimulationStatusStyles = (
   simulation: SimulationState,
   hydraulicModel: HydraulicModel,
   settingsVersion: string,
+  demandAdjustmentVersion: string | undefined,
   translate: (key: string, ...variables: string[]) => string,
 ) => {
   switch (simulation.status) {
@@ -189,7 +197,14 @@ const buildSimulationStatusStyles = (
         text: translate("simulationRunning"),
       };
     case "success":
-      if (isOutdated(simulation, hydraulicModel, settingsVersion)) {
+      if (
+        isOutdated(
+          simulation,
+          hydraulicModel,
+          settingsVersion,
+          demandAdjustmentVersion,
+        )
+      ) {
         return {
           Icon: OutdatedSimulationIcon,
           colorClass: "text-warning",
@@ -203,7 +218,14 @@ const buildSimulationStatusStyles = (
         text: translate("simulationSuccess"),
       };
     case "failure":
-      if (isOutdated(simulation, hydraulicModel, settingsVersion)) {
+      if (
+        isOutdated(
+          simulation,
+          hydraulicModel,
+          settingsVersion,
+          demandAdjustmentVersion,
+        )
+      ) {
         return {
           Icon: OutdatedSimulationIcon,
           colorClass: "text-warning",
@@ -217,7 +239,14 @@ const buildSimulationStatusStyles = (
         text: translate("simulationFailure"),
       };
     case "warning":
-      if (isOutdated(simulation, hydraulicModel, settingsVersion)) {
+      if (
+        isOutdated(
+          simulation,
+          hydraulicModel,
+          settingsVersion,
+          demandAdjustmentVersion,
+        )
+      ) {
         return {
           Icon: OutdatedSimulationIcon,
           colorClass: "text-warning",
@@ -244,11 +273,13 @@ export const SimulationStatusText = () => {
   const simulation = useAtomValue(simulationDerivedAtom);
   const hydraulicModel = useAtomValue(stagingModelDerivedAtom);
   const simulationSettings = useAtomValue(simulationSettingsDerivedAtom);
+  const demandAdjustmentVersion = useActiveDemandAdjustment()?.version;
 
   const { Icon, colorClass, text } = buildSimulationStatusStyles(
     simulation,
     hydraulicModel,
     simulationSettings.version,
+    demandAdjustmentVersion,
     translate,
   );
 

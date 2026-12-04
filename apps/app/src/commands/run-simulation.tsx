@@ -6,7 +6,9 @@ import {
   buildSimulationInpBytes,
 } from "src/simulation/build-inp";
 import { dialogAtom } from "src/state/dialog";
+import { activeDemandAdjustment } from "@epanet-js/hydraulic-model";
 import {
+  demandAdjustmentsDerivedAtom,
   stagingModelDerivedAtom,
   simulationDerivedAtom,
   simulationSettingsDerivedAtom,
@@ -50,6 +52,7 @@ export const useRunSimulation = () => {
   const isCheckingRef = useRef(false);
   const recordSimulationRun = useRecordSimulationRun();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
 
   const runSimulation = useAtomCallback(
     useCallback(
@@ -69,6 +72,9 @@ export const useRunSimulation = () => {
         const simulationSettings = get(simulationSettingsDerivedAtom);
         const worktree = get(worktreeAtom);
         const projectSettings = get(projectSettingsAtom);
+        const demandAdjustments = isDemandScalingOn
+          ? get(demandAdjustmentsDerivedAtom)
+          : undefined;
 
         const run = async () => {
           if (get(isScriptSimulatingAtom)) {
@@ -83,6 +89,7 @@ export const useRunSimulation = () => {
             simulationSettings,
             units: projectSettings.units,
             headlossFormula: projectSettings.headlossFormula,
+            demandAdjustments,
           };
           const inp = isInpBufferOn
             ? buildSimulationInpBytes(hydraulicModel, inpOptions)
@@ -135,6 +142,9 @@ export const useRunSimulation = () => {
             location: { appId, scenarioKey, runId },
             modelVersion: hydraulicModel.version,
             simulationSettings,
+            demandAdjustmentVersion:
+              demandAdjustments &&
+              activeDemandAdjustment(demandAdjustments)?.version,
             previousReader,
             previousSourceId,
           });
@@ -304,6 +314,7 @@ export const useRunSimulation = () => {
         ensureFresh,
         recordSimulationRun,
         isInpBufferOn,
+        isDemandScalingOn,
       ],
     ),
   );

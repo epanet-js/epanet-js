@@ -8,7 +8,12 @@ import {
   buildSimulationInpBytes,
   getLsxRequirements,
 } from "./build-inp";
-import { FlowModulatingValveControl } from "@epanet-js/hydraulic-model";
+import {
+  BASE_DEMAND_ADJUSTMENT_ID,
+  type DemandAdjustment,
+  type DemandAdjustments,
+  FlowModulatingValveControl,
+} from "@epanet-js/hydraulic-model";
 import { presets } from "@epanet-js/project-settings";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
 
@@ -3197,5 +3202,140 @@ THEN LINK {{0}} STATUS IS OPEN`,
     expect(new TextDecoder().decode(bytes)).toEqual(
       buildSimulationInp(hydraulicModel, options),
     );
+  });
+});
+
+describe("build inp with demand adjustments", () => {
+  const IDS = { J1: 1, J2: 2, P1: 3, CP1: 4, CP2: 5, RESIDENTIAL: 100 };
+
+  const DOUBLE_RESIDENTIAL: DemandAdjustment = {
+    id: "double-residential",
+    version: "double-residential-v1",
+    label: "Double residential",
+    defaultFactor: 0.5,
+    byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },
+  };
+
+  const active = (adjustment: DemandAdjustment): DemandAdjustments => ({
+    adjustments: [adjustment],
+    activeId: adjustment.id,
+  });
+
+  const withMultiplier = {
+    ...defaultSimulationSettings,
+    globalDemandMultiplier: 0.9,
+  };
+
+  const aModel = () =>
+    HydraulicModelBuilder.with()
+      .aDemandPattern(IDS.RESIDENTIAL, "residential", [0.8, 1.2])
+      .aJunction(IDS.J1, { elevation: 10 })
+      .aJunctionDemand(IDS.J1, [
+        { baseDemand: 10, patternId: IDS.RESIDENTIAL },
+        { baseDemand: 4 },
+      ])
+      .aJunction(IDS.J2, { elevation: 20 })
+      .aPipe(IDS.P1, {
+        startNodeId: IDS.J1,
+        endNodeId: IDS.J2,
+        coordinates: [
+          [0, 0],
+          [10, 0],
+        ],
+      })
+      .aCustomerPoint(IDS.CP1, {
+        connection: { pipeId: IDS.P1, junctionId: IDS.J2 },
+      })
+      .aCustomerPointDemand(IDS.CP1, [
+        { baseDemand: 10, patternId: IDS.RESIDENTIAL },
+      ])
+      .aCustomerPoint(IDS.CP2, {
+        connection: { pipeId: IDS.P1, junctionId: IDS.J2 },
+      })
+      .aCustomerPointDemand(IDS.CP2, [
+        { baseDemand: 15, patternId: IDS.RESIDENTIAL },
+      ])
+      .build();
+
+  const linesOf = (inp: string) => inp.split("\n");
+
+  it("writes the stored demands and the settings multiplier without adjustments", () => {
+    const inp = buildInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: withMultiplier,
+    });
+
+    expect(linesOf(inp)).toContain("1\t10\tresidential");
+    expect(linesOf(inp)).toContain("1\t4");
+    expect(inp).toContain("Demand Multiplier\t0.9");
+  });
+
+  it("writes the resolved demands and a multiplier of 1", () => {
+    const inp = buildInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: withMultiplier,
+      demandAdjustments: active(DOUBLE_RESIDENTIAL),
+    });
+
+    expect(linesOf(inp)).toContain("1\t20\tresidential");
+    expect(linesOf(inp)).toContain("1\t2");
+    expect(inp).toContain("Demand Multiplier\t1");
+    expect(inp).not.toContain("Demand Multiplier\t0.9");
+  });
+
+  it("writes the stored demands and a multiplier of 1 under Base", () => {
+    const inp = buildInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: withMultiplier,
+      demandAdjustments: {
+        adjustments: [DOUBLE_RESIDENTIAL],
+        activeId: BASE_DEMAND_ADJUSTMENT_ID,
+      },
+    });
+
+    expect(linesOf(inp)).toContain("1\t10\tresidential");
+    expect(linesOf(inp)).toContain("1\t4");
+    expect(inp).toContain("Demand Multiplier\t1");
+  });
+
+  it("resolves customer demands before grouping them by pattern", () => {
+    const inp = buildInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: defaultSimulationSettings,
+      customerDemands: true,
+      demandAdjustments: active(DOUBLE_RESIDENTIAL),
+    });
+
+    expect(linesOf(inp)).toContain("2\t50\tresidential");
+  });
+
+  it("leaves out demands and patterns an adjustment sets to zero", () => {
+    const inp = buildInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: defaultSimulationSettings,
+      customerDemands: true,
+      usedPatterns: true,
+      demandAdjustments: active({
+        ...DOUBLE_RESIDENTIAL,
+        byPattern: { [IDS.RESIDENTIAL]: { factor: 0 } },
+      }),
+    });
+
+    expect(inp).not.toContain("\tresidential");
+    expect(inp).not.toContain("residential\t0.8\t1.2");
+    expect(linesOf(inp)).toContain("1\t2");
+  });
+
+  it("passes the adjustments through to the simulation input", () => {
+    const inp = buildSimulationInp(aModel(), {
+      units: presets.LPS.units,
+      simulationSettings: withMultiplier,
+      headlossFormula: "H-W",
+      demandAdjustments: active(DOUBLE_RESIDENTIAL),
+    });
+
+    expect(linesOf(inp)).toContain("1\t20\tresidential");
+    expect(linesOf(inp)).toContain("2\t50\tresidential");
+    expect(inp).toContain("Demand Multiplier\t1");
   });
 });

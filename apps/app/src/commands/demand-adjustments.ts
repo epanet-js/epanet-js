@@ -6,7 +6,7 @@ import {
   type DemandAdjustment,
   type DemandAdjustmentId,
   isDemandAdjustmentAvailable,
-  replaceDemandAdjustments,
+  buildUpdatedDemandAdjustments,
 } from "@epanet-js/hydraulic-model";
 import { useUserTracking } from "src/infra/user-tracking";
 import { dialogAtom } from "src/state/dialog";
@@ -55,7 +55,7 @@ export const useSaveDemandAdjustments = () =>
     useCallback((get, set, adjustments: DemandAdjustment[]) => {
       set(
         demandAdjustmentsDerivedAtom,
-        replaceDemandAdjustments(
+        buildUpdatedDemandAdjustments(
           get(demandAdjustmentsDerivedAtom),
           adjustments,
         ),

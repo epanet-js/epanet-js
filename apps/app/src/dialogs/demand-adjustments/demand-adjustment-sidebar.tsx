@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo, useCallback } from "react";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
+  baseDemandAdjustment,
   type DemandAdjustment,
   type DemandAdjustmentId,
 } from "@epanet-js/hydraulic-model";
@@ -54,10 +55,7 @@ export const DemandAdjustmentSidebar = ({
   const [actionState, setActionState] = useState<ActionState | undefined>();
 
   const baseAdjustment = useMemo(
-    (): DemandAdjustment => ({
-      id: BASE_DEMAND_ADJUSTMENT_ID,
-      label: translate("demandAdjustments.base"),
-    }),
+    () => baseDemandAdjustment(translate("demandAdjustments.base")),
     [translate],
   );
   const listed = useMemo(

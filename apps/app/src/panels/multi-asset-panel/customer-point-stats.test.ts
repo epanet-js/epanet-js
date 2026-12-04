@@ -336,6 +336,7 @@ describe("computeCustomerPointsSummary", () => {
     const SECONDS_PER_DAY = 86400;
     const DOUBLE_RESIDENTIAL: DemandAdjustment = {
       id: "double-residential",
+      version: "double-residential-v1",
       label: "Double residential",
       defaultFactor: 0.5,
       byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },

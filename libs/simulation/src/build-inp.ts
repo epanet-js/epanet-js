@@ -53,8 +53,12 @@ import {
   Patterns,
   getCustomerPointDemands,
   getJunctionDemands,
+  type DemandAdjustment,
+  type DemandAdjustments,
+  activeDemandAdjustment,
+  effectiveRoughness,
+  resolveDemands,
 } from "@epanet-js/hydraulic-model";
-import { effectiveRoughness } from "@epanet-js/hydraulic-model";
 
 type SimulationPipeStatus = "Open" | "Closed" | "CV";
 type SimulationPumpStatus = "Open" | "Closed";
@@ -378,6 +382,7 @@ export type BuildOptions = {
   usedCurves?: boolean;
   includeQuality?: boolean;
   projection?: Projection;
+  demandAdjustments?: DemandAdjustments;
 };
 
 export const buildInp = (
@@ -395,6 +400,7 @@ export type SimulationInpOptions = {
   simulationSettings: SimulationSettings;
   units: UnitsSpec;
   headlossFormula: HeadlossFormula;
+  demandAdjustments?: DemandAdjustments;
 };
 
 export type SimulationInp = string | Uint8Array;
@@ -403,6 +409,7 @@ const simulationBuildOptions = ({
   simulationSettings,
   units,
   headlossFormula,
+  demandAdjustments,
 }: SimulationInpOptions): BuildOptions => ({
   customerDemands: true,
   usedPatterns: true,
@@ -413,6 +420,7 @@ const simulationBuildOptions = ({
   simulationSettings,
   units,
   headlossFormula,
+  demandAdjustments,
 });
 
 export const buildSimulationInp = (
@@ -560,6 +568,12 @@ function* generateInp(
   const idMap = new EpanetIds({
     strategy: opts.labelIds ? "label" : "id",
   });
+  const demandAdjustment = opts.demandAdjustments
+    ? activeDemandAdjustment(opts.demandAdjustments)
+    : undefined;
+  const demandMultiplier = opts.demandAdjustments
+    ? 1
+    : opts.simulationSettings.globalDemandMultiplier;
   const units = chooseUnitSystem(opts.units);
   const headlossFormula = opts.headlossFormula;
 
@@ -584,7 +598,7 @@ function* generateInp(
   // [PATTERNS]/[CURVES] (sources, energy), so it must be collected up front.
   const { usedPatternIds, usedCurveIds } =
     opts.usedPatterns || opts.usedCurves
-      ? collectUsedIds(hydraulicModel, opts)
+      ? collectUsedIds(hydraulicModel, opts, demandAdjustment)
       : { usedPatternIds: new Set<number>(), usedCurveIds: new Set<number>() };
 
   const pumpLocalCurveIds = new Map<AssetId, string>();
@@ -650,7 +664,7 @@ function* generateInp(
   yield* emitSection(
     state,
     ["[DEMANDS]", ";Id\tDemand\tPattern\tCategory"],
-    demandRows(hydraulicModel, idMap, opts.customerDemands),
+    demandRows(hydraulicModel, idMap, opts.customerDemands, demandAdjustment),
     { alwaysWrite: true },
   );
   yield* emitSection(
@@ -722,7 +736,7 @@ function* generateInp(
         ? [`Pressure\t${unitToEpanetPressure[opts.units.pressure as string]}`]
         : []),
       `Headloss\t${headlossFormula}`,
-      `Demand Multiplier\t${opts.simulationSettings.globalDemandMultiplier}`,
+      `Demand Multiplier\t${demandMultiplier}`,
       `Demand Model\t${opts.simulationSettings.demandModel}`,
       ...(opts.simulationSettings.demandModel === "PDA"
         ? [
@@ -886,6 +900,7 @@ function* emitSection(
 const collectUsedIds = (
   hydraulicModel: HydraulicModel,
   opts: ResolvedBuildOptions,
+  demandAdjustment: DemandAdjustment | undefined,
 ): { usedPatternIds: Set<number>; usedCurveIds: Set<number> } => {
   const usedPatternIds = new Set<number>();
   const usedCurveIds = new Set<number>();
@@ -923,9 +938,9 @@ const collectUsedIds = (
     if (asset.type === "junction") {
       const junction = asset as Junction;
       if (junction.isActive) {
-        for (const demand of getJunctionDemands(
-          hydraulicModel.demands,
-          junction.id,
+        for (const demand of resolveDemands(
+          getJunctionDemands(hydraulicModel.demands, junction.id),
+          demandAdjustment,
         )) {
           if (demand.baseDemand === 0 || !demand.patternId) continue;
           usedPatternIds.add(demand.patternId);
@@ -937,9 +952,9 @@ const collectUsedIds = (
             junction.id,
           );
           for (const cp of customerPoints) {
-            for (const demand of getCustomerPointDemands(
-              hydraulicModel.demands,
-              cp.id,
+            for (const demand of resolveDemands(
+              getCustomerPointDemands(hydraulicModel.demands, cp.id),
+              demandAdjustment,
             )) {
               if (demand.baseDemand === 0 || !demand.patternId) continue;
               usedPatternIds.add(demand.patternId);
@@ -1206,6 +1221,7 @@ function* demandRows(
   hydraulicModel: HydraulicModel,
   idMap: EpanetIds,
   customerDemands: boolean,
+  demandAdjustment: DemandAdjustment | undefined,
 ): Generator<string> {
   for (const asset of hydraulicModel.assets.values()) {
     if (asset.type !== "junction") continue;
@@ -1214,9 +1230,9 @@ function* demandRows(
 
     const junctionId = idMap.nodeId(junction);
 
-    for (const demand of getJunctionDemands(
-      hydraulicModel.demands,
-      junction.id,
+    for (const demand of resolveDemands(
+      getJunctionDemands(hydraulicModel.demands, junction.id),
+      demandAdjustment,
     )) {
       if (demand.baseDemand === 0) continue;
 
@@ -1236,9 +1252,9 @@ function* demandRows(
 
       const demandsByPattern = new Map<number | undefined, number>();
       for (const cp of customerPoints) {
-        for (const demand of getCustomerPointDemands(
-          hydraulicModel.demands,
-          cp.id,
+        for (const demand of resolveDemands(
+          getCustomerPointDemands(hydraulicModel.demands, cp.id),
+          demandAdjustment,
         )) {
           if (demand.baseDemand === 0) continue;
           const currentTotal = demandsByPattern.get(demand.patternId) ?? 0;

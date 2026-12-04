@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
+  baseDemandAdjustment,
   type DemandAdjustment,
   type DemandAdjustmentId,
   type DemandDistribution,
@@ -9,6 +10,7 @@ import {
   demandDistributionSteps,
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
+  newDemandAdjustmentVersion,
 } from "@epanet-js/hydraulic-model";
 import { BaseDialog } from "../../components/dialog";
 import { Loading } from "src/components/elements";
@@ -73,7 +75,10 @@ export const DemandAdjustmentsDialog = () => {
   const handleAdd = useCallback(
     (label: string, source?: DemandAdjustment): DemandAdjustmentId => {
       const id = newDemandAdjustmentId();
-      setDraft((prev) => [...prev, { ...source, id, label }]);
+      setDraft((prev) => [
+        ...prev,
+        { ...source, id, label, version: newDemandAdjustmentVersion() },
+      ]);
       userTracking.capture({
         name: "demandAdjustment.added",
         source: source ? "clone" : "new",
@@ -120,7 +125,7 @@ export const DemandAdjustmentsDialog = () => {
 
   const isBaseSelected = selectedId === BASE_DEMAND_ADJUSTMENT_ID;
   const selected: DemandAdjustment | undefined = isBaseSelected
-    ? { id: BASE_DEMAND_ADJUSTMENT_ID, label: baseLabel }
+    ? baseDemandAdjustment(baseLabel)
     : draft.find((adjustment) => adjustment.id === selectedId);
 
   return (

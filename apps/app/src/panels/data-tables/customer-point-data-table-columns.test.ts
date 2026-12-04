@@ -66,6 +66,7 @@ describe("buildCustomerPointColumns custom attributes", () => {
 describe("buildCustomerPointColumns with a demand adjustment", () => {
   const HALF: DemandAdjustment = {
     id: "half",
+    version: "half-v1",
     label: "Half",
     defaultFactor: 0.5,
   };

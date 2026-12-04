@@ -17,6 +17,7 @@ export type SimulationRunToRecord = {
   location: SimulationRunLocation;
   modelVersion: string;
   simulationSettings: SimulationSettings;
+  demandAdjustmentVersion?: string;
   previousReader: EPSResultsReader | undefined;
   previousSourceId: string;
 };
@@ -34,6 +35,7 @@ export const useRecordSimulationRun = () => {
           location,
           modelVersion,
           simulationSettings,
+          demandAdjustmentVersion,
           previousReader,
           previousSourceId,
         }: SimulationRunToRecord,
@@ -64,6 +66,7 @@ export const useRecordSimulationRun = () => {
           report,
           modelVersion,
           settingsVersion: simulationSettings.version,
+          demandAdjustmentVersion,
           epsResultsReader: epsReader,
           runLocation: epsReader ? { appId, scenarioKey, runId } : undefined,
         });
