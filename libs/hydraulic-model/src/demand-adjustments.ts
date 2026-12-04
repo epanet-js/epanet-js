@@ -1,6 +1,10 @@
 import { nanoid } from "nanoid";
 import { getActiveCustomerPoints } from "./customer-points";
-import { getCustomerPointDemands, getJunctionDemands } from "./demands";
+import {
+  type Demand,
+  getCustomerPointDemands,
+  getJunctionDemands,
+} from "./demands";
 import type { HydraulicModel } from "./hydraulic-model";
 import type { PatternId } from "./patterns";
 
@@ -67,6 +71,19 @@ export const withPatternFactor = (
   if (Object.keys(byPattern).length === 0) delete next.byPattern;
   return next;
 };
+
+export const resolveDemands = (
+  demands: Demand[],
+  adjustment: DemandAdjustment | undefined,
+): Demand[] =>
+  adjustment
+    ? demands.map((demand) => ({
+        ...demand,
+        baseDemand:
+          demand.baseDemand *
+          demandAdjustmentFactor(adjustment, demand.patternId),
+      }))
+    : demands;
 
 export type DemandDistribution = Map<DemandPatternKey, number>;
 
@@ -158,12 +175,23 @@ export const demandAdjustmentsFromMultiplier = (
   };
 };
 
+const findDemandAdjustment = (
+  demandAdjustments: DemandAdjustments,
+  id: DemandAdjustmentId,
+): DemandAdjustment | undefined =>
+  demandAdjustments.adjustments.find((adjustment) => adjustment.id === id);
+
+export const activeDemandAdjustment = (
+  demandAdjustments: DemandAdjustments,
+): DemandAdjustment | undefined =>
+  findDemandAdjustment(demandAdjustments, demandAdjustments.activeId);
+
 export const isDemandAdjustmentAvailable = (
   demandAdjustments: DemandAdjustments,
   id: DemandAdjustmentId,
 ): boolean =>
   id === BASE_DEMAND_ADJUSTMENT_ID ||
-  demandAdjustments.adjustments.some((adjustment) => adjustment.id === id);
+  findDemandAdjustment(demandAdjustments, id) !== undefined;
 
 export const replaceDemandAdjustments = (
   demandAdjustments: DemandAdjustments,

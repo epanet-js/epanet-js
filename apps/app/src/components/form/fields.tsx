@@ -38,20 +38,32 @@ export const NestedBlockContext = createContext(0);
 const ComparisonTooltip = ({
   hasChanged,
   baseDisplayValue,
+  baseLabel,
+  tooltipContent,
   children,
 }: {
   hasChanged: boolean;
   baseDisplayValue?: React.ReactNode;
+  baseLabel?: string;
+  tooltipContent?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const translate = useTranslate();
+
+  if (hasChanged && tooltipContent !== undefined) {
+    return (
+      <Tooltip content={tooltipContent} side="left" sideOffset={15}>
+        {children}
+      </Tooltip>
+    );
+  }
 
   if (hasChanged && baseDisplayValue !== undefined) {
     return (
       <Tooltip
         content={
           <>
-            {translate("scenarios.main")}: {baseDisplayValue}
+            {baseLabel ?? translate("scenarios.main")}: {baseDisplayValue}
           </>
         }
         side="left"
@@ -68,10 +80,14 @@ const ComparisonTooltip = ({
 export const BlockComparisonField = ({
   hasChanged,
   baseDisplayValue,
+  baseLabel,
+  tooltipContent,
   children,
 }: {
   hasChanged: boolean;
   baseDisplayValue?: React.ReactNode;
+  baseLabel?: string;
+  tooltipContent?: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const indentation = useContext(IndentationContext) ?? 0;
@@ -82,6 +98,8 @@ export const BlockComparisonField = ({
     <ComparisonTooltip
       hasChanged={hasChanged}
       baseDisplayValue={baseDisplayValue}
+      baseLabel={baseLabel}
+      tooltipContent={tooltipContent}
     >
       <div className="relative">
         {hasChanged && (
@@ -107,6 +125,7 @@ export const InlineField = ({
   align = "center",
   hasChanged = false,
   baseDisplayValue,
+  baseLabel,
   labelAction,
   children,
 }: {
@@ -116,6 +135,7 @@ export const InlineField = ({
   align?: "start" | "center";
   hasChanged?: boolean;
   baseDisplayValue?: React.ReactNode;
+  baseLabel?: string;
   labelAction?: React.ReactNode;
   children: React.ReactNode;
 }) => {
@@ -152,6 +172,7 @@ export const InlineField = ({
     <BlockComparisonField
       hasChanged={hasChanged}
       baseDisplayValue={baseDisplayValue}
+      baseLabel={baseLabel}
     >
       <div
         className={clsx("flex", spacingClass, {

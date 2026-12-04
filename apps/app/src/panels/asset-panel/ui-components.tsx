@@ -34,6 +34,8 @@ import {
   CustomerPoint,
   LabelManager,
   type LabelType,
+  type DemandAdjustment,
+  resolveDemands,
 } from "@epanet-js/hydraulic-model";
 import { PanelActions } from "./actions";
 import {
@@ -337,6 +339,7 @@ export const QuantityRow = <
       labelSize="md"
       hasChanged={comparison?.hasChanged}
       baseDisplayValue={baseDisplayValue}
+      baseLabel={comparison?.baseLabel}
       paywall={paywall}
     >
       {readOnly ? (
@@ -819,6 +822,7 @@ export const ConnectedCustomersRow = ({
   customerUnit,
   demands,
   patterns,
+  demandAdjustment,
   comparison,
 }: {
   customerCount: number;
@@ -827,6 +831,7 @@ export const ConnectedCustomersRow = ({
   customerUnit: Unit;
   demands: Demands;
   patterns: Patterns;
+  demandAdjustment?: DemandAdjustment;
   comparison?: PropertyComparison<number>;
 }) => {
   const translate = useTranslate();
@@ -890,6 +895,7 @@ export const ConnectedCustomersRow = ({
               customerUnit={customerUnit}
               demands={demands}
               patterns={patterns}
+              demandAdjustment={demandAdjustment}
               onClose={handleClose}
             />
           </StyledPopoverContent>
@@ -907,6 +913,7 @@ const CustomerPointsPopover = ({
   customerUnit,
   demands,
   patterns,
+  demandAdjustment,
   onClose,
 }: {
   customerPoints: CustomerPoint[];
@@ -914,6 +921,7 @@ const CustomerPointsPopover = ({
   customerUnit: Unit;
   demands: Demands;
   patterns: Patterns;
+  demandAdjustment?: DemandAdjustment;
   onClose: () => void;
 }) => {
   const parentRef = useRef<HTMLDivElement | null>(null);
@@ -983,7 +991,10 @@ const CustomerPointsPopover = ({
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
             const customerPoint = customerPoints[virtualRow.index];
             const demand = calculateAverageDemand(
-              getCustomerPointDemands(demands, customerPoint.id),
+              resolveDemands(
+                getCustomerPointDemands(demands, customerPoint.id),
+                demandAdjustment,
+              ),
               patterns,
             );
 
@@ -1028,13 +1039,30 @@ const CustomerPointsPopover = ({
   );
 };
 
+export const DemandsSectionTitle = ({
+  demandAdjustment,
+}: {
+  demandAdjustment?: DemandAdjustment;
+}) => {
+  const translate = useTranslate();
+  if (!demandAdjustment) return translate("demands");
+  return (
+    <span className="flex items-center gap-2 min-w-0">
+      {translate("demands")}
+      <span className="font-normal text-subtle truncate">
+        {demandAdjustment.label}
+      </span>
+    </span>
+  );
+};
+
 export const SectionWrapper = ({
   title,
   hasChanged,
   section,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   hasChanged?: boolean;
   section: keyof AssetPanelSectionExpanded;
   children: React.ReactNode;

@@ -11,7 +11,19 @@ import { Patterns, PatternId } from "src/hydraulic-model";
 import { useTranslate } from "src/hooks/use-translate";
 import { DeleteIcon, AddIcon } from "src/icons";
 import { PropertyComparison } from "src/hooks/use-asset-comparison";
-import { calculateAverageDemand, Demand } from "@epanet-js/hydraulic-model";
+import {
+  calculateAverageDemand,
+  type Demand,
+  type DemandAdjustment,
+  demandAdjustmentFactor,
+  resolveDemands,
+} from "@epanet-js/hydraulic-model";
+import { localizeDecimal } from "@epanet-js/i18n";
+import { useAtomValue } from "jotai";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useMainActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
+import { baseModelDerivedAtom } from "src/state/derived-branch-state";
+import { worktreeAtom } from "src/state/scenarios";
 import { UnitsSpec } from "@epanet-js/project-settings";
 import { QuantityRow } from "./ui-components";
 import {
@@ -28,8 +40,112 @@ type Props = {
   demands: Demand[];
   patterns: Patterns;
   onDemandsChange: (newDemands: Demand[]) => void;
-  comparison?: PropertyComparison;
+  reference?: DemandsReference;
   readOnly?: boolean;
+};
+
+export type DemandsReference = {
+  branchName: string;
+  adjustmentLabel?: string;
+  demands: Demand[];
+  patterns: Patterns;
+};
+
+const patternLabel = (
+  patternId: PatternId | undefined,
+  patterns: Patterns,
+  constantLabel: string,
+) =>
+  (patternId !== undefined && patterns.get(patternId)?.label) || constantLabel;
+
+const resolvesDifferently = (demands: Demand[], adjustment: DemandAdjustment) =>
+  demands.some(
+    (demand) =>
+      demand.baseDemand !== 0 &&
+      demandAdjustmentFactor(adjustment, demand.patternId) !== 1,
+  );
+
+export const useDemandsReference = ({
+  demands,
+  patterns,
+  demandAdjustment,
+  mainComparison,
+}: {
+  demands: Demand[];
+  patterns: Patterns;
+  demandAdjustment?: DemandAdjustment;
+  mainComparison: PropertyComparison<Demand[]>;
+}): DemandsReference | undefined => {
+  const translate = useTranslate();
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
+  const mainDemandAdjustment = useMainActiveDemandAdjustment();
+  const mainPatterns = useAtomValue(baseModelDerivedAtom).patterns;
+  const worktree = useAtomValue(worktreeAtom);
+  const baseLabel = translate("demandAdjustments.base");
+  const mainLabel = translate("scenarios.main");
+
+  if (mainComparison.hasChanged && mainComparison.baseValue) {
+    return {
+      branchName: mainLabel,
+      adjustmentLabel: isDemandScalingOn
+        ? (mainDemandAdjustment?.label ?? baseLabel)
+        : undefined,
+      demands: mainComparison.baseValue,
+      patterns: mainPatterns,
+    };
+  }
+
+  if (demandAdjustment && resolvesDifferently(demands, demandAdjustment)) {
+    return {
+      branchName:
+        worktree.activeBranchId === worktree.mainId
+          ? mainLabel
+          : (worktree.branches.get(worktree.activeBranchId)?.name ?? mainLabel),
+      adjustmentLabel: baseLabel,
+      demands,
+      patterns,
+    };
+  }
+
+  return undefined;
+};
+
+const DemandsReferenceTooltip = ({
+  reference,
+}: {
+  reference: DemandsReference;
+}) => {
+  const translate = useTranslate();
+  const constantLabel = translate("constant");
+  return (
+    <div className="flex flex-col gap-1">
+      <span>
+        {reference.branchName}
+        {reference.adjustmentLabel !== undefined &&
+          ` · ${translate("demands")}: ${reference.adjustmentLabel}`}
+      </span>
+      {reference.demands.length === 0 ? (
+        <span>{translate("none")}</span>
+      ) : (
+        <div className="grid grid-cols-[auto_1fr] gap-x-3">
+          {reference.demands.map((demand, index) => (
+            <div className="contents" key={index}>
+              <span className="tabular-nums text-right">
+                {localizeDecimal(demand.baseDemand)}
+              </span>
+              <span>
+                {patternLabel(
+                  demand.patternId,
+                  reference.patterns,
+                  constantLabel,
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 };
 
 const toRow = (demand: Demand, patterns: Patterns): DemandCategoryRow => {
@@ -64,7 +180,7 @@ export const DemandCategoriesEditor = ({
   demands,
   patterns,
   onDemandsChange,
-  comparison,
+  reference,
   readOnly = false,
 }: Props) => {
   const translate = useTranslate();
@@ -284,7 +400,12 @@ export const DemandCategoriesEditor = ({
   };
 
   return (
-    <BlockComparisonField hasChanged={comparison?.hasChanged ?? false}>
+    <BlockComparisonField
+      hasChanged={reference !== undefined}
+      tooltipContent={
+        reference && <DemandsReferenceTooltip reference={reference} />
+      }
+    >
       <div ref={containerRef} className="flex flex-col gap-2">
         <label
           className="text-size-base text-subtle w-full shrink-0"
@@ -300,6 +421,104 @@ export const DemandCategoriesEditor = ({
   );
 };
 
+export const useResolvedDemandComparison = () => {
+  const translate = useTranslate();
+  return (
+    comparison: PropertyComparison<number>,
+    baseValue: number,
+    resolvedValue: number,
+  ): PropertyComparison<number> =>
+    comparison.hasChanged || baseValue === resolvedValue
+      ? comparison
+      : {
+          hasChanged: true,
+          baseValue,
+          baseLabel: translate("demandAdjustments.base"),
+        };
+};
+
+export const ResolvedDemandCategories = ({
+  demands,
+  patterns,
+  adjustment,
+  reference,
+}: {
+  demands: Demand[];
+  patterns: Patterns;
+  adjustment: DemandAdjustment;
+  reference?: DemandsReference;
+}) => {
+  const translate = useTranslate();
+  if (demands.length === 0) return null;
+
+  const headerCell = "px-2 py-1 font-semibold text-subtle truncate";
+
+  return (
+    <BlockComparisonField
+      hasChanged={reference !== undefined}
+      tooltipContent={
+        reference && <DemandsReferenceTooltip reference={reference} />
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <span className="text-size-base text-subtle w-full shrink-0">
+          {translate("demandCategories")}
+        </span>
+        <NestedSection className="pb-2" indentation={0}>
+          <div
+            role="table"
+            aria-label={translate("demandCategories")}
+            aria-readonly="true"
+            className="grid grid-cols-[auto_1fr_1fr] items-center text-size-base"
+          >
+            <div role="row" className="contents">
+              <div role="columnheader" />
+              <div role="columnheader" className={headerCell}>
+                {translate("demand")}
+              </div>
+              <div role="columnheader" className={headerCell}>
+                {translate("timePattern")}
+              </div>
+            </div>
+            {demands.map((demand, index) => {
+              const factor = demandAdjustmentFactor(
+                adjustment,
+                demand.patternId,
+              );
+              return (
+                <div role="row" className="contents" key={index}>
+                  <div
+                    role="rowheader"
+                    className="px-2 py-1 text-size-small text-subtle text-center"
+                  >
+                    {index + 1}
+                  </div>
+                  <div
+                    role="cell"
+                    className={`px-2 py-1 tabular-nums truncate min-w-0 ${factor !== 1 ? "text-default" : "text-subtle"}`}
+                  >
+                    {localizeDecimal(demand.baseDemand * factor)}
+                  </div>
+                  <div
+                    role="cell"
+                    className="px-2 py-1 text-subtle truncate min-w-0"
+                  >
+                    {patternLabel(
+                      demand.patternId,
+                      patterns,
+                      translate("constant"),
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </NestedSection>
+      </div>
+    </BlockComparisonField>
+  );
+};
+
 export const DemandsEditor = ({
   demands,
   patterns,
@@ -308,31 +527,68 @@ export const DemandsEditor = ({
   onChange,
   demandComparator,
   readOnly,
+  demandAdjustment,
+  demandsComparator,
 }: {
   demands: Demand[];
   patterns: Patterns;
   units: UnitsSpec;
   name: string;
   onChange: (demands: Demand[]) => void;
-  demandComparator: (demands: number) => PropertyComparison;
+  demandComparator: (demands: number) => PropertyComparison<number>;
   readOnly: boolean;
+  demandAdjustment?: DemandAdjustment;
+  demandsComparator: (demands: Demand[]) => PropertyComparison<Demand[]>;
 }) => {
-  const averageDemand = useMemo(
+  const resolvedComparison = useResolvedDemandComparison();
+  const baseAverageDemand = useMemo(
     () => calculateAverageDemand(demands, patterns),
     [demands, patterns],
   );
+  const resolvedDemands = useMemo(
+    () => resolveDemands(demands, demandAdjustment),
+    [demands, demandAdjustment],
+  );
+  const averageDemand = useMemo(
+    () =>
+      demandAdjustment
+        ? calculateAverageDemand(resolvedDemands, patterns)
+        : baseAverageDemand,
+    [demandAdjustment, resolvedDemands, patterns, baseAverageDemand],
+  );
 
-  const demandComparison = demandComparator(averageDemand);
+  const demandComparison = resolvedComparison(
+    demandComparator(averageDemand),
+    baseAverageDemand,
+    averageDemand,
+  );
+  const reference = useDemandsReference({
+    demands,
+    patterns,
+    demandAdjustment,
+    mainComparison: demandsComparator(resolvedDemands),
+  });
 
   return (
-    <BlockComparisonField hasChanged={demandComparison.hasChanged}>
-      <DemandCategoriesEditor
-        demands={demands}
-        patterns={patterns}
-        onDemandsChange={onChange}
-        comparison={demandComparison}
-        readOnly={readOnly}
-      />
+    <BlockComparisonField
+      hasChanged={demandComparison.hasChanged || reference !== undefined}
+    >
+      {demandAdjustment ? (
+        <ResolvedDemandCategories
+          demands={demands}
+          patterns={patterns}
+          adjustment={demandAdjustment}
+          reference={reference}
+        />
+      ) : (
+        <DemandCategoriesEditor
+          demands={demands}
+          patterns={patterns}
+          onDemandsChange={onChange}
+          reference={reference}
+          readOnly={readOnly}
+        />
+      )}
       <QuantityRow
         name={name}
         value={averageDemand}

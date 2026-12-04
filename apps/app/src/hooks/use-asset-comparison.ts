@@ -4,6 +4,7 @@ import isEqual from "lodash/isEqual";
 import { worktreeAtom } from "src/state/scenarios";
 import { baseModelDerivedAtom } from "src/state/derived-branch-state";
 import { buildRoughnessInferrer } from "@epanet-js/hydraulic-model";
+import { useMainActiveDemandAdjustment } from "./use-active-demand-adjustment";
 import type { Asset, Patterns, Pipe, Pump } from "src/hydraulic-model";
 import {
   type Pattern,
@@ -15,14 +16,18 @@ import {
   ICurve,
 } from "@epanet-js/hydraulic-model";
 import {
+  type Demand,
+  areDemandsEqual,
   calculateAverageDemand,
   getCustomerPointDemands,
   getJunctionDemands,
+  resolveDemands,
 } from "@epanet-js/hydraulic-model";
 
 export type PropertyComparison<T = unknown> = {
   hasChanged: boolean;
   baseValue?: T;
+  baseLabel?: string;
 };
 
 export type PumpCurveComparison = PropertyComparison<
@@ -33,6 +38,7 @@ export function useAssetComparison(asset: Asset | undefined) {
   const worktree = useAtomValue(worktreeAtom);
   const baseModel = useAtomValue(baseModelDerivedAtom);
   const isInScenario = worktree.activeBranchId !== worktree.mainId;
+  const mainDemandAdjustment = useMainActiveDemandAdjustment();
 
   const inferBaseRoughness = useMemo(
     () => buildRoughnessInferrer(baseModel.pipeMaterials),
@@ -84,13 +90,31 @@ export function useAssetComparison(asset: Asset | undefined) {
     const baseDemands = getJunctionDemands(baseModel.demands, asset.id);
 
     const baseDirectDemand = calculateAverageDemand(
-      baseDemands,
+      resolveDemands(baseDemands, mainDemandAdjustment),
       baseModel.patterns,
     );
 
     const hasChanged = baseDirectDemand !== currentDirectDemand;
 
     return { hasChanged, baseValue: baseDirectDemand };
+  };
+
+  const getDirectDemandsComparison = (
+    currentDirectDemands: Demand[],
+  ): PropertyComparison<Demand[]> => {
+    if (!isInScenario || !baseAsset || !asset) {
+      return { hasChanged: false };
+    }
+
+    const baseDirectDemands = resolveDemands(
+      getJunctionDemands(baseModel.demands, asset.id),
+      mainDemandAdjustment,
+    );
+
+    return {
+      hasChanged: !areDemandsEqual(currentDirectDemands, baseDirectDemands),
+      baseValue: baseDirectDemands,
+    };
   };
 
   const getPatternComparison = (
@@ -202,7 +226,10 @@ export function useAssetComparison(asset: Asset | undefined) {
       (sum, cp) =>
         sum +
         calculateAverageDemand(
-          getCustomerPointDemands(baseModel.demands, cp.id),
+          resolveDemands(
+            getCustomerPointDemands(baseModel.demands, cp.id),
+            mainDemandAdjustment,
+          ),
           baseModel.patterns,
         ),
       0,
@@ -240,6 +267,7 @@ export function useAssetComparison(asset: Asset | undefined) {
     getComparison,
     getPatternComparison,
     getDirectDemandComparison,
+    getDirectDemandsComparison,
     getCustomerDemandComparison,
     getCustomerCountComparison,
     getCurveComparison,

@@ -12,12 +12,21 @@ import { useCustomerPointActions } from "src/components/context-actions/customer
 import { Action } from "src/components/action-button";
 import { ActionsBar } from "src/components/actions-bar";
 import { SectionList } from "src/components/form/fields";
-import { SectionWrapper } from "./asset-panel/ui-components";
+import {
+  DemandsSectionTitle,
+  SectionWrapper,
+} from "./asset-panel/ui-components";
 import { useZoomTo } from "src/hooks/use-zoom-to";
 import { ZoomToIcon } from "src/icons";
 import { BBox } from "src/types";
 import { TextRow, QuantityRow } from "./asset-panel/ui-components";
-import { DemandCategoriesEditor } from "./asset-panel/demands-editor";
+import {
+  DemandCategoriesEditor,
+  ResolvedDemandCategories,
+  useResolvedDemandComparison,
+  useDemandsReference,
+} from "./asset-panel/demands-editor";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { CustomerPointCustomAttributesSection } from "./customer-point-custom-attributes-section";
 import { EditableTextField } from "src/components/form/editable-text-field";
 import { useIsEditionBlocked } from "src/hooks/use-is-edition-blocked";
@@ -29,6 +38,7 @@ import {
   getCustomerPointDemands,
   calculateAverageDemand,
   Demand,
+  resolveDemands,
   LabelManager,
 } from "@epanet-js/hydraulic-model";
 import {
@@ -86,13 +96,30 @@ export function CustomerPointPanel() {
     [storedDemands, flowUnit, perDayUnit],
   );
 
-  const { isNew, getDemandComparison } = useCustomerPointComparison(
-    customerPoint?.id,
-  );
+  const { isNew, getDemandComparison, getDemandsComparison } =
+    useCustomerPointComparison(customerPoint?.id);
 
-  const averageDemand = useMemo(
+  const demandAdjustment = useActiveDemandAdjustment();
+  const resolvedComparison = useResolvedDemandComparison();
+  const baseAverageDemand = useMemo(
     () => calculateAverageDemand(storedDemands, hydraulicModel.patterns),
     [storedDemands, hydraulicModel.patterns],
+  );
+  const resolvedDemands = useMemo(
+    () => resolveDemands(storedDemands, demandAdjustment),
+    [storedDemands, demandAdjustment],
+  );
+  const averageDemand = useMemo(
+    () =>
+      demandAdjustment
+        ? calculateAverageDemand(resolvedDemands, hydraulicModel.patterns)
+        : baseAverageDemand,
+    [
+      demandAdjustment,
+      resolvedDemands,
+      hydraulicModel.patterns,
+      baseAverageDemand,
+    ],
   );
 
   const averageDemandInPerDay = useMemo(
@@ -111,6 +138,27 @@ export function CustomerPointPanel() {
           ),
         }
       : { hasChanged: demandComparisonRaw.hasChanged };
+  const demandsComparison = getDemandsComparison(resolvedDemands);
+  const demandsReference = useDemandsReference({
+    demands: demandsInPerDay,
+    patterns: hydraulicModel.patterns,
+    demandAdjustment,
+    mainComparison: {
+      hasChanged: demandsComparison.hasChanged,
+      baseValue: demandsComparison.baseValue?.map((d) => ({
+        ...d,
+        baseDemand: convertTo(
+          { value: d.baseDemand, unit: flowUnit },
+          perDayUnit,
+        ),
+      })),
+    },
+  });
+  const resolvedDemandComparison = resolvedComparison(
+    demandComparison,
+    convertTo({ value: baseAverageDemand, unit: flowUnit }, perDayUnit),
+    averageDemandInPerDay,
+  );
 
   const handleDemandsChange = useCallback(
     (newDemandsInPerDay: Demand[]) => {
@@ -263,21 +311,32 @@ export function CustomerPointPanel() {
           </SectionWrapper>
         )}
         <SectionWrapper
-          title={translate("demands")}
+          title={<DemandsSectionTitle demandAdjustment={demandAdjustment} />}
           section="demands"
-          hasChanged={demandComparison.hasChanged}
+          hasChanged={
+            demandComparison.hasChanged || demandsComparison.hasChanged
+          }
         >
-          <DemandCategoriesEditor
-            demands={demandsInPerDay}
-            patterns={hydraulicModel.patterns}
-            onDemandsChange={handleDemandsChange}
-            comparison={demandComparison}
-          />
+          {demandAdjustment ? (
+            <ResolvedDemandCategories
+              demands={demandsInPerDay}
+              patterns={hydraulicModel.patterns}
+              adjustment={demandAdjustment}
+              reference={demandsReference}
+            />
+          ) : (
+            <DemandCategoriesEditor
+              demands={demandsInPerDay}
+              patterns={hydraulicModel.patterns}
+              onDemandsChange={handleDemandsChange}
+              reference={demandsReference}
+            />
+          )}
           <QuantityRow
             name="customerDemand"
             value={averageDemandInPerDay}
             unit={perDayUnit}
-            comparison={demandComparison}
+            comparison={resolvedDemandComparison}
             readOnly={true}
           />
         </SectionWrapper>

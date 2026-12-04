@@ -78,3 +78,22 @@ export const getTotalCustomerDemand = (
     0,
   );
 };
+
+const demandKey = (demand: Demand) =>
+  `${demand.patternId ?? ""}:${demand.baseDemand}`;
+
+export const areDemandsEqual = (a: Demand[], b: Demand[]): boolean => {
+  if (a.length !== b.length) return false;
+  const counts = new Map<string, number>();
+  for (const demand of a) {
+    const key = demandKey(demand);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const demand of b) {
+    const key = demandKey(demand);
+    const count = counts.get(key);
+    if (!count) return false;
+    counts.set(key, count - 1);
+  }
+  return true;
+};

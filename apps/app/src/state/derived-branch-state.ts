@@ -185,15 +185,24 @@ export const simulationSettingsDerivedAtom = atom(
   },
 );
 
-export const demandAdjustmentsDerivedAtom = atom(
+const demandAdjustmentsOf = (
+  state: BranchState | UnloadedBranchState | undefined,
+): DemandAdjustments =>
+  state?.demandAdjustments ??
+  demandAdjustmentsFromMultiplier(
+    (state?.simulationSettings ?? defaultSimulationSettings)
+      .globalDemandMultiplier,
+  );
+
+export const baseDemandAdjustmentsDerivedAtom = atom(
   (get): DemandAdjustments => {
-    const state = getActiveBranchState(get);
-    if (state?.demandAdjustments) return state.demandAdjustments;
-    return demandAdjustmentsFromMultiplier(
-      (state?.simulationSettings ?? defaultSimulationSettings)
-        .globalDemandMultiplier,
-    );
+    const worktree = get(worktreeAtom);
+    return demandAdjustmentsOf(get(branchStateAtom).get(worktree.mainId));
   },
+);
+
+export const demandAdjustmentsDerivedAtom = atom(
+  (get): DemandAdjustments => demandAdjustmentsOf(getActiveBranchState(get)),
   (get, set, value: DemandAdjustments) => {
     updateActiveBranchState(get, set, { demandAdjustments: value });
   },

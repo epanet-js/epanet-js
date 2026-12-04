@@ -18,6 +18,7 @@ import {
   getCustomerPointDemands,
   getJunctionDemands,
 } from "src/hydraulic-model";
+import { resolveDemands } from "@epanet-js/hydraulic-model";
 import {
   chemicalSourceTypes,
   type ChemicalSourceType,
@@ -50,6 +51,7 @@ import {
 import { UnitsSpec } from "@epanet-js/project-settings";
 import { getLeakageUnits, getMinorLossUnit } from "@epanet-js/project-settings";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { useAsyncCompute } from "src/hooks/use-async-compute";
 import { findDownstreamNodes } from "src/lib/valve-target-nodes";
 import { useTranslate } from "src/hooks/use-translate";
@@ -101,6 +103,7 @@ import {
   TextRow,
   SwitchRow,
   ConnectedCustomersRow,
+  DemandsSectionTitle,
   SectionWrapper,
   IntegerRow,
   type TankDefinitionMode,
@@ -124,7 +127,7 @@ import type {
   PumpSimulation,
   ValveSimulation,
 } from "@epanet-js/simulation";
-import { DemandsEditor } from "./demands-editor";
+import { DemandsEditor, useResolvedDemandComparison } from "./demands-editor";
 import { PumpControlsEditor } from "./pump-controls-editor";
 import {
   ValveControlsEditor,
@@ -477,6 +480,7 @@ const JunctionEditor = ({
   const {
     getComparison,
     getDirectDemandComparison,
+    getDirectDemandsComparison,
     getCustomerDemandComparison,
     getCustomerCountComparison,
     isNew,
@@ -487,6 +491,8 @@ const JunctionEditor = ({
   const simPressure = junctionSimulation?.pressure ?? null;
   const simHead = junctionSimulation?.head ?? null;
   const simDemand = junctionSimulation?.demand ?? null;
+  const demandAdjustment = useActiveDemandAdjustment();
+  const resolvedComparison = useResolvedDemandComparison();
   const simLeakage = junctionSimulation
     ? (junctionSimulation.leakage ?? 0)
     : null;
@@ -501,17 +507,30 @@ const JunctionEditor = ({
   }, [junction.id, hydraulicModel]);
 
   const customerCount = customerPoints.length;
-  const totalDemand = useMemo(() => {
-    return customerPoints.reduce(
-      (sum, cp) =>
-        sum +
-        calculateAverageDemand(
-          getCustomerPointDemands(hydraulicModel.demands, cp.id),
-          hydraulicModel.patterns,
-        ),
-      0,
-    );
-  }, [customerPoints, hydraulicModel.demands, hydraulicModel.patterns]);
+  const { baseTotalDemand, totalDemand } = useMemo(() => {
+    let baseTotalDemand = 0;
+    let totalDemand = 0;
+    for (const cp of customerPoints) {
+      const demands = getCustomerPointDemands(hydraulicModel.demands, cp.id);
+      const baseDemand = calculateAverageDemand(
+        demands,
+        hydraulicModel.patterns,
+      );
+      baseTotalDemand += baseDemand;
+      totalDemand += demandAdjustment
+        ? calculateAverageDemand(
+            resolveDemands(demands, demandAdjustment),
+            hydraulicModel.patterns,
+          )
+        : baseDemand;
+    }
+    return { baseTotalDemand, totalDemand };
+  }, [
+    customerPoints,
+    hydraulicModel.demands,
+    hydraulicModel.patterns,
+    demandAdjustment,
+  ]);
 
   const customerDemandPattern = useMemo(
     () =>
@@ -528,12 +547,14 @@ const JunctionEditor = ({
     (property) =>
       getComparison(property, junction.getProperty(property)).hasChanged,
   );
+  const resolvedDirectDemands = resolveDemands(
+    getJunctionDemands(hydraulicModel.demands, junction.id),
+    demandAdjustment,
+  );
   const hasDemandChanges =
+    getDirectDemandsComparison(resolvedDirectDemands).hasChanged ||
     getDirectDemandComparison(
-      calculateAverageDemand(
-        getJunctionDemands(hydraulicModel.demands, junction.id),
-        hydraulicModel.patterns,
-      ),
+      calculateAverageDemand(resolvedDirectDemands, hydraulicModel.patterns),
     ).hasChanged ||
     getCustomerCountComparison(customerCount).hasChanged ||
     getCustomerDemandComparison(totalDemand).hasChanged;
@@ -600,7 +621,7 @@ const JunctionEditor = ({
         onPropertyChange={onPropertyChange}
       />
       <SectionWrapper
-        title={translate("demands")}
+        title={<DemandsSectionTitle demandAdjustment={demandAdjustment} />}
         section="demands"
         hasChanged={hasDemandChanges}
       >
@@ -612,6 +633,8 @@ const JunctionEditor = ({
           onChange={onDemandsChange}
           demandComparator={getDirectDemandComparison}
           readOnly={readonly}
+          demandAdjustment={demandAdjustment}
+          demandsComparator={getDirectDemandsComparison}
         />
         {(customerCount > 0 ||
           getCustomerCountComparison(customerCount).hasChanged) && (
@@ -620,7 +643,11 @@ const JunctionEditor = ({
               name="customerDemand"
               value={totalDemand}
               unit={units.baseDemand}
-              comparison={getCustomerDemandComparison(totalDemand)}
+              comparison={resolvedComparison(
+                getCustomerDemandComparison(totalDemand),
+                baseTotalDemand,
+                totalDemand,
+              )}
               readOnly={true}
             />
             {!!customerDemandPattern && (
@@ -638,6 +665,7 @@ const JunctionEditor = ({
               customerUnit={units.customerDemandPerDay}
               demands={hydraulicModel.demands}
               patterns={hydraulicModel.patterns}
+              demandAdjustment={demandAdjustment}
               comparison={getCustomerCountComparison(customerCount)}
             />
           </>
@@ -803,6 +831,8 @@ const PipeEditor = ({
     pipeStatusLabel(pipeSimulation ?? null),
   );
 
+  const demandAdjustment = useActiveDemandAdjustment();
+  const resolvedComparison = useResolvedDemandComparison();
   const customerPoints = useMemo(() => {
     const connectedCustomerPoints =
       hydraulicModel.customerPointsLookup.getCustomerPoints(pipe.id);
@@ -810,17 +840,30 @@ const PipeEditor = ({
   }, [pipe.id, hydraulicModel]);
 
   const customerCount = customerPoints.length;
-  const totalDemand = useMemo(() => {
-    return customerPoints.reduce(
-      (sum, cp) =>
-        sum +
-        calculateAverageDemand(
-          getCustomerPointDemands(hydraulicModel.demands, cp.id),
-          hydraulicModel.patterns,
-        ),
-      0,
-    );
-  }, [customerPoints, hydraulicModel.demands, hydraulicModel.patterns]);
+  const { baseTotalDemand, totalDemand } = useMemo(() => {
+    let baseTotalDemand = 0;
+    let totalDemand = 0;
+    for (const cp of customerPoints) {
+      const demands = getCustomerPointDemands(hydraulicModel.demands, cp.id);
+      const baseDemand = calculateAverageDemand(
+        demands,
+        hydraulicModel.patterns,
+      );
+      baseTotalDemand += baseDemand;
+      totalDemand += demandAdjustment
+        ? calculateAverageDemand(
+            resolveDemands(demands, demandAdjustment),
+            hydraulicModel.patterns,
+          )
+        : baseDemand;
+    }
+    return { baseTotalDemand, totalDemand };
+  }, [
+    customerPoints,
+    hydraulicModel.demands,
+    hydraulicModel.patterns,
+    demandAdjustment,
+  ]);
 
   const customerDemandPattern = useMemo(
     () =>
@@ -1027,7 +1070,7 @@ const PipeEditor = ({
       {(customerCount > 0 ||
         getCustomerCountComparison(customerCount).hasChanged) && (
         <SectionWrapper
-          title={translate("demands")}
+          title={<DemandsSectionTitle demandAdjustment={demandAdjustment} />}
           section="demands"
           hasChanged={hasDemandChanges}
         >
@@ -1035,7 +1078,11 @@ const PipeEditor = ({
             name="customerDemand"
             value={totalDemand}
             unit={units.baseDemand}
-            comparison={getCustomerDemandComparison(totalDemand)}
+            comparison={resolvedComparison(
+              getCustomerDemandComparison(totalDemand),
+              baseTotalDemand,
+              totalDemand,
+            )}
             readOnly={true}
           />
           {!!customerDemandPattern && (
@@ -1053,6 +1100,7 @@ const PipeEditor = ({
             customerUnit={units.customerDemandPerDay}
             demands={hydraulicModel.demands}
             patterns={hydraulicModel.patterns}
+            demandAdjustment={demandAdjustment}
             comparison={getCustomerCountComparison(customerCount)}
           />
         </SectionWrapper>
