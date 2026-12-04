@@ -29,6 +29,7 @@ export const issueCodes = [
   "valveParallelRegulatorSeparated",
   "pumpDefinitionUnsupported",
   "pumpControlUnsupported",
+  "controlScriptUnsupported",
   "pumpSpeedControlUnsupported",
   "pumpPressureBandUnsupported",
   "remoteSetpointPsvUnsupported",

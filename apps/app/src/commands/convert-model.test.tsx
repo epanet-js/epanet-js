@@ -544,6 +544,7 @@ const aNetwork = (data: Partial<NetworkData> = {}): NetworkData => ({
   curves: [],
   patterns: [],
   controls: [],
+  rules: [],
   customAttributes: [],
   zones: [],
   selectionSetGroups: [],

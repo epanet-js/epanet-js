@@ -154,6 +154,40 @@ export type SelectionSetData = {
   linkRefs: string[];
 };
 
+export type RuleOperator = "<" | "<=" | "=" | ">=" | ">" | "!=";
+
+export type RuleNodeQuantity = "pressure" | "head" | "level" | "demand";
+
+export type RulePremiseData =
+  | {
+      subject: "node";
+      node: ControlNodeRef;
+      quantity: RuleNodeQuantity;
+      operator: RuleOperator;
+      value: number;
+    }
+  | {
+      subject: "linkFlow";
+      link: ControlLinkRef;
+      operator: RuleOperator;
+      value: number;
+    }
+  | { subject: "linkStatus"; link: ControlLinkRef; status: "open" | "closed" }
+  | {
+      subject: "clockTime" | "elapsedTime";
+      operator: RuleOperator;
+      value: number;
+    };
+
+export type RuleActionData = { link: ControlLinkRef } & ControlAction;
+
+export type RuleData = {
+  name: string;
+  premises: RulePremiseData[];
+  actions: RuleActionData[];
+  priority?: number;
+};
+
 export type CustomerPointConnectionData = {
   pipeRef: string;
   nodeRef: string;
@@ -260,6 +294,7 @@ export type NetworkData = {
   curves: CurveData[];
   patterns: PatternData[];
   controls: ControlData[];
+  rules: RuleData[];
   customAttributes: CustomAttributeData[];
   zones: ZoneData[];
   selectionSetGroups: SelectionSetGroupData[];
@@ -288,6 +323,7 @@ export const emptyNetworkData = (): NetworkData => ({
   curves: [],
   patterns: [],
   controls: [],
+  rules: [],
   customAttributes: [],
   zones: [],
   selectionSetGroups: [],
