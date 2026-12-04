@@ -10,6 +10,8 @@ export type {
   CustomAttributeValues,
   CurveData,
   CurvePointData,
+  PipeMaterialData,
+  PipeMaterialEntryData,
   DemandData,
   JunctionData,
   LinkData,

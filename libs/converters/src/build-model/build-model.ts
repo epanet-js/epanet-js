@@ -79,6 +79,9 @@ import {
   emptyCustomAttributesDefinition,
   initializeModelFactories,
   setAttributes,
+  type PipeMaterial,
+  findPipeMaterial,
+  isValidPipeMaterialName,
 } from "@epanet-js/hydraulic-model";
 import { IdGenerator, IdPoolsGenerator } from "@epanet-js/id-generator";
 import {
@@ -152,6 +155,7 @@ export const buildModel = (
     demands: createEmptyDemands(),
     idGenerator,
     customAttributes: customAttributes.definition,
+    pipeMaterials: pipeMaterialsOf(network),
   });
 
   const issues = new IssueCollector();
@@ -1490,3 +1494,17 @@ const unitSystemByFlowUnit: Record<FlowUnit, EpanetUnitSystem | null> = {
 
 const chooseUnitSystem = (flowUnit?: FlowUnit): EpanetUnitSystem =>
   (flowUnit && unitSystemByFlowUnit[flowUnit]) ?? "LPS";
+
+const pipeMaterialsOf = ({ pipeMaterials }: NetworkData): PipeMaterial[] => {
+  const materials: PipeMaterial[] = [];
+  for (const { label, entries } of pipeMaterials ?? []) {
+    if (!isValidPipeMaterialName(label)) continue;
+    if (findPipeMaterial(materials, label) !== undefined) continue;
+
+    materials.push({
+      label,
+      entries: entries.map(({ age, roughness }) => ({ age, roughness })),
+    });
+  }
+  return materials;
+};

@@ -114,6 +114,13 @@ export type PumpData = LinkData & {
 
 export type CurvePointData = { x: number; y: number };
 
+export type PipeMaterialEntryData = { age: number; roughness: number };
+
+export type PipeMaterialData = {
+  label: string;
+  entries: PipeMaterialEntryData[];
+};
+
 export type CurveData = {
   ref: string;
   label?: string;
@@ -258,6 +265,7 @@ export type NetworkData = {
   selectionSetGroups: SelectionSetGroupData[];
   selectionSets: SelectionSetData[];
   customerPoints: CustomerPointData[];
+  pipeMaterials?: PipeMaterialData[];
   patternTimeStep?: number;
   simulationDuration?: number;
   qualityTimeStep?: number;

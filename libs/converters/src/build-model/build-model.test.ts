@@ -47,6 +47,35 @@ const webMercator: Proj4Projection = {
 const aCatalogue = () => new Map([[webMercator.id, webMercator]]);
 
 describe("build model from network data", () => {
+  it("adds each pipe material once, ignoring letter case and invalid names", () => {
+    const { hydraulicModel } = buildModel(
+      aNetwork({
+        pipeMaterials: [
+          {
+            label: "CI",
+            entries: [
+              { age: 0, roughness: 0.03 },
+              { age: 20, roughness: 0.88 },
+            ],
+          },
+          { label: "ci", entries: [{ age: 0, roughness: 9 }] },
+          { label: " PE", entries: [{ age: 0, roughness: 0.01 }] },
+        ],
+      }),
+      { projections: aCatalogue() },
+    );
+
+    expect(hydraulicModel.pipeMaterials).toEqual([
+      {
+        label: "CI",
+        entries: [
+          { age: 0, roughness: 0.03 },
+          { age: 20, roughness: 0.88 },
+        ],
+      },
+    ]);
+  });
+
   it("builds a junction with its label, coordinates and elevation", () => {
     const { hydraulicModel } = buildModel(
       aNetwork({
