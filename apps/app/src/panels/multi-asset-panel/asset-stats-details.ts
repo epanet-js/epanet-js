@@ -7,7 +7,11 @@ import {
 } from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
-import type { RoughnessInferrer } from "@epanet-js/hydraulic-model";
+import type {
+  DemandAdjustment,
+  RoughnessInferrer,
+} from "@epanet-js/hydraulic-model";
+import { resolveDemands } from "@epanet-js/hydraulic-model";
 import {
   Asset,
   AssetId,
@@ -42,17 +46,17 @@ import {
 } from "src/hydraulic-model";
 
 import {
-  type PropertyStatsDeprecated,
-  type QuantityStatsDeprecated,
-  type LiteralCategoryStatsDeprecated,
-  roundToDecimalDeprecated,
-  updateBooleanStatsDeprecated,
-  updateCategoryStatsDeprecated,
-  updateLinkStatsDeprecated,
-  updateQuantityStatsDeprecated,
-} from "./stats-deprecated";
+  type PropertyStats,
+  type QuantityStats,
+  type LiteralCategoryStats,
+  roundToDecimal,
+  updateBooleanStats,
+  updateCategoryStats,
+  updateLinkStats,
+  updateQuantityStats,
+} from "./stats";
 
-type SectionDeprecated =
+type Section =
   | "activeTopology"
   | "modelAttributes"
   | "leakage"
@@ -62,24 +66,24 @@ type SectionDeprecated =
   | "demands"
   | "energyResults";
 
-export type AssetPropertySectionsDeprecated = {
-  [section in SectionDeprecated]: PropertyStatsDeprecated[];
+export type AssetPropertyDetailSections = {
+  [section in Section]: PropertyStats[];
 };
 
-export type MultiAssetsDataDeprecated = {
-  [type in Asset["type"]]: AssetPropertySectionsDeprecated;
+export type MultiAssetDetails = {
+  [type in Asset["type"]]: AssetPropertyDetailSections;
 };
 
-export type AssetCountsDeprecated = {
+export type AssetDetailCounts = {
   [type in Asset["type"]]: number;
 };
 
-export type ComputedMultiAssetDataDeprecated = {
-  data: MultiAssetsDataDeprecated;
-  counts: AssetCountsDeprecated;
+export type ComputedMultiAssetDetails = {
+  data: MultiAssetDetails;
+  counts: AssetDetailCounts;
 };
 
-export const computeAssetsStatsDeprecated = (
+export const computeAssetsStatsDetails = (
   assets: Asset[],
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -87,8 +91,9 @@ export const computeAssetsStatsDeprecated = (
   simulationSettings: SimulationSettings,
   simulationResults: ResultsReader | null,
   inferRoughness: RoughnessInferrer,
-): ComputedMultiAssetDataDeprecated => {
-  const counts: AssetCountsDeprecated = {
+  demandAdjustment?: DemandAdjustment,
+): ComputedMultiAssetDetails => {
+  const counts: AssetDetailCounts = {
     junction: 0,
     pipe: 0,
     pump: 0,
@@ -98,19 +103,19 @@ export const computeAssetsStatsDeprecated = (
   };
 
   const statsMaps = {
-    junction: new Map<string, PropertyStatsDeprecated>(),
-    pipe: new Map<string, PropertyStatsDeprecated>(),
-    pump: new Map<string, PropertyStatsDeprecated>(),
-    valve: new Map<string, PropertyStatsDeprecated>(),
-    reservoir: new Map<string, PropertyStatsDeprecated>(),
-    tank: new Map<string, PropertyStatsDeprecated>(),
+    junction: new Map<string, PropertyStats>(),
+    pipe: new Map<string, PropertyStats>(),
+    pump: new Map<string, PropertyStats>(),
+    valve: new Map<string, PropertyStats>(),
+    reservoir: new Map<string, PropertyStats>(),
+    tank: new Map<string, PropertyStats>(),
   };
 
   for (const asset of assets) {
     switch (asset.type) {
       case "junction":
         counts.junction++;
-        appendJunctionStatsDeprecated(
+        appendJunctionStats(
           statsMaps.junction,
           asset as Junction,
           units,
@@ -120,11 +125,12 @@ export const computeAssetsStatsDeprecated = (
           hydraulicModel.demands,
           hydraulicModel.patterns,
           simulationResults,
+          demandAdjustment,
         );
         break;
       case "pipe":
         counts.pipe++;
-        appendPipeStatsDeprecated(
+        appendPipeStats(
           statsMaps.pipe,
           asset as Pipe,
           units,
@@ -135,11 +141,12 @@ export const computeAssetsStatsDeprecated = (
           simulationSettings,
           inferRoughness,
           simulationResults,
+          demandAdjustment,
         );
         break;
       case "pump":
         counts.pump++;
-        appendPumpStatsDeprecated(
+        appendPumpStats(
           statsMaps.pump,
           asset as Pump,
           units,
@@ -152,7 +159,7 @@ export const computeAssetsStatsDeprecated = (
         break;
       case "valve":
         counts.valve++;
-        appendValveStatsDeprecated(
+        appendValveStats(
           statsMaps.valve,
           asset as Valve,
           hydraulicModel.controlsLookup.hasControls(asset.id),
@@ -163,7 +170,7 @@ export const computeAssetsStatsDeprecated = (
         break;
       case "reservoir":
         counts.reservoir++;
-        appendReservoirStatsDeprecated(
+        appendReservoirStats(
           statsMaps.reservoir,
           asset as Reservoir,
           units,
@@ -174,7 +181,7 @@ export const computeAssetsStatsDeprecated = (
         break;
       case "tank":
         counts.tank++;
-        appendTankStatsDeprecated(
+        appendTankStats(
           statsMaps.tank,
           asset as Tank,
           units,
@@ -190,19 +197,19 @@ export const computeAssetsStatsDeprecated = (
 
   return {
     data: {
-      junction: buildJunctionSectionsDeprecated(statsMaps.junction),
-      pipe: buildPipeSectionsDeprecated(statsMaps.pipe),
-      pump: buildPumpSectionsDeprecated(statsMaps.pump),
-      valve: buildValveSectionsDeprecated(statsMaps.valve),
-      reservoir: buildReservoirSectionsDeprecated(statsMaps.reservoir),
-      tank: buildTankSectionsDeprecated(statsMaps.tank),
+      junction: buildJunctionSections(statsMaps.junction),
+      pipe: buildPipeSections(statsMaps.pipe),
+      pump: buildPumpSections(statsMaps.pump),
+      valve: buildValveSections(statsMaps.valve),
+      reservoir: buildReservoirSections(statsMaps.reservoir),
+      tank: buildTankSections(statsMaps.tank),
     },
     counts,
   };
 };
 
-const appendJunctionStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendJunctionStats = (
+  statsMap: Map<string, PropertyStats>,
   junction: Junction,
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -211,10 +218,11 @@ const appendJunctionStatsDeprecated = (
   demands: Demands,
   patterns: Patterns,
   simulationResults?: ResultsReader | null,
+  demandAdjustment?: DemandAdjustment,
 ) => {
   const id = junction.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", junction.isActive, id);
-  updateQuantityStatsDeprecated(
+  updateBooleanStats(statsMap, "isEnabled", junction.isActive, id);
+  updateQuantityStats(
     statsMap,
     "elevation",
     junction.elevation,
@@ -222,7 +230,7 @@ const appendJunctionStatsDeprecated = (
     formatting,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "emitterCoefficient",
     junction.emitterCoefficient ?? DEFAULT_EMITTER_COEFFICIENT,
@@ -230,7 +238,7 @@ const appendJunctionStatsDeprecated = (
     formatting,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "initialQuality",
     junction.initialQuality ?? DEFAULT_INITIAL_QUALITY,
@@ -238,7 +246,7 @@ const appendJunctionStatsDeprecated = (
     formatting,
     id,
   );
-  updateCategoryStatsDeprecated(
+  updateCategoryStats(
     statsMap,
     "chemicalSourceType",
     junction.chemicalSourceType
@@ -248,7 +256,7 @@ const appendJunctionStatsDeprecated = (
     "none",
   );
   if (junction.chemicalSourceType) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalSourceStrength",
       junction.chemicalSourceStrength,
@@ -261,7 +269,7 @@ const appendJunctionStatsDeprecated = (
       junction.chemicalSourcePatternId !== undefined
         ? patterns.get(junction.chemicalSourcePatternId)
         : undefined;
-    updateLinkStatsDeprecated(
+    updateLinkStats(
       statsMap,
       "chemicalSourcePattern",
       junctionPattern?.label,
@@ -271,10 +279,10 @@ const appendJunctionStatsDeprecated = (
   }
 
   const averageDemand = calculateAverageDemand(
-    getJunctionDemands(demands, junction.id),
+    resolveDemands(getJunctionDemands(demands, junction.id), demandAdjustment),
     patterns,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "directDemand",
     averageDemand,
@@ -290,13 +298,14 @@ const appendJunctionStatsDeprecated = (
   );
 
   if (customerPoints.length > 0) {
-    const totalCustomerDemand = calculateCustomerPointsDemandDeprecated(
+    const totalCustomerDemand = calculateCustomerPointsDemand(
       customerPoints,
       demands,
       patterns,
+      demandAdjustment,
     );
 
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "customerDemand",
       totalCustomerDemand,
@@ -305,7 +314,7 @@ const appendJunctionStatsDeprecated = (
       id,
     );
 
-    updateCustomerCountStatsDeprecated(
+    updateCustomerCountStats(
       statsMap,
       "connectedCustomers",
       customerPoints.length,
@@ -320,27 +329,13 @@ const appendJunctionStatsDeprecated = (
   const actualDemand = junctionSim?.demand ?? null;
 
   if (pressure !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "pressure",
-      pressure,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "pressure", pressure, units, formatting, id);
   }
   if (head !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "head",
-      head,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "head", head, units, formatting, id);
   }
   if (actualDemand !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "actualDemand",
       actualDemand,
@@ -350,7 +345,7 @@ const appendJunctionStatsDeprecated = (
     );
   }
   if (junctionSim) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "leakage",
       junctionSim.leakage ?? 0,
@@ -362,18 +357,11 @@ const appendJunctionStatsDeprecated = (
   }
   const waterAge = junctionSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = junctionSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -384,7 +372,7 @@ const appendJunctionStatsDeprecated = (
   }
   const chemicalConcentration = junctionSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -395,43 +383,50 @@ const appendJunctionStatsDeprecated = (
   }
 };
 
-const calculateCustomerPointsDemandDeprecated = (
+const calculateCustomerPointsDemand = (
   customerPoints: CustomerPoint[],
   demands: Demands,
   patterns: Patterns,
+  demandAdjustment: DemandAdjustment | undefined,
 ): number => {
   return customerPoints.reduce(
     (sum, cp) =>
       sum +
-      calculateAverageDemand(getCustomerPointDemands(demands, cp.id), patterns),
+      calculateAverageDemand(
+        resolveDemands(
+          getCustomerPointDemands(demands, cp.id),
+          demandAdjustment,
+        ),
+        patterns,
+      ),
     0,
   );
 };
 
-const buildJunctionSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildJunctionSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "elevation",
       "emitterCoefficient",
     ]),
     leakage: [],
-    quality: getStatsForPropertiesDeprecated(statsMap, [
+    quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "chemicalSourceType",
       "chemicalSourceStrength",
       "chemicalSourcePattern",
     ]),
     energy: [],
-    demands: getStatsForPropertiesDeprecated(statsMap, [
+    demands: getStatsForProperties(statsMap, [
       "directDemand",
       "customerDemand",
       "connectedCustomers",
     ]),
     energyResults: [],
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "pressure",
       "head",
       "actualDemand",
@@ -443,8 +438,8 @@ const buildJunctionSectionsDeprecated = (
   };
 };
 
-const appendPipeStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendPipeStats = (
+  statsMap: Map<string, PropertyStats>,
   pipe: Pipe,
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -454,16 +449,17 @@ const appendPipeStatsDeprecated = (
   simulationSettings: SimulationSettings,
   inferRoughness: RoughnessInferrer,
   simulationResults?: ResultsReader | null,
+  demandAdjustment?: DemandAdjustment,
 ) => {
   const id = pipe.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", pipe.isActive, id);
-  updateCategoryStatsDeprecated(
+  updateBooleanStats(statsMap, "isEnabled", pipe.isActive, id);
+  updateCategoryStats(
     statsMap,
     "initialStatus",
     "pipe." + pipe.initialStatus,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "diameter",
     pipe.diameter,
@@ -472,37 +468,17 @@ const appendPipeStatsDeprecated = (
     id,
     { emptyLabel: "none" },
   );
-  updateQuantityStatsDeprecated(
-    statsMap,
-    "length",
-    pipe.length,
-    units,
-    formatting,
-    id,
-    { emptyLabel: "none" },
-  );
-  updateCategoryStatsDeprecated(
-    statsMap,
-    "material",
-    pipe.material,
-    id,
-    "none",
-  );
-  updateQuantityStatsDeprecated(
-    statsMap,
-    "year",
-    pipe.year,
-    units,
-    formatting,
-    id,
-    {
-      unit: null,
-      decimals: 0,
-      isInteger: true,
-      emptyLabel: "none",
-    },
-  );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(statsMap, "length", pipe.length, units, formatting, id, {
+    emptyLabel: "none",
+  });
+  updateCategoryStats(statsMap, "material", pipe.material, id, "none");
+  updateQuantityStats(statsMap, "year", pipe.year, units, formatting, id, {
+    unit: null,
+    decimals: 0,
+    isInteger: true,
+    emptyLabel: "none",
+  });
+  updateQuantityStats(
     statsMap,
     "roughness",
     pipe.roughness ?? inferRoughness(pipe),
@@ -511,7 +487,7 @@ const appendPipeStatsDeprecated = (
     id,
     { emptyLabel: "none" },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "minorLoss",
     pipe.minorLoss ?? DEFAULT_MINOR_LOSS,
@@ -520,7 +496,7 @@ const appendPipeStatsDeprecated = (
     id,
   );
   const leakageUnits = getLeakageUnits(units);
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "leakArea",
     pipe.leakArea ?? 0,
@@ -531,7 +507,7 @@ const appendPipeStatsDeprecated = (
       unit: leakageUnits.leakArea,
     },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "leakExpansion",
     pipe.leakExpansion ?? 0,
@@ -540,7 +516,7 @@ const appendPipeStatsDeprecated = (
     id,
     { unit: leakageUnits.leakExpansion },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "bulkReactionCoeff",
     pipe.bulkReactionCoeff,
@@ -552,7 +528,7 @@ const appendPipeStatsDeprecated = (
       emptyValue: simulationSettings.reactionGlobalBulk,
     },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "wallReactionCoeff",
     pipe.wallReactionCoeff,
@@ -567,13 +543,14 @@ const appendPipeStatsDeprecated = (
 
   const customerPoints = customerPointsLookup.getCustomerPoints(pipe.id);
   if (customerPoints.size > 0) {
-    const totalCustomerDemand = calculateCustomerPointsDemandDeprecated(
+    const totalCustomerDemand = calculateCustomerPointsDemand(
       Array.from(customerPoints),
       demands,
       patterns,
+      demandAdjustment,
     );
 
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "customerDemand",
       totalCustomerDemand,
@@ -582,7 +559,7 @@ const appendPipeStatsDeprecated = (
       id,
     );
 
-    updateCustomerCountStatsDeprecated(
+    updateCustomerCountStats(
       statsMap,
       "connectedCustomers",
       customerPoints.size,
@@ -599,27 +576,13 @@ const appendPipeStatsDeprecated = (
   const status = pipeSim?.status ?? null;
 
   if (flow !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "flow",
-      flow,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "flow", flow, units, formatting, id);
   }
   if (velocity !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "velocity",
-      velocity,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "velocity", velocity, units, formatting, id);
   }
   if (unitHeadloss !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "unitHeadloss",
       unitHeadloss,
@@ -629,17 +592,10 @@ const appendPipeStatsDeprecated = (
     );
   }
   if (headloss !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "headloss",
-      headloss,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "headloss", headloss, units, formatting, id);
   }
   if (pipeSim) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "leakage",
       pipeSim.leakage ?? 0,
@@ -651,22 +607,15 @@ const appendPipeStatsDeprecated = (
   }
   if (status !== null) {
     const statusLabel = "pipe." + status;
-    updateCategoryStatsDeprecated(statsMap, "pipeStatus", statusLabel, id);
+    updateCategoryStats(statsMap, "pipeStatus", statusLabel, id);
   }
   const waterAge = pipeSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = pipeSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -677,7 +626,7 @@ const appendPipeStatsDeprecated = (
   }
   const chemicalConcentration = pipeSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -688,12 +637,12 @@ const appendPipeStatsDeprecated = (
   }
 };
 
-const buildPipeSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildPipeSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "initialStatus",
       "diameter",
       "length",
@@ -702,21 +651,18 @@ const buildPipeSectionsDeprecated = (
       "material",
       "year",
     ]),
-    leakage: getStatsForPropertiesDeprecated(statsMap, [
-      "leakArea",
-      "leakExpansion",
-    ]),
-    quality: getStatsForPropertiesDeprecated(statsMap, [
+    leakage: getStatsForProperties(statsMap, ["leakArea", "leakExpansion"]),
+    quality: getStatsForProperties(statsMap, [
       "bulkReactionCoeff",
       "wallReactionCoeff",
     ]),
     energy: [],
-    demands: getStatsForPropertiesDeprecated(statsMap, [
+    demands: getStatsForProperties(statsMap, [
       "customerDemand",
       "connectedCustomers",
     ]),
     energyResults: [],
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "flow",
       "velocity",
       "unitHeadloss",
@@ -730,8 +676,8 @@ const buildPipeSectionsDeprecated = (
   };
 };
 
-const appendPumpStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendPumpStats = (
+  statsMap: Map<string, PropertyStats>,
   pump: Pump,
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -741,26 +687,26 @@ const appendPumpStatsDeprecated = (
   simulationResults?: ResultsReader | null,
 ) => {
   const id = pump.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", pump.isActive, id);
+  updateBooleanStats(statsMap, "isEnabled", pump.isActive, id);
 
   const pumpType: string =
     pump.definitionType === "curveId" ? "namedCurve" : pump.definitionType;
-  updateCategoryStatsDeprecated(statsMap, "pumpType", pumpType, id);
+  updateCategoryStats(statsMap, "pumpType", pumpType, id);
 
   const pumpCurve =
     pump.definitionType === "curveId" && pump.curveId
       ? curves.get(pump.curveId)
       : undefined;
-  updateLinkStatsDeprecated(statsMap, "pumpName", pumpCurve?.label, id, "none");
+  updateLinkStats(statsMap, "pumpName", pumpCurve?.label, id, "none");
 
-  updateCategoryStatsDeprecated(
+  updateCategoryStats(
     statsMap,
     "initialStatus",
     "pump." + pump.initialStatus,
     id,
   );
 
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "speed",
     pump.speed ?? DEFAULT_SPEED,
@@ -772,7 +718,7 @@ const appendPumpStatsDeprecated = (
     pump.speedPatternId !== undefined
       ? patterns.get(pump.speedPatternId)
       : undefined;
-  updateLinkStatsDeprecated(
+  updateLinkStats(
     statsMap,
     "speedPattern",
     speedPattern?.label,
@@ -784,7 +730,7 @@ const appendPumpStatsDeprecated = (
   const efficiencyCurve = pump.efficiencyCurveId
     ? curves.get(pump.efficiencyCurveId)
     : undefined;
-  updateLinkStatsDeprecated(
+  updateLinkStats(
     statsMap,
     "efficiencyCurve",
     efficiencyCurve?.label,
@@ -792,7 +738,7 @@ const appendPumpStatsDeprecated = (
     "none",
   );
 
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "energyPrice",
     pump.energyPrice,
@@ -810,7 +756,7 @@ const appendPumpStatsDeprecated = (
   const energyPattern = pump.energyPricePatternId
     ? patterns.get(pump.energyPricePatternId)
     : undefined;
-  updateLinkStatsDeprecated(
+  updateLinkStats(
     statsMap,
     "energyPricePattern",
     energyPattern?.label,
@@ -826,45 +772,24 @@ const appendPumpStatsDeprecated = (
   const statusWarning = pumpSim?.statusWarning ?? null;
 
   if (flow !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "flow",
-      flow,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "flow", flow, units, formatting, id);
   }
   if (head !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "pumpHead",
-      head,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "pumpHead", head, units, formatting, id);
   }
   if (status !== null) {
     const statusLabel = statusWarning
       ? `pump.${status}.${statusWarning}`
       : "pump." + status;
-    updateCategoryStatsDeprecated(statsMap, "pumpStatus", statusLabel, id);
+    updateCategoryStats(statsMap, "pumpStatus", statusLabel, id);
   }
   const waterAge = pumpSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = pumpSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -875,7 +800,7 @@ const appendPumpStatsDeprecated = (
   }
   const chemicalConcentration = pumpSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -898,7 +823,7 @@ const appendPumpStatsDeprecated = (
     };
     const noUnit = { unit: null as Unit, decimals: 2 };
 
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "utilization",
       energy.utilization,
@@ -907,7 +832,7 @@ const appendPumpStatsDeprecated = (
       id,
       percentUnit,
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "averageEfficiency",
       energy.averageEfficiency,
@@ -916,7 +841,7 @@ const appendPumpStatsDeprecated = (
       id,
       percentUnit,
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "averageKwPerFlowUnit",
       energy.averageKwPerFlowUnit,
@@ -925,7 +850,7 @@ const appendPumpStatsDeprecated = (
       id,
       { decimals: 2 },
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "averageKw",
       energy.averageKw,
@@ -934,7 +859,7 @@ const appendPumpStatsDeprecated = (
       id,
       powerUnit,
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "peakKw",
       energy.peakKw,
@@ -943,7 +868,7 @@ const appendPumpStatsDeprecated = (
       id,
       powerUnit,
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "averageCostPerDay",
       energy.averageCostPerDay,
@@ -955,12 +880,12 @@ const appendPumpStatsDeprecated = (
   }
 };
 
-const buildPumpSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildPumpSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   // Remove pumpName row if no pumps have named curves
   const pumpNameStats = statsMap.get("pumpName") as
-    | LiteralCategoryStatsDeprecated
+    | LiteralCategoryStats
     | undefined;
   if (
     pumpNameStats &&
@@ -988,8 +913,8 @@ const buildPumpSectionsDeprecated = (
   }
 
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "pumpType",
       "pumpName",
       "initialStatus",
@@ -998,13 +923,13 @@ const buildPumpSectionsDeprecated = (
     ]),
     leakage: [],
     quality: [],
-    energy: getStatsForPropertiesDeprecated(statsMap, [
+    energy: getStatsForProperties(statsMap, [
       "efficiencyCurve",
       "energyPrice",
       "energyPricePattern",
     ]),
     demands: [],
-    energyResults: getStatsForPropertiesDeprecated(statsMap, [
+    energyResults: getStatsForProperties(statsMap, [
       "utilization",
       "averageEfficiency",
       "averageKwPerFlowUnit",
@@ -1012,7 +937,7 @@ const buildPumpSectionsDeprecated = (
       "peakKw",
       "averageCostPerDay",
     ]),
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "flow",
       "pumpHead",
       "pumpStatus",
@@ -1023,8 +948,8 @@ const buildPumpSectionsDeprecated = (
   };
 };
 
-const appendValveStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendValveStats = (
+  statsMap: Map<string, PropertyStats>,
   valve: Valve,
   isSetByControl: boolean,
   units: UnitsSpec,
@@ -1032,20 +957,15 @@ const appendValveStatsDeprecated = (
   simulationResults?: ResultsReader | null,
 ) => {
   const id = valve.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", valve.isActive, id);
-  updateCategoryStatsDeprecated(
-    statsMap,
-    "valveType",
-    `valve.${valve.kind}`,
-    id,
-  );
-  updateCategoryStatsDeprecated(
+  updateBooleanStats(statsMap, "isEnabled", valve.isActive, id);
+  updateCategoryStats(statsMap, "valveType", `valve.${valve.kind}`, id);
+  updateCategoryStats(
     statsMap,
     "initialStatus",
     "valve." + valve.initialStatus,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "setting",
     isSetByControl ? null : valve.setting,
@@ -1058,7 +978,7 @@ const appendValveStatsDeprecated = (
         : "none",
     },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "diameter",
     valve.diameter,
@@ -1067,7 +987,7 @@ const appendValveStatsDeprecated = (
     id,
     { emptyLabel: "none" },
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "minorLoss",
     valve.minorLoss ?? DEFAULT_MINOR_LOSS,
@@ -1084,53 +1004,25 @@ const appendValveStatsDeprecated = (
   const status = valveSim?.status ?? null;
 
   if (flow !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "flow",
-      flow,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "flow", flow, units, formatting, id);
   }
   if (velocity !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "velocity",
-      velocity,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "velocity", velocity, units, formatting, id);
   }
   if (headloss !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "headloss",
-      headloss,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "headloss", headloss, units, formatting, id);
   }
   if (status !== null) {
     const statusLabel = `valve.${status}`;
-    updateCategoryStatsDeprecated(statsMap, "valveStatus", statusLabel, id);
+    updateCategoryStats(statsMap, "valveStatus", statusLabel, id);
   }
   const waterAge = valveSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = valveSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -1141,7 +1033,7 @@ const appendValveStatsDeprecated = (
   }
   const chemicalConcentration = valveSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -1152,12 +1044,12 @@ const appendValveStatsDeprecated = (
   }
 };
 
-const buildValveSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildValveSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "valveType",
       "setting",
       "initialStatus",
@@ -1169,7 +1061,7 @@ const buildValveSectionsDeprecated = (
     energy: [],
     demands: [],
     energyResults: [],
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "flow",
       "velocity",
       "headloss",
@@ -1181,8 +1073,8 @@ const buildValveSectionsDeprecated = (
   };
 };
 
-const appendReservoirStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendReservoirStats = (
+  statsMap: Map<string, PropertyStats>,
   reservoir: Reservoir,
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -1190,8 +1082,8 @@ const appendReservoirStatsDeprecated = (
   simulationResults?: ResultsReader | null,
 ) => {
   const id = reservoir.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", reservoir.isActive, id);
-  updateQuantityStatsDeprecated(
+  updateBooleanStats(statsMap, "isEnabled", reservoir.isActive, id);
+  updateQuantityStats(
     statsMap,
     "elevation",
     reservoir.elevation,
@@ -1200,7 +1092,7 @@ const appendReservoirStatsDeprecated = (
     id,
   );
 
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "initialQuality",
     reservoir.initialQuality ?? DEFAULT_INITIAL_QUALITY,
@@ -1208,7 +1100,7 @@ const appendReservoirStatsDeprecated = (
     formatting,
     id,
   );
-  updateCategoryStatsDeprecated(
+  updateCategoryStats(
     statsMap,
     "chemicalSourceType",
     reservoir.chemicalSourceType
@@ -1218,7 +1110,7 @@ const appendReservoirStatsDeprecated = (
     "none",
   );
   if (reservoir.chemicalSourceType) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalSourceStrength",
       reservoir.chemicalSourceStrength,
@@ -1231,7 +1123,7 @@ const appendReservoirStatsDeprecated = (
       reservoir.chemicalSourcePatternId !== undefined
         ? patterns.get(reservoir.chemicalSourcePatternId)
         : undefined;
-    updateLinkStatsDeprecated(
+    updateLinkStats(
       statsMap,
       "chemicalSourcePattern",
       reservoirPattern?.label,
@@ -1241,19 +1133,12 @@ const appendReservoirStatsDeprecated = (
   }
 
   const averageHead = calculateAverageHead(reservoir, patterns);
-  updateQuantityStatsDeprecated(
-    statsMap,
-    "head",
-    averageHead,
-    units,
-    formatting,
-    id,
-  );
+  updateQuantityStats(statsMap, "head", averageHead, units, formatting, id);
   const reservoirHeadPattern =
     reservoir.headPatternId !== undefined
       ? patterns.get(reservoir.headPatternId)
       : undefined;
-  updateLinkStatsDeprecated(
+  updateLinkStats(
     statsMap,
     "headPattern",
     reservoirHeadPattern?.label,
@@ -1266,49 +1151,21 @@ const appendReservoirStatsDeprecated = (
   const simHead = reservoirSim?.head ?? null;
   const netFlow = reservoirSim?.netFlow ?? null;
   if (pressure !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "pressure",
-      pressure,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "pressure", pressure, units, formatting, id);
   }
   if (simHead !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "actualHead",
-      simHead,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "actualHead", simHead, units, formatting, id);
   }
   if (netFlow !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "netFlow",
-      netFlow,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "netFlow", netFlow, units, formatting, id);
   }
   const waterAge = reservoirSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = reservoirSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -1319,7 +1176,7 @@ const appendReservoirStatsDeprecated = (
   }
   const chemicalConcentration = reservoirSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -1330,18 +1187,18 @@ const appendReservoirStatsDeprecated = (
   }
 };
 
-const buildReservoirSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildReservoirSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "elevation",
       "head",
       "headPattern",
     ]),
     leakage: [],
-    quality: getStatsForPropertiesDeprecated(statsMap, [
+    quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "chemicalSourceType",
       "chemicalSourceStrength",
@@ -1350,7 +1207,7 @@ const buildReservoirSectionsDeprecated = (
     energy: [],
     demands: [],
     energyResults: [],
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "pressure",
       "actualHead",
       "netFlow",
@@ -1361,8 +1218,8 @@ const buildReservoirSectionsDeprecated = (
   };
 };
 
-const appendTankStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const appendTankStats = (
+  statsMap: Map<string, PropertyStats>,
   tank: Tank,
   units: UnitsSpec,
   formatting: FormattingSpec,
@@ -1372,8 +1229,8 @@ const appendTankStatsDeprecated = (
   simulationResults?: ResultsReader | null,
 ) => {
   const id = tank.id;
-  updateBooleanStatsDeprecated(statsMap, "isEnabled", tank.isActive, id);
-  updateQuantityStatsDeprecated(
+  updateBooleanStats(statsMap, "isEnabled", tank.isActive, id);
+  updateQuantityStats(
     statsMap,
     "elevation",
     tank.elevation,
@@ -1381,7 +1238,7 @@ const appendTankStatsDeprecated = (
     formatting,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "initialLevel",
     tank.initialLevel,
@@ -1391,7 +1248,7 @@ const appendTankStatsDeprecated = (
     { emptyLabel: "none" },
   );
   if (!tank.volumeCurveId) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "minLevel",
       tank.minLevel,
@@ -1400,7 +1257,7 @@ const appendTankStatsDeprecated = (
       id,
       { emptyLabel: "none" },
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "maxLevel",
       tank.maxLevel,
@@ -1409,7 +1266,7 @@ const appendTankStatsDeprecated = (
       id,
       { emptyLabel: "none" },
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "diameter",
       tank.diameter,
@@ -1418,7 +1275,7 @@ const appendTankStatsDeprecated = (
       id,
       { emptyLabel: "none" },
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "minVolume",
       tank.minVolume ?? DEFAULT_MIN_VOLUME,
@@ -1426,7 +1283,7 @@ const appendTankStatsDeprecated = (
       formatting,
       id,
     );
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "maxVolume",
       tank.maxVolume,
@@ -1435,19 +1292,13 @@ const appendTankStatsDeprecated = (
       id,
       { emptyLabel: "none" },
     );
-    updateLinkStatsDeprecated(statsMap, "volumeCurve", null, id, "none");
+    updateLinkStats(statsMap, "volumeCurve", null, id, "none");
   } else {
     const curve = curves.get(tank.volumeCurveId);
     if (curve) {
-      updateLinkStatsDeprecated(
-        statsMap,
-        "volumeCurve",
-        curve.label,
-        id,
-        "none",
-      );
+      updateLinkStats(statsMap, "volumeCurve", curve.label, id, "none");
       const range = tankVolumeCurveRange(curve);
-      updateQuantityStatsDeprecated(
+      updateQuantityStats(
         statsMap,
         "minLevel",
         range.minLevel,
@@ -1455,7 +1306,7 @@ const appendTankStatsDeprecated = (
         formatting,
         id,
       );
-      updateQuantityStatsDeprecated(
+      updateQuantityStats(
         statsMap,
         "maxLevel",
         range.maxLevel,
@@ -1463,7 +1314,7 @@ const appendTankStatsDeprecated = (
         formatting,
         id,
       );
-      updateQuantityStatsDeprecated(
+      updateQuantityStats(
         statsMap,
         "minVolume",
         range.minVolume,
@@ -1471,7 +1322,7 @@ const appendTankStatsDeprecated = (
         formatting,
         id,
       );
-      updateQuantityStatsDeprecated(
+      updateQuantityStats(
         statsMap,
         "maxVolume",
         range.maxVolume,
@@ -1483,10 +1334,10 @@ const appendTankStatsDeprecated = (
   }
 
   if (tank.overflow !== undefined) {
-    updateBooleanStatsDeprecated(statsMap, "canOverflow", tank.overflow, id);
+    updateBooleanStats(statsMap, "canOverflow", tank.overflow, id);
   }
 
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "initialQuality",
     tank.initialQuality ?? DEFAULT_INITIAL_QUALITY,
@@ -1494,7 +1345,7 @@ const appendTankStatsDeprecated = (
     formatting,
     id,
   );
-  updateQuantityStatsDeprecated(
+  updateQuantityStats(
     statsMap,
     "bulkReactionCoeff",
     tank.bulkReactionCoeff,
@@ -1506,7 +1357,7 @@ const appendTankStatsDeprecated = (
       emptyValue: simulationSettings.reactionGlobalBulk,
     },
   );
-  updateCategoryStatsDeprecated(
+  updateCategoryStats(
     statsMap,
     "chemicalSourceType",
     tank.chemicalSourceType ? "source." + tank.chemicalSourceType : undefined,
@@ -1514,7 +1365,7 @@ const appendTankStatsDeprecated = (
     "none",
   );
   if (tank.chemicalSourceType) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalSourceStrength",
       tank.chemicalSourceStrength,
@@ -1527,7 +1378,7 @@ const appendTankStatsDeprecated = (
       tank.chemicalSourcePatternId !== undefined
         ? patterns.get(tank.chemicalSourcePatternId)
         : undefined;
-    updateLinkStatsDeprecated(
+    updateLinkStats(
       statsMap,
       "chemicalSourcePattern",
       tankPattern?.label,
@@ -1537,8 +1388,8 @@ const appendTankStatsDeprecated = (
   }
 
   const mixingLabel = "tank." + tank.mixingModel;
-  updateCategoryStatsDeprecated(statsMap, "mixingModel", mixingLabel, id);
-  updateQuantityStatsDeprecated(
+  updateCategoryStats(statsMap, "mixingModel", mixingLabel, id);
+  updateQuantityStats(
     statsMap,
     "mixingFraction",
     tank.mixingFraction ?? DEFAULT_MIXING_FRACTION,
@@ -1556,69 +1407,27 @@ const appendTankStatsDeprecated = (
   const volume = tankSim?.volume ?? null;
 
   if (pressure !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "pressure",
-      pressure,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "pressure", pressure, units, formatting, id);
   }
   if (head !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "head",
-      head,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "head", head, units, formatting, id);
   }
   if (netFlow !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "netFlow",
-      netFlow,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "netFlow", netFlow, units, formatting, id);
   }
   if (level !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "level",
-      level,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "level", level, units, formatting, id);
   }
   if (volume !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "volume",
-      volume,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "volume", volume, units, formatting, id);
   }
   const waterAge = tankSim?.waterAge ?? null;
   if (waterAge !== null) {
-    updateQuantityStatsDeprecated(
-      statsMap,
-      "waterAge",
-      waterAge,
-      units,
-      formatting,
-      id,
-    );
+    updateQuantityStats(statsMap, "waterAge", waterAge, units, formatting, id);
   }
   const waterTrace = tankSim?.waterTrace ?? null;
   if (waterTrace !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "waterTrace",
       waterTrace,
@@ -1629,7 +1438,7 @@ const appendTankStatsDeprecated = (
   }
   const chemicalConcentration = tankSim?.chemicalConcentration ?? null;
   if (chemicalConcentration !== null) {
-    updateQuantityStatsDeprecated(
+    updateQuantityStats(
       statsMap,
       "chemicalConcentration",
       chemicalConcentration,
@@ -1640,20 +1449,20 @@ const appendTankStatsDeprecated = (
   }
 };
 
-const buildTankSectionsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
-): AssetPropertySectionsDeprecated => {
+const buildTankSections = (
+  statsMap: Map<string, PropertyStats>,
+): AssetPropertyDetailSections => {
   // Remove volumeCurve row if no tanks actually have curves
   const curveStats = statsMap.get("volumeCurve") as
-    | LiteralCategoryStatsDeprecated
+    | LiteralCategoryStats
     | undefined;
   if (curveStats && curveStats.values.size === 0 && !!curveStats.emptyBucket) {
     statsMap.delete("volumeCurve");
   }
 
   return {
-    activeTopology: getStatsForPropertiesDeprecated(statsMap, ["isEnabled"]),
-    modelAttributes: getStatsForPropertiesDeprecated(statsMap, [
+    activeTopology: getStatsForProperties(statsMap, ["isEnabled"]),
+    modelAttributes: getStatsForProperties(statsMap, [
       "elevation",
       "initialLevel",
       "maxVolume",
@@ -1665,7 +1474,7 @@ const buildTankSectionsDeprecated = (
       "canOverflow",
     ]),
     leakage: [],
-    quality: getStatsForPropertiesDeprecated(statsMap, [
+    quality: getStatsForProperties(statsMap, [
       "initialQuality",
       "mixingModel",
       "mixingFraction",
@@ -1677,7 +1486,7 @@ const buildTankSectionsDeprecated = (
     energy: [],
     demands: [],
     energyResults: [],
-    simulationResults: getStatsForPropertiesDeprecated(statsMap, [
+    simulationResults: getStatsForProperties(statsMap, [
       "pressure",
       "head",
       "netFlow",
@@ -1690,8 +1499,8 @@ const buildTankSectionsDeprecated = (
   };
 };
 
-const updateCustomerCountStatsDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const updateCustomerCountStats = (
+  statsMap: Map<string, PropertyStats>,
   property: string,
   value: number,
   assetId: AssetId,
@@ -1711,7 +1520,7 @@ const updateCustomerCountStatsDeprecated = (
     });
   }
 
-  const stats = statsMap.get(property) as QuantityStatsDeprecated;
+  const stats = statsMap.get(property) as QuantityStats;
 
   if (value < stats.min) stats.min = value;
   if (value > stats.max) stats.max = value;
@@ -1723,14 +1532,14 @@ const updateCustomerCountStatsDeprecated = (
   stats.values.set(value, ids);
 
   const mean = stats.sum / stats.times;
-  stats.mean = roundToDecimalDeprecated(mean, 0);
+  stats.mean = roundToDecimal(mean, 0);
 };
 
-const getStatsForPropertiesDeprecated = (
-  statsMap: Map<string, PropertyStatsDeprecated>,
+const getStatsForProperties = (
+  statsMap: Map<string, PropertyStats>,
   properties: string[],
-): PropertyStatsDeprecated[] => {
-  const result: PropertyStatsDeprecated[] = [];
+): PropertyStats[] => {
+  const result: PropertyStats[] = [];
 
   for (const property of properties) {
     const stats = statsMap.get(property);

@@ -7,7 +7,11 @@ import {
 } from "@epanet-js/project-settings";
 import type { ResultsReader } from "@epanet-js/simulation";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
-import type { RoughnessInferrer } from "@epanet-js/hydraulic-model";
+import type {
+  DemandAdjustment,
+  RoughnessInferrer,
+} from "@epanet-js/hydraulic-model";
+import { resolveDemands } from "@epanet-js/hydraulic-model";
 import {
   Asset,
   AssetId,
@@ -119,6 +123,7 @@ export const computeAssetsStats = (
   simulationSettings: SimulationSettings,
   simulationResults: ResultsReader | null,
   inferRoughness: RoughnessInferrer,
+  demandAdjustment?: DemandAdjustment,
 ): ComputedMultiAssetData => {
   const counts: AssetCounts = {
     junction: 0,
@@ -155,6 +160,7 @@ export const computeAssetsStats = (
           hydraulicModel.demands,
           hydraulicModel.patterns,
           simulationResults,
+          demandAdjustment,
         );
         break;
       case "pipe":
@@ -170,6 +176,7 @@ export const computeAssetsStats = (
           simulationSettings,
           inferRoughness,
           simulationResults,
+          demandAdjustment,
         );
         break;
       case "pump":
@@ -246,6 +253,7 @@ const appendJunctionStats = (
   demands: Demands,
   patterns: Patterns,
   simulationResults?: ResultsReader | null,
+  demandAdjustment?: DemandAdjustment,
 ) => {
   const id = junction.id;
   updateBooleanStats(statsMap, "isEnabled", junction.isActive, id);
@@ -306,7 +314,7 @@ const appendJunctionStats = (
   }
 
   const averageDemand = calculateAverageDemand(
-    getJunctionDemands(demands, junction.id),
+    resolveDemands(getJunctionDemands(demands, junction.id), demandAdjustment),
     patterns,
   );
   updateQuantityStats(
@@ -329,6 +337,7 @@ const appendJunctionStats = (
       customerPoints,
       demands,
       patterns,
+      demandAdjustment,
     );
 
     updateQuantityStats(
@@ -413,11 +422,18 @@ const calculateCustomerPointsDemand = (
   customerPoints: CustomerPoint[],
   demands: Demands,
   patterns: Patterns,
+  demandAdjustment: DemandAdjustment | undefined,
 ): number => {
   return customerPoints.reduce(
     (sum, cp) =>
       sum +
-      calculateAverageDemand(getCustomerPointDemands(demands, cp.id), patterns),
+      calculateAverageDemand(
+        resolveDemands(
+          getCustomerPointDemands(demands, cp.id),
+          demandAdjustment,
+        ),
+        patterns,
+      ),
     0,
   );
 };
@@ -468,6 +484,7 @@ const appendPipeStats = (
   simulationSettings: SimulationSettings,
   inferRoughness: RoughnessInferrer,
   simulationResults?: ResultsReader | null,
+  demandAdjustment?: DemandAdjustment,
 ) => {
   const id = pipe.id;
   updateBooleanStats(statsMap, "isEnabled", pipe.isActive, id);
@@ -567,6 +584,7 @@ const appendPipeStats = (
       Array.from(customerPoints),
       demands,
       patterns,
+      demandAdjustment,
     );
 
     updateQuantityStats(

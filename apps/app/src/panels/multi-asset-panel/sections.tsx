@@ -1,5 +1,7 @@
 import { type ReactNode } from "react";
 import { useTranslate } from "src/hooks/use-translate";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
+import { DemandsSectionTitle } from "src/panels/asset-panel/ui-components";
 import { Section, SectionList } from "src/components/form/fields";
 import { SummaryValueRow, ReadOnlySummaryValueRow } from "./summary-value-row";
 import { AssetPropertySections } from "./asset-stats";
@@ -56,6 +58,7 @@ export function AssetTypeSections({
   customAttributes,
 }: AssetSectionProps) {
   const translate = useTranslate();
+  const demandAdjustment = useActiveDemandAdjustment();
 
   const isEditableSection = (sectionKey: keyof AssetPropertySections) =>
     sectionKey === "modelAttributes" ||
@@ -76,7 +79,13 @@ export function AssetTypeSections({
     return (
       <Section
         key={sectionKey}
-        title={translate(sectionKey)}
+        title={
+          sectionKey === "demands" ? (
+            <DemandsSectionTitle demandAdjustment={demandAdjustment} />
+          ) : (
+            translate(sectionKey)
+          )
+        }
         variant="secondary"
       >
         {sections[sectionKey].map((stat) => {
@@ -142,6 +151,7 @@ export function CustomerPointSection({
   customAttributes?: ReactNode;
 }) {
   const translate = useTranslate();
+  const demandAdjustment = useActiveDemandAdjustment();
 
   const renderStatSection = (
     sectionKey: keyof CustomerPointPropertySections,
@@ -153,7 +163,13 @@ export function CustomerPointSection({
     return (
       <Section
         key={sectionKey}
-        title={translate(sectionKey)}
+        title={
+          sectionKey === "demands" ? (
+            <DemandsSectionTitle demandAdjustment={demandAdjustment} />
+          ) : (
+            translate(sectionKey)
+          )
+        }
         variant="secondary"
       >
         {(stats as SummaryPropertyStats[]).map((stat) => (

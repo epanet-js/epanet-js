@@ -27,11 +27,12 @@ import { modelFactoriesAtom } from "src/state/model-factories";
 import { multiAssetPanelCollapseAtom } from "src/state/layout";
 import { selectionAtom } from "src/state/selection";
 import { computeAssetsStats } from "./asset-stats";
-import { computeAssetsStatsDeprecated } from "./asset-stats-deprecated";
+import { computeAssetsStatsDetails } from "./asset-stats-details";
 import { BATCH_EDITABLE_PROPERTIES } from "./batch-edit-property-config";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import { useRoughnessInferrer } from "src/hooks/use-roughness-inferrer";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { useUserTracking } from "src/infra/user-tracking";
 import { changeProperty } from "@epanet-js/hydraulic-model-operations";
 import type { ChangeableProperty } from "@epanet-js/hydraulic-model-operations";
@@ -69,6 +70,7 @@ export function MultiAssetPanel({
   const showPatternsLibrary = useShowPatternsLibrary();
   const inferRoughness = useRoughnessInferrer();
   const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
+  const demandAdjustment = useActiveDemandAdjustment();
   const { data: multiAssetData, counts: assetCounts } = useMemo(() => {
     const computed = computeAssetsStats(
       selectedAssets,
@@ -78,6 +80,7 @@ export function MultiAssetPanel({
       simulationSettings,
       simulationResults,
       inferRoughness,
+      demandAdjustment,
     );
     if (isLeakageOn) return computed;
     const { pipe, junction } = computed.data;
@@ -107,6 +110,7 @@ export function MultiAssetPanel({
     simulationSettings,
     inferRoughness,
     isLeakageOn,
+    demandAdjustment,
   ]);
 
   const assetIdsByType = useMemo(() => {
@@ -203,7 +207,7 @@ export function MultiAssetPanel({
   const computeDetailedStats = useCallback(
     (assetType: Asset["type"], property: string) => {
       const assetsOfType = selectedAssets.filter((a) => a.type === assetType);
-      const { data } = computeAssetsStatsDeprecated(
+      const { data } = computeAssetsStatsDetails(
         assetsOfType,
         units,
         formatting,
@@ -211,6 +215,7 @@ export function MultiAssetPanel({
         simulationSettings,
         simulationResults,
         inferRoughness,
+        demandAdjustment,
       );
       for (const stats of Object.values(data[assetType])) {
         const found = stats.find((s) => s.property === property);
@@ -226,6 +231,7 @@ export function MultiAssetPanel({
       simulationSettings,
       simulationResults,
       inferRoughness,
+      demandAdjustment,
     ],
   );
 

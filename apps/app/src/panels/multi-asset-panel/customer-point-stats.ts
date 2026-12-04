@@ -1,6 +1,10 @@
 import { UnitsSpec, FormattingSpec } from "@epanet-js/project-settings";
 import { getDecimals } from "@epanet-js/project-settings";
-import type { CustomerPoint } from "@epanet-js/hydraulic-model";
+import {
+  type CustomerPoint,
+  type DemandAdjustment,
+  resolveDemands,
+} from "@epanet-js/hydraulic-model";
 import type {
   Demands,
   Patterns,
@@ -47,6 +51,7 @@ export const computeCustomerPointsStats = async (
   patterns: Patterns,
   units: UnitsSpec,
   formatting: FormattingSpec,
+  demandAdjustment?: DemandAdjustment,
 ): Promise<CustomerPointPropertySections> => {
   const connectionsStats = new Map<string, PropertyStats>();
   const demandsStats = new Map<string, PropertyStats>();
@@ -93,7 +98,7 @@ export const computeCustomerPointsStats = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      cpDemands,
+      resolveDemands(cpDemands, demandAdjustment),
       patterns,
       patternAvgCache,
     );
@@ -128,6 +133,7 @@ export const computeCustomerPointsSummary = async (
   patterns: Patterns,
   units: UnitsSpec,
   formatting: FormattingSpec,
+  demandAdjustment?: DemandAdjustment,
 ): Promise<CustomerPointPropertySummarySections> => {
   const connectionsStats = new Map<string, Accumulator>();
   const demandsStats = new Map<string, Accumulator>();
@@ -174,7 +180,7 @@ export const computeCustomerPointsSummary = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      cpDemands,
+      resolveDemands(cpDemands, demandAdjustment),
       patterns,
       patternAvgCache,
     );

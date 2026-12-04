@@ -213,7 +213,7 @@ export const Section = ({
   variant = "primary",
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   button?: React.ReactNode;
   variant?: "primary" | "secondary";
   children: React.ReactNode;

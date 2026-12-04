@@ -5,6 +5,7 @@ import { CollapsibleSection } from "src/components/form/fields";
 import { RingSpinner } from "src/components/ring-spinner";
 import { useTranslate } from "src/hooks/use-translate";
 import { useAsyncCompute } from "src/hooks/use-async-compute";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { projectSettingsAtom } from "src/state/project-settings";
 import {
   selectedAssetsDerivedAtom,
@@ -48,6 +49,7 @@ export function CustomerPointPanelSection({
   const showSelectOnly =
     selectedAssets.length > 0 || USelection.getZoneIds(selection).length > 0;
 
+  const demandAdjustment = useActiveDemandAdjustment();
   const { data, isLoading } = useAsyncCompute<
     [
       CustomerPoint[],
@@ -55,6 +57,7 @@ export function CustomerPointPanelSection({
       typeof hydraulicModel.patterns,
       typeof units,
       typeof formatting,
+      typeof demandAdjustment,
     ],
     CustomerPointPropertySummarySections
   >(
@@ -65,6 +68,7 @@ export function CustomerPointPanelSection({
       hydraulicModel.patterns,
       units,
       formatting,
+      demandAdjustment,
     ],
     collapseState.customerPoint,
   );
@@ -90,6 +94,7 @@ export function CustomerPointPanelSection({
         hydraulicModel.patterns,
         units,
         formatting,
+        demandAdjustment,
       ).then((sections) => {
         for (const stats of [sections.connections, sections.demands]) {
           const found = stats.find((s) => s.property === property);
@@ -103,6 +108,7 @@ export function CustomerPointPanelSection({
       hydraulicModel.patterns,
       units,
       formatting,
+      demandAdjustment,
     ],
   );
 

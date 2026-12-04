@@ -16,6 +16,7 @@ import type {
   QuantityStats as QuantitySummary,
 } from "./summary-stats";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
+import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
 import { presets, FormattingSpec } from "@epanet-js/project-settings";
 
 describe("computeCustomerPointData", () => {
@@ -329,5 +330,64 @@ describe("computeCustomerPointsSummary", () => {
     expect(patterns.emptyBucket?.label).toBe("constant");
     expect(patterns.emptyBucket?.count).toBe(1);
     expect(patterns.emptyBucket).not.toHaveProperty("ids");
+  });
+
+  describe("with a demand adjustment", () => {
+    const SECONDS_PER_DAY = 86400;
+    const DOUBLE_RESIDENTIAL: DemandAdjustment = {
+      id: "double-residential",
+      label: "Double residential",
+      defaultFactor: 0.5,
+      byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },
+    };
+
+    const model = () =>
+      baseModel()
+        .aCustomerPoint(IDS.CP1)
+        .aCustomerPointDemand(IDS.CP1, [
+          { baseDemand: 10, patternId: IDS.RESIDENTIAL },
+        ])
+        .aCustomerPoint(IDS.CP3)
+        .aCustomerPointDemand(IDS.CP3, [{ baseDemand: 4 }])
+        .build();
+
+    it("resolves the customer demand in the detailed stats", async () => {
+      const hydraulicModel = model();
+
+      const result = await computeCustomerPointsStats(
+        Array.from(hydraulicModel.customerPoints.values()),
+        hydraulicModel.demands,
+        hydraulicModel.patterns,
+        units,
+        formatting,
+        DOUBLE_RESIDENTIAL,
+      );
+
+      const customerDemand = result.demands.find(
+        (s) => s.property === "customerDemand",
+      ) as QuantityStats;
+      expect(customerDemand.values.get(20 * SECONDS_PER_DAY)).toEqual([
+        IDS.CP1,
+      ]);
+      expect(customerDemand.values.get(2 * SECONDS_PER_DAY)).toEqual([IDS.CP3]);
+    });
+
+    it("resolves the customer demand in the summary", async () => {
+      const hydraulicModel = model();
+
+      const result = await computeCustomerPointsSummary(
+        [hydraulicModel.customerPoints.get(IDS.CP1)!],
+        hydraulicModel.demands,
+        hydraulicModel.patterns,
+        units,
+        formatting,
+        DOUBLE_RESIDENTIAL,
+      );
+
+      const customerDemand = result.demands.find(
+        (s) => s.property === "customerDemand",
+      ) as QuantitySummary;
+      expect(customerDemand.singleValue).toBe(20 * SECONDS_PER_DAY);
+    });
   });
 });

@@ -8,7 +8,10 @@ import type {
 } from "./summary-stats";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
-import { buildRoughnessInferrer } from "@epanet-js/hydraulic-model";
+import {
+  type DemandAdjustment,
+  buildRoughnessInferrer,
+} from "@epanet-js/hydraulic-model";
 import { presets, FormattingSpec } from "@epanet-js/project-settings";
 import { createMockResultsReader } from "src/__helpers__/state";
 
@@ -423,6 +426,78 @@ describe("computeAssetsStats (light summary)", () => {
     expect(length.distinctCount).toBe(2);
     expect(length.emptyBucket?.label).toBe("none");
     expect(length.emptyBucket?.count).toBe(1);
+  });
+});
+
+describe("computeAssetsStats demands with a demand adjustment", () => {
+  const units = presets.LPS.units;
+  const formatting: FormattingSpec = {
+    decimals: presets.LPS.decimals,
+    defaultDecimals: 3,
+  };
+  const IDS = { J1: 1, J2: 2, P1: 3, CP1: 4, RESIDENTIAL: 5 } as const;
+
+  const DOUBLE_RESIDENTIAL: DemandAdjustment = {
+    id: "double-residential",
+    label: "Double residential",
+    defaultFactor: 0.5,
+    byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },
+  };
+
+  const hydraulicModel = HydraulicModelBuilder.with()
+    .aDemandPattern(IDS.RESIDENTIAL, "RESIDENTIAL", [1])
+    .aJunction(IDS.J1)
+    .aJunction(IDS.J2)
+    .aJunctionDemand(IDS.J1, [{ baseDemand: 10, patternId: IDS.RESIDENTIAL }])
+    .aJunctionDemand(IDS.J2, [{ baseDemand: 4 }])
+    .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+    .aCustomerPoint(IDS.CP1, {
+      connection: { pipeId: IDS.P1, junctionId: IDS.J1 },
+    })
+    .aCustomerPointDemand(IDS.CP1, [
+      { baseDemand: 6, patternId: IDS.RESIDENTIAL },
+    ])
+    .build();
+
+  const compute = (id: number, demandAdjustment?: DemandAdjustment) =>
+    computeAssetsStats(
+      [hydraulicModel.assets.get(id)!],
+      units,
+      formatting,
+      hydraulicModel,
+      defaultSimulationSettings,
+      null,
+      inferRoughnessFor(hydraulicModel),
+      demandAdjustment,
+    );
+
+  const valueOf = (stats: PropertyStats[], property: string) =>
+    (stats.find((s) => s.property === property) as QuantityStats).singleValue;
+
+  it("resolves the junction direct and customer demands", () => {
+    const { demands } = compute(IDS.J1, DOUBLE_RESIDENTIAL).data.junction;
+
+    expect(valueOf(demands, "directDemand")).toBe(20);
+    expect(valueOf(demands, "customerDemand")).toBe(12);
+  });
+
+  it("applies the default factor to demands without a pattern rule", () => {
+    const { demands } = compute(IDS.J2, DOUBLE_RESIDENTIAL).data.junction;
+
+    expect(valueOf(demands, "directDemand")).toBe(2);
+  });
+
+  it("resolves the pipe customer demand", () => {
+    const { demands } = compute(IDS.P1, DOUBLE_RESIDENTIAL).data.pipe;
+
+    expect(valueOf(demands, "customerDemand")).toBe(12);
+  });
+
+  it("uses the stored demands without an adjustment", () => {
+    const { demands } = compute(IDS.J1).data.junction;
+
+    expect(valueOf(demands, "directDemand")).toBe(10);
+    expect(valueOf(demands, "customerDemand")).toBe(6);
   });
 });
 

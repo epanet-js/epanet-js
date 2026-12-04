@@ -1,15 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { computeAssetsStatsDeprecated } from "./asset-stats-deprecated";
+import { computeAssetsStatsDetails } from "./asset-stats-details";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
 import type {
-  QuantityStatsDeprecated,
-  CategoryStatsDeprecated,
-  BooleanStatsDeprecated,
-  LiteralCategoryStatsDeprecated,
-  PropertyStatsDeprecated,
-} from "./stats-deprecated";
+  QuantityStats,
+  CategoryStats,
+  BooleanStats,
+  LiteralCategoryStats,
+  PropertyStats,
+} from "./stats";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
-import { buildRoughnessInferrer } from "@epanet-js/hydraulic-model";
+import {
+  type DemandAdjustment,
+  buildRoughnessInferrer,
+} from "@epanet-js/hydraulic-model";
 import { presets, FormattingSpec } from "@epanet-js/project-settings";
 import { createMockResultsReader } from "src/__helpers__/state";
 
@@ -21,43 +24,43 @@ describe("computeMultiAssetData", () => {
   };
 
   const findQuantityStat = (
-    stats: PropertyStatsDeprecated[],
+    stats: PropertyStats[],
     property: string,
-  ): QuantityStatsDeprecated => {
+  ): QuantityStats => {
     const stat = stats.find((s) => s.property === property);
     expect(stat).toBeDefined();
     expect(stat?.type).toBe("quantity");
-    return stat as QuantityStatsDeprecated;
+    return stat as QuantityStats;
   };
 
   const findCategoryStat = (
-    stats: PropertyStatsDeprecated[],
+    stats: PropertyStats[],
     property: string,
-  ): CategoryStatsDeprecated => {
+  ): CategoryStats => {
     const stat = stats.find((s) => s.property === property);
     expect(stat).toBeDefined();
     expect(stat?.type).toBe("category");
-    return stat as CategoryStatsDeprecated;
+    return stat as CategoryStats;
   };
 
   const findBooleanStat = (
-    stats: PropertyStatsDeprecated[],
+    stats: PropertyStats[],
     property: string,
-  ): BooleanStatsDeprecated => {
+  ): BooleanStats => {
     const stat = stats.find((s) => s.property === property);
     expect(stat).toBeDefined();
     expect(stat?.type).toBe("boolean");
-    return stat as BooleanStatsDeprecated;
+    return stat as BooleanStats;
   };
 
   const findLiteralCategoryStat = (
-    stats: PropertyStatsDeprecated[],
+    stats: PropertyStats[],
     property: string,
-  ): LiteralCategoryStatsDeprecated => {
+  ): LiteralCategoryStats => {
     const stat = stats.find((s) => s.property === property);
     expect(stat).toBeDefined();
     expect(stat?.type).toBe("literalCategory");
-    return stat as LiteralCategoryStatsDeprecated;
+    return stat as LiteralCategoryStats;
   };
 
   it("groups assets by type", () => {
@@ -69,7 +72,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -95,7 +98,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -134,7 +137,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -162,7 +165,7 @@ describe("computeMultiAssetData", () => {
     });
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -196,7 +199,7 @@ describe("computeMultiAssetData", () => {
       },
     });
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       Array.from(hydraulicModel.assets.values()),
       units,
       formatting,
@@ -237,7 +240,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -277,7 +280,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -317,7 +320,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -348,7 +351,7 @@ describe("computeMultiAssetData", () => {
     hydraulicModel.assets.get(IDS.P2)!.setProperty("minorLoss", undefined);
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -389,7 +392,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -431,7 +434,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -473,7 +476,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -515,7 +518,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -552,7 +555,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -580,7 +583,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -610,7 +613,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -656,7 +659,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -692,7 +695,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -741,7 +744,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -792,7 +795,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -825,7 +828,7 @@ describe("computeMultiAssetData", () => {
       .build();
     const assets = Array.from(hydraulicModel.assets.values());
 
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -868,7 +871,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -888,7 +891,7 @@ describe("computeMultiAssetData", () => {
 
   it("handles empty asset arrays", () => {
     const hydraulicModel = HydraulicModelBuilder.empty();
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       [],
       units,
       formatting,
@@ -912,7 +915,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -941,7 +944,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -988,7 +991,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1025,7 +1028,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1066,7 +1069,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1098,7 +1101,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1150,7 +1153,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1184,7 +1187,7 @@ describe("computeMultiAssetData", () => {
     });
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1216,7 +1219,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1244,7 +1247,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1278,7 +1281,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1302,7 +1305,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1338,7 +1341,7 @@ describe("computeMultiAssetData", () => {
       .build();
 
     const assets = Array.from(hydraulicModel.assets.values());
-    const result = computeAssetsStatsDeprecated(
+    const result = computeAssetsStatsDetails(
       assets,
       units,
       formatting,
@@ -1367,7 +1370,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1397,7 +1400,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1426,7 +1429,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1457,7 +1460,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1482,7 +1485,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1508,7 +1511,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1540,7 +1543,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1567,7 +1570,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1594,7 +1597,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1632,7 +1635,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1670,7 +1673,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1708,7 +1711,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1749,7 +1752,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1786,7 +1789,7 @@ describe("computeMultiAssetData", () => {
       const pipes = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "pipe",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         pipes,
         units,
         formatting,
@@ -1819,7 +1822,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1852,7 +1855,7 @@ describe("computeMultiAssetData", () => {
       const junctions = Array.from(hydraulicModel.assets.values()).filter(
         (a) => a.type === "junction",
       );
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         junctions,
         units,
         formatting,
@@ -1885,7 +1888,7 @@ describe("computeMultiAssetData", () => {
         .build();
 
       const assets = Array.from(hydraulicModel.assets.values());
-      const result = computeAssetsStatsDeprecated(
+      const result = computeAssetsStatsDetails(
         assets,
         units,
         formatting,
@@ -1902,6 +1905,61 @@ describe("computeMultiAssetData", () => {
       expect(diameterStat.min).toBe(300);
       expect(diameterStat.unit).toBe("mm");
     });
+  });
+});
+
+describe("computeAssetsStatsDetails demands with a demand adjustment", () => {
+  const units = presets.LPS.units;
+  const formatting: FormattingSpec = {
+    decimals: presets.LPS.decimals,
+    defaultDecimals: 3,
+  };
+  const IDS = { J1: 1, J2: 2, P1: 3, CP1: 4, RESIDENTIAL: 5 } as const;
+
+  const DOUBLE_RESIDENTIAL: DemandAdjustment = {
+    id: "double-residential",
+    label: "Double residential",
+    defaultFactor: 0.5,
+    byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },
+  };
+
+  it("resolves the direct and customer demands in the detailed stats", () => {
+    const hydraulicModel = HydraulicModelBuilder.with()
+      .aDemandPattern(IDS.RESIDENTIAL, "RESIDENTIAL", [1])
+      .aJunction(IDS.J1)
+      .aJunction(IDS.J2)
+      .aJunctionDemand(IDS.J1, [{ baseDemand: 10, patternId: IDS.RESIDENTIAL }])
+      .aJunctionDemand(IDS.J2, [{ baseDemand: 4 }])
+      .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+      .aCustomerPoint(IDS.CP1, {
+        connection: { pipeId: IDS.P1, junctionId: IDS.J1 },
+      })
+      .aCustomerPointDemand(IDS.CP1, [
+        { baseDemand: 6, patternId: IDS.RESIDENTIAL },
+      ])
+      .build();
+
+    const { data } = computeAssetsStatsDetails(
+      Array.from(hydraulicModel.assets.values()),
+      units,
+      formatting,
+      hydraulicModel,
+      defaultSimulationSettings,
+      null,
+      inferRoughnessFor(hydraulicModel),
+      DOUBLE_RESIDENTIAL,
+    );
+
+    const directDemand = data.junction.demands.find(
+      (s) => s.property === "directDemand",
+    ) as QuantityStats;
+    expect(directDemand.values.get(20)).toEqual([IDS.J1]);
+    expect(directDemand.values.get(2)).toEqual([IDS.J2]);
+
+    const pipeCustomerDemand = data.pipe.demands.find(
+      (s) => s.property === "customerDemand",
+    ) as QuantityStats;
+    expect(pipeCustomerDemand.values.get(12)).toEqual([IDS.P1]);
   });
 });
 
