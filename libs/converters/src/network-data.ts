@@ -109,6 +109,7 @@ export type PumpData = LinkData & {
   speedPatternRef?: string;
   initialStatus?: PumpStatus;
   curveRef?: string;
+  efficiencyCurveRef?: string;
 };
 
 export type CurvePointData = { x: number; y: number };

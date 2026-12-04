@@ -746,6 +746,48 @@ describe("build pumps and valves from network data", () => {
     });
   });
 
+  it("gives a pump the efficiency curve it names, as flow against a percentage", () => {
+    const { hydraulicModel } = buildModel(
+      aNetwork({
+        junctions: twoJunctions,
+        pumps: [
+          aPump({
+            ref: "10",
+            label: "PU1",
+            curveRef: "13",
+            efficiencyCurveRef: "14",
+          }),
+        ],
+        curves: [
+          { ref: "13", label: "PUMP_CURVE", points: [{ x: 10, y: 128 }] },
+          {
+            ref: "14",
+            label: "PUMP_EFFICIENCY",
+            points: [
+              { x: 10, y: 60 },
+              { x: 40, y: 80 },
+            ],
+          },
+        ],
+        units: { flow: "l/s", elevation: "ft" },
+      }),
+      { projections: aCatalogue() },
+    );
+
+    const pump = getByLabel(hydraulicModel.assets, "PU1") as Pump;
+    const curve = hydraulicModel.curves.get(pump.efficiencyCurveId as number);
+
+    expect(curve).toEqual({
+      id: pump.efficiencyCurveId,
+      label: "PUMP_EFFICIENCY",
+      type: "efficiency",
+      points: [
+        { x: 10, y: 60 },
+        { x: 40, y: 80 },
+      ],
+    });
+  });
+
   it("generates a curve label when the source states none", () => {
     const { hydraulicModel } = buildModel(
       aNetwork({

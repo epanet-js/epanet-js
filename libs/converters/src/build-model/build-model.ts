@@ -729,6 +729,11 @@ const addPump = (
       ? undefined
       : context.curveIdByRef.get(pumpData.curveRef);
 
+  const efficiencyCurveId =
+    pumpData.efficiencyCurveRef === undefined
+      ? undefined
+      : context.curveIdByRef.get(pumpData.efficiencyCurveRef);
+
   const pump = assetFactory.createPump({
     ...linkProperties(pumpData, "pump", geometry, context),
     speed: pumpData.speed,
@@ -740,6 +745,7 @@ const addPump = (
     ...(curveId === undefined
       ? {}
       : { definitionType: "curveId" as const, curveId }),
+    ...(efficiencyCurveId === undefined ? {} : { efficiencyCurveId }),
   });
 
   registerLink(
@@ -801,6 +807,9 @@ const curvePoints = (
 ): CurvePoint[] => {
   if (type === "valve") return points.map(({ x, y }) => ({ x, y }));
 
+  if (type === "efficiency")
+    return points.map(({ x, y }) => ({ x: toFlow(x), y }));
+
   const [toX, toY] = type === "volume" ? [toLevel, toVolume] : [toFlow, toHead];
 
   return points.map(({ x, y }) => ({ x: toX(x), y: toY(y) }));
@@ -813,8 +822,11 @@ const curveTypesByRef = (
 ): Map<string, CurveType> => {
   const types = new Map<string, CurveType>();
 
-  for (const { curveRef } of pumps) {
+  for (const { curveRef, efficiencyCurveRef } of pumps) {
     if (curveRef !== undefined) types.set(curveRef, "pump");
+    if (efficiencyCurveRef !== undefined) {
+      types.set(efficiencyCurveRef, "efficiency");
+    }
   }
   for (const { volumeCurveRef } of tanks) {
     if (volumeCurveRef !== undefined) types.set(volumeCurveRef, "volume");
