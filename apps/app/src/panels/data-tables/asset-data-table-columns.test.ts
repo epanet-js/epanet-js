@@ -5,7 +5,7 @@ import { buildRoughnessInferrer } from "@epanet-js/hydraulic-model";
 import { presets } from "@epanet-js/project-settings";
 import type { FormattingSpec } from "@epanet-js/project-settings";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
-import type { AssetType } from "@epanet-js/hydraulic-model";
+import type { AssetType, DemandAdjustment } from "@epanet-js/hydraulic-model";
 import type { GridColumn } from "src/components/data-grid";
 import {
   isNullableColumn,
@@ -19,8 +19,13 @@ const formatting: FormattingSpec = { decimals: {}, defaultDecimals: 3 };
 const translate = (key: string) => key;
 const translateUnit = ((unit: unknown) => (unit as string) ?? "") as never;
 
-const columnsFor = (type: AssetType): GridColumn<never>[] => {
-  const model = HydraulicModelBuilder.with().build();
+const columnsFor = (
+  type: AssetType,
+  demandAdjustment?: DemandAdjustment,
+): GridColumn<never>[] => {
+  const model = HydraulicModelBuilder.with()
+    .aDemandPattern(1, "RESIDENTIAL", [1])
+    .build();
   return buildColumns(
     [],
     undefined,
@@ -36,7 +41,7 @@ const columnsFor = (type: AssetType): GridColumn<never>[] => {
     "none",
     undefined,
     undefined,
-    { model, simulation: null, translate } as never,
+    { model, simulation: null, translate, demandAdjustment } as never,
   ) as never;
 };
 
@@ -238,5 +243,42 @@ describe("pipe roughness default (inferred from the pipe library)", () => {
 
     expect(warnsWith(columns, "roughness", null)).toBe(true);
     expect(warnsWith(columns, "roughness", 120)).toBe(false);
+  });
+});
+
+describe("demand columns with a demand adjustment", () => {
+  const HALF: DemandAdjustment = {
+    id: "half",
+    label: "Half",
+    defaultFactor: 0.5,
+  };
+
+  const isReadOnly = (columns: GridColumn<never>[], id: string): boolean => {
+    const column = columns.find(
+      (c) => (c.id ?? (c as { accessorKey?: string }).accessorKey) === id,
+    );
+    if (!column) throw new Error(`column ${id} not found`);
+    const readOnly = column.meta?.isReadOnly;
+    return typeof readOnly === "function" ? readOnly(0) : (readOnly ?? false);
+  };
+
+  it("makes the junction base demand and pattern read-only", () => {
+    const columns = columnsFor("junction", HALF);
+
+    expect(isReadOnly(columns, "baseDemand")).toBe(true);
+    expect(isReadOnly(columns, "patternId")).toBe(true);
+  });
+
+  it("keeps them editable without an adjustment", () => {
+    const columns = columnsFor("junction");
+
+    expect(isReadOnly(columns, "baseDemand")).toBe(false);
+    expect(isReadOnly(columns, "patternId")).toBe(false);
+  });
+
+  it("leaves the other junction columns editable", () => {
+    const columns = columnsFor("junction", HALF);
+
+    expect(isReadOnly(columns, "elevation")).toBe(false);
   });
 });

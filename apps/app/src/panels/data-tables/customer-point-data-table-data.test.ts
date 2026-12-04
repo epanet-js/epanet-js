@@ -65,3 +65,19 @@ describe("cpAccessor (computed columns)", () => {
     expect(cpAccessor("avgDemand", ctx)(row)).toBe(5);
   });
 });
+
+describe("cpAccessor with a demand adjustment", () => {
+  it("resolves the demand columns with the adjustment's factors", () => {
+    const model = buildModel();
+    const row = { id: 4 } as CustomerPointRow;
+    const ctx = {
+      model,
+      units,
+      demandAdjustment: { id: "half", label: "Half", defaultFactor: 0.5 },
+    };
+
+    expect(cpAccessor("baseDemand", ctx)(row)).toBe(2.5);
+    expect(cpAccessor("avgDemand", ctx)(row)).toBe(2.5);
+    expect(cpAccessor("demandsCount", ctx)(row)).toBe(1);
+  });
+});

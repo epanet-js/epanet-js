@@ -624,6 +624,7 @@ function _buildColumns(
   isLeakageOn = false,
 ): GridColumn<AssetRow>[] {
   const ck = makeCk(type, accessorCtx);
+  const areDemandsResolved = accessorCtx?.demandAdjustment !== undefined;
   const energyGlobalPatternId = simulationSettings.energyGlobalPatternId;
   const energyGlobalPrice = simulationSettings.energyGlobalPrice;
   const energyGlobalEfficiency = simulationSettings.energyGlobalEfficiency;
@@ -735,15 +736,22 @@ function _buildColumns(
 
   const patternCol = (
     key: string,
-    name: string,
-    filterType: PatternType,
-    placeholder = translate("constant"),
-    isReadOnly?: (rowIndex: number) => boolean,
-    excludeId?: PatternId,
+    header: string,
+    {
+      patternType,
+      placeholder = translate("constant"),
+      isReadOnly,
+      excludeId,
+    }: {
+      patternType: PatternType;
+      placeholder?: string;
+      isReadOnly?: boolean | ((rowIndex: number) => boolean);
+      excludeId?: PatternId;
+    },
   ): GridColumn<AssetRow> =>
     filterableSelectColumn(ck(key), {
-      header: name,
-      options: patternOpts(filterType, excludeId),
+      header,
+      options: patternOpts(patternType, excludeId),
       placeholder,
       emptyOptionLabel: placeholder,
       emptyValue: null,
@@ -752,16 +760,22 @@ function _buildColumns(
 
   const curveCol = (
     key: string,
-    name: string,
-    filterType: CurveType,
-    placeholder?: string,
-    isReadOnly?: (rowIndex: number) => boolean,
+    header: string,
+    {
+      curveType,
+      placeholder = translate("none"),
+      isReadOnly,
+    }: {
+      curveType: CurveType;
+      placeholder?: string;
+      isReadOnly?: boolean | ((rowIndex: number) => boolean);
+    },
   ): GridColumn<AssetRow> =>
     filterableSelectColumn(ck(key), {
-      header: name,
-      options: curveOpts(filterType),
-      placeholder: placeholder ?? translate("none"),
-      emptyOptionLabel: placeholder ?? translate("none"),
+      header,
+      options: curveOpts(curveType),
+      placeholder,
+      emptyOptionLabel: placeholder,
       emptyValue: null,
       isReadOnly,
     });
@@ -787,13 +801,11 @@ function _buildColumns(
       defaultValue: 0,
       commitInvalidValues: true,
     }),
-    patternCol(
-      "chemicalSourcePatternId",
-      translate("chemicalSourcePattern"),
-      "qualitySourceStrength",
-      translate("none"),
-      isChemicalSourceNone,
-    ),
+    patternCol("chemicalSourcePatternId", translate("chemicalSourcePattern"), {
+      patternType: "qualitySourceStrength",
+      placeholder: translate("none"),
+      isReadOnly: isChemicalSourceNone,
+    }),
   ];
 
   const simCols = hasSimulation
@@ -851,8 +863,12 @@ function _buildColumns(
           header: headerLabel(translate("baseDemand"), units.baseDemand),
           decimals: getDecimals(formatting, "baseDemand"),
           emptyValue: 0,
+          isReadOnly: areDemandsResolved,
         }),
-        patternCol("patternId", translate("timePattern"), "demand"),
+        patternCol("patternId", translate("timePattern"), {
+          patternType: "demand",
+          isReadOnly: areDemandsResolved,
+        }),
         floatColumn(ck("customerPointCount"), {
           header: translate("connectedCustomers"),
           decimals: 0,
@@ -980,13 +996,11 @@ function _buildColumns(
             { value: "curveId", label: translate("namedCurve") },
           ],
         }),
-        curveCol(
-          "curveId",
-          translate("libraryCurve"),
-          "pump",
-          undefined,
-          (rowIndex) => getRow?.(rowIndex)?.definitionType !== "curveId",
-        ),
+        curveCol("curveId", translate("libraryCurve"), {
+          curveType: "pump",
+          isReadOnly: (rowIndex) =>
+            getRow?.(rowIndex)?.definitionType !== "curveId",
+        }),
         numericCol("power", translate("power"), {
           unit: units.power,
           property: "power",
@@ -999,25 +1013,25 @@ function _buildColumns(
           property: "speed",
           commitInvalidValues: true,
         }),
-        patternCol("speedPatternId", translate("speedPattern"), "pumpSpeed"),
-        curveCol(
-          "efficiencyCurveId",
-          translate("efficiencyCurve"),
-          "efficiency",
-          translate("constantPercent", localizeDecimal(energyGlobalEfficiency)),
-        ),
+        patternCol("speedPatternId", translate("speedPattern"), {
+          patternType: "pumpSpeed",
+        }),
+        curveCol("efficiencyCurveId", translate("efficiencyCurve"), {
+          curveType: "efficiency",
+          placeholder: translate(
+            "constantPercent",
+            localizeDecimal(energyGlobalEfficiency),
+          ),
+        }),
         numericCol("energyPrice", translate("energyPrice"), {
           defaultValue: energyGlobalPrice,
           commitInvalidValues: true,
         }),
-        patternCol(
-          "energyPricePatternId",
-          translate("energyPricePattern"),
-          "energyPrice",
-          energyPricePatternPlaceholder,
-          undefined,
-          energyGlobalPatternId ?? undefined,
-        ),
+        patternCol("energyPricePatternId", translate("energyPricePattern"), {
+          patternType: "energyPrice",
+          placeholder: energyPricePatternPlaceholder,
+          excludeId: energyGlobalPatternId ?? undefined,
+        }),
         ...trailingCols,
       ];
     case "valve":
@@ -1107,7 +1121,9 @@ function _buildColumns(
           property: "head",
           commitInvalidValues: true,
         }),
-        patternCol("headPatternId", translate("headPattern"), "reservoirHead"),
+        patternCol("headPatternId", translate("headPattern"), {
+          patternType: "reservoirHead",
+        }),
         numericCol("initialQuality", translate("initialQuality"), {
           commitInvalidValues: true,
         }),
@@ -1161,7 +1177,9 @@ function _buildColumns(
           isReadOnly: (rowIndex) => getRow?.(rowIndex)?.volumeCurveId != null,
           commitInvalidValues: true,
         }),
-        curveCol("volumeCurveId", translate("volumeCurve"), "volume"),
+        curveCol("volumeCurveId", translate("volumeCurve"), {
+          curveType: "volume",
+        }),
         booleanCol("overflow", translate("canOverflow")),
         filterableSelectColumn("mixingModel", {
           header: translate("mixingModel"),

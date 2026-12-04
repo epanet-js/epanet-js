@@ -1,4 +1,5 @@
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { dialogAtom } from "src/state/dialog";
@@ -137,9 +138,15 @@ export const AssetDataTable = memo(function AssetDataTableInner({
     [assetIds],
   );
 
+  const demandAdjustment = useActiveDemandAdjustment();
+  const accessorCtx = useMemo<AssetAccessorCtx>(
+    () => ({ model: hydraulicModel, simulation, translate, demandAdjustment }),
+    [hydraulicModel, simulation, translate, demandAdjustment],
+  );
+
   const rows = useMemo(
-    () => buildAssetModelRows(assetType, hydraulicModel, scopedIds),
-    [assetType, hydraulicModel, scopedIds],
+    () => buildAssetModelRows(assetType, accessorCtx.model, scopedIds),
+    [assetType, accessorCtx, scopedIds],
   );
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -191,10 +198,6 @@ export const AssetDataTable = memo(function AssetDataTableInner({
           )
         : [],
     [assetType, hydraulicModel.assets, hydraulicModel.pipeMaterials],
-  );
-  const accessorCtx = useMemo<AssetAccessorCtx>(
-    () => ({ model: hydraulicModel, simulation, translate }),
-    [hydraulicModel, simulation, translate],
   );
   const inferRoughness = useRoughnessInferrer();
   const customAttributes = useMemo(

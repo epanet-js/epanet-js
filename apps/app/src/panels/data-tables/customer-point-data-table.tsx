@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { useAtomValue, useSetAtom } from "jotai";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { usePanelGridState } from "./use-panel-grid-state";
@@ -108,9 +109,15 @@ export const CustomerPointDataTable = memo(
       [customerPointIds],
     );
 
+    const demandAdjustment = useActiveDemandAdjustment();
+    const accessorCtx = useMemo<CpAccessorCtx>(
+      () => ({ model: hydraulicModel, units, demandAdjustment }),
+      [hydraulicModel, units, demandAdjustment],
+    );
+
     const rows = useMemo(
-      () => buildCustomerPointModelRows(hydraulicModel, scopedIds),
-      [hydraulicModel, scopedIds],
+      () => buildCustomerPointModelRows(accessorCtx.model, scopedIds),
+      [accessorCtx, scopedIds],
     );
     const rowsRef = useRef(rows);
     rowsRef.current = rows;
@@ -126,11 +133,6 @@ export const CustomerPointDataTable = memo(
       }
       return options;
     }, [patterns]);
-
-    const accessorCtx = useMemo<CpAccessorCtx>(
-      () => ({ model: hydraulicModel, units }),
-      [hydraulicModel, units],
-    );
 
     const customAttributes = useMemo(
       () => getAttributes(hydraulicModel.customAttributes, "customerPoint"),

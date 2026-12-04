@@ -4,21 +4,34 @@
 import "src/__helpers__/user-tracking";
 import "src/__helpers__/locale";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider as JotaiProvider } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 
-import { setInitialState } from "src/__helpers__/state";
+import {
+  createMockResultsReader,
+  setInitialState,
+} from "src/__helpers__/state";
+import { type SimulationState, simulationStepAtom } from "src/state/simulation";
 import { stubUserTracking } from "src/__helpers__/user-tracking";
-import { stubFeatureOff } from "src/__helpers__/feature-flags";
+import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { AuthMockProvider, aUser } from "src/__helpers__/auth-mock";
 import type { User } from "src/auth-types";
 import { PersistenceContext } from "src/lib/persistence/context";
 import { Persistence } from "src/lib/persistence/persistence";
-import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
+import {
+  demandAdjustmentsDerivedAtom,
+  stagingModelDerivedAtom,
+} from "src/state/derived-branch-state";
 import { dialogAtom } from "src/state/dialog";
 import type { Store } from "src/state";
 
@@ -157,6 +170,70 @@ describe("AssetDataTable", () => {
     expect(await screen.findByDisplayValue("J1")).toBeInTheDocument();
     // Computed demand column (accessorFn) resolved from the model.
     expect(screen.getByDisplayValue("10")).toBeInTheDocument();
+  });
+
+  it("refreshes the demand columns when the active adjustment changes", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+    const hydraulicModel = HydraulicModelBuilder.with()
+      .aJunction(1, { label: "J1", elevation: 25 })
+      .aJunctionDemand(1, [{ baseDemand: 10 }])
+      .build();
+    const store = setInitialState({ hydraulicModel });
+    const half = { id: "half", label: "Half", defaultFactor: 0.5 };
+
+    renderTable(store);
+    expect(await screen.findByDisplayValue("J1")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("10")).toBeInTheDocument();
+
+    act(() => {
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [half],
+        activeId: half.id,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue("10")).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText("10")).not.toBeInTheDocument();
+    expect(screen.getAllByText("5")).toHaveLength(2);
+  });
+
+  it("refreshes the simulation columns when the timestep changes", async () => {
+    const hydraulicModel = HydraulicModelBuilder.with()
+      .aJunction(1, { label: "J1", elevation: 25 })
+      .build();
+    const readers = [
+      createMockResultsReader({ junctions: { 1: { pressure: 31 } } }),
+      createMockResultsReader({ junctions: { 1: { pressure: 47 } } }),
+    ];
+    const simulation = {
+      status: "success",
+      report: "",
+      modelVersion: hydraulicModel.version,
+      settingsVersion: "",
+      epsResultsReader: {
+        timestepCount: readers.length,
+        getResultsForTimestep: (step: number) => Promise.resolve(readers[step]),
+        getHeadRangesForNodes: (ids: unknown[]) =>
+          ids.map(() => [Infinity, -Infinity]),
+      },
+    } as unknown as SimulationState;
+    const store = setInitialState({
+      hydraulicModel,
+      simulation,
+      simulationStep: 0,
+    });
+
+    renderTable(store);
+    expect(await screen.findAllByText("31")).not.toHaveLength(0);
+
+    act(() => {
+      store.set(simulationStepAtom, 1);
+    });
+
+    expect(await screen.findAllByText("47")).not.toHaveLength(0);
+    expect(screen.queryAllByText("31")).toHaveLength(0);
   });
 
   it("edits a label and writes it back to the model", async () => {

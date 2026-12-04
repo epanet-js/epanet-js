@@ -54,6 +54,7 @@ export function buildCustomerPointColumns(
   labelMaxLength?: number,
 ): GridColumn<CustomerPointRow>[] {
   const ck = makeCk(accessorCtx);
+  const areDemandsResolved = accessorCtx?.demandAdjustment !== undefined;
   const headerLabel = (
     name: string,
     unit: Parameters<TranslateUnitFn>[0] = null,
@@ -109,6 +110,7 @@ export function buildCustomerPointColumns(
       header: headerLabel(translate("baseDemand"), units.customerDemandPerDay),
       decimals: getDecimals(formatting, "customerDemandPerDay"),
       emptyValue: 0,
+      isReadOnly: areDemandsResolved,
       ...demandTransforms,
     }),
     filterableSelectColumn<number, CustomerPointRow>(ck("patternId"), {
@@ -117,6 +119,7 @@ export function buildCustomerPointColumns(
       placeholder: translate("constant"),
       emptyOptionLabel: translate("constant"),
       emptyValue: null,
+      isReadOnly: areDemandsResolved,
     }),
     ...customAttributeColumns<CustomerPointRow>(
       customAttributes,

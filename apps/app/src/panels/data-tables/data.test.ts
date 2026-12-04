@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
+import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
 import type { TranslateFn } from "src/hooks/use-translate";
 import {
   assetAccessor,
@@ -111,5 +112,76 @@ describe("assetAccessor (computed columns)", () => {
     const row = { id: 1 } as AssetRow;
 
     expect(assetAccessor("junction", "sim_pressure", ctx)(row)).toBeNull();
+  });
+});
+
+describe("assetAccessor with a demand adjustment", () => {
+  const J1 = 1;
+  const J2 = 2;
+  const P1 = 3;
+  const CP1 = 4;
+  const RESIDENTIAL = 1;
+
+  const DOUBLE_RESIDENTIAL: DemandAdjustment = {
+    id: "double-residential",
+    label: "Double residential",
+    defaultFactor: 0.5,
+    byPattern: { [RESIDENTIAL]: { factor: 2 } },
+  };
+
+  const buildDemandModel = () =>
+    HydraulicModelBuilder.with()
+      .aDemandPattern(RESIDENTIAL, "RESIDENTIAL", [1])
+      .aJunction(J1, { label: "J1" })
+      .aJunction(J2, { label: "J2" })
+      .aJunctionDemand(J1, [
+        { baseDemand: 10, patternId: RESIDENTIAL },
+        { baseDemand: 4 },
+      ])
+      .aPipe(P1, { label: "P1", startNodeId: J1, endNodeId: J2 })
+      .aCustomerPoint(CP1, {
+        label: "CP1",
+        connection: { pipeId: P1, junctionId: J1 },
+      })
+      .aCustomerPointDemand(CP1, [{ baseDemand: 6, patternId: RESIDENTIAL }])
+      .build();
+
+  const ctxWith = (demandAdjustment?: DemandAdjustment) => ({
+    ...ctxFor(buildDemandModel()),
+    demandAdjustment,
+  });
+
+  it("resolves the junction demand columns", () => {
+    const ctx = ctxWith(DOUBLE_RESIDENTIAL);
+    const row = { id: J1 } as AssetRow;
+
+    expect(assetAccessor("junction", "baseDemand", ctx)(row)).toBe(20);
+    expect(assetAccessor("junction", "avgDemand", ctx)(row)).toBe(22);
+    expect(assetAccessor("junction", "avgCustomerDemand", ctx)(row)).toBe(12);
+  });
+
+  it("leaves the demand count and pattern unchanged", () => {
+    const ctx = ctxWith(DOUBLE_RESIDENTIAL);
+    const row = { id: J1 } as AssetRow;
+
+    expect(assetAccessor("junction", "demandsCount", ctx)(row)).toBe(2);
+    expect(assetAccessor("junction", "patternId", ctx)(row)).toBe(RESIDENTIAL);
+  });
+
+  it("resolves the pipe customer demand", () => {
+    const ctx = ctxWith(DOUBLE_RESIDENTIAL);
+
+    expect(
+      assetAccessor("pipe", "customerDemand", ctx)({ id: P1 } as AssetRow),
+    ).toBe(12);
+  });
+
+  it("returns the stored demands without an adjustment", () => {
+    const ctx = ctxWith(undefined);
+    const row = { id: J1 } as AssetRow;
+
+    expect(assetAccessor("junction", "baseDemand", ctx)(row)).toBe(10);
+    expect(assetAccessor("junction", "avgDemand", ctx)(row)).toBe(14);
+    expect(assetAccessor("junction", "avgCustomerDemand", ctx)(row)).toBe(6);
   });
 });

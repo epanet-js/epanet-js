@@ -7,6 +7,8 @@ import {
   type AssetId,
   tankVolumeCurveRange,
   getActiveCustomerPoints,
+  type DemandAdjustment,
+  resolveDemands,
 } from "@epanet-js/hydraulic-model";
 import {
   calculateAverageDemand,
@@ -24,6 +26,7 @@ export type AssetAccessorCtx = {
   model: HydraulicModel;
   simulation: ResultsReader | null;
   translate: TranslateFn;
+  demandAdjustment?: DemandAdjustment;
 };
 
 const ASSET_COMPUTED_KEYS: Record<AssetType, Set<string>> = {
@@ -63,7 +66,13 @@ export function assetAccessor(
       const simRow = buildSimRow(type, id, ctx.simulation, ctx.translate);
       return simRow[key] ?? null;
     }
-    return computeAssetComputedField(type, key, id, ctx.model);
+    return computeAssetComputedField(
+      type,
+      key,
+      id,
+      ctx.model,
+      ctx.demandAdjustment,
+    );
   };
 }
 
@@ -73,12 +82,16 @@ const nodeLabel = (model: HydraulicModel, id: AssetId): string =>
 const sumCustomerAvgDemand = (
   model: HydraulicModel,
   customerPoints: { id: CustomerPointId }[],
+  demandAdjustment: DemandAdjustment | undefined,
 ): number =>
   customerPoints.reduce(
     (sum, cp) =>
       sum +
       calculateAverageDemand(
-        getCustomerPointDemands(model.demands, cp.id),
+        resolveDemands(
+          getCustomerPointDemands(model.demands, cp.id),
+          demandAdjustment,
+        ),
         model.patterns,
       ),
     0,
@@ -89,7 +102,11 @@ function computeAssetComputedField(
   key: string,
   id: AssetId,
   model: HydraulicModel,
+  demandAdjustment: DemandAdjustment | undefined,
 ): unknown {
+  const junctionDemands = () =>
+    resolveDemands(getJunctionDemands(model.demands, id), demandAdjustment);
+
   switch (key) {
     case "startNode": {
       const link = model.assets.get(id) as Pipe | Pump | Valve | undefined;
@@ -100,16 +117,13 @@ function computeAssetComputedField(
       return link ? nodeLabel(model, link.connections[1]) : "";
     }
     case "baseDemand":
-      return getJunctionDemands(model.demands, id)[0]?.baseDemand ?? 0;
+      return junctionDemands()[0]?.baseDemand ?? 0;
     case "patternId":
       return getJunctionDemands(model.demands, id)[0]?.patternId ?? null;
     case "demandsCount":
       return getJunctionDemands(model.demands, id).length;
     case "avgDemand":
-      return calculateAverageDemand(
-        getJunctionDemands(model.demands, id),
-        model.patterns,
-      );
+      return calculateAverageDemand(junctionDemands(), model.patterns);
     case "customerPointCount":
       return type === "junction"
         ? getActiveCustomerPoints(model.customerPointsLookup, model.assets, id)
@@ -119,11 +133,13 @@ function computeAssetComputedField(
       return sumCustomerAvgDemand(
         model,
         getActiveCustomerPoints(model.customerPointsLookup, model.assets, id),
+        demandAdjustment,
       );
     case "customerDemand":
       return sumCustomerAvgDemand(
         model,
         Array.from(model.customerPointsLookup.getCustomerPoints(id)),
+        demandAdjustment,
       );
     case "minLevel":
     case "maxLevel":
