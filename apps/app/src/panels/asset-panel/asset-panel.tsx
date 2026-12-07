@@ -121,6 +121,7 @@ import {
   type PropertyComparison,
 } from "src/hooks/use-asset-comparison";
 import { useSimulation } from "src/hooks/use-simulation";
+import { useNodeExtremes } from "src/hooks/use-node-extremes";
 import { useRoughnessInferrer } from "src/hooks/use-roughness-inferrer";
 import type {
   PipeSimulation,
@@ -487,6 +488,7 @@ const JunctionEditor = ({
   } = useAssetComparison(junction);
   const simulation = useSimulation();
   const junctionSimulation = simulation?.getJunction(junction.id);
+  const extremes = useNodeExtremes(junction.id);
 
   const simPressure = junctionSimulation?.pressure ?? null;
   const simHead = junctionSimulation?.head ?? null;
@@ -714,6 +716,7 @@ const JunctionEditor = ({
         <QuantityRow
           name="minPressure"
           value={junctionSimulation?.minPressure ?? null}
+          timeSeconds={extremes?.pressure.min.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}
@@ -721,6 +724,7 @@ const JunctionEditor = ({
         <QuantityRow
           name="maxPressure"
           value={junctionSimulation?.maxPressure ?? null}
+          timeSeconds={extremes?.pressure.max.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}
@@ -1231,6 +1235,7 @@ const ReservoirEditor = ({
     useAssetComparison(reservoir);
   const simulation = useSimulation();
   const reservoirSimulation = simulation?.getReservoir(reservoir.id);
+  const extremes = useNodeExtremes(reservoir.id);
 
   const simPressure = reservoirSimulation?.pressure ?? null;
   const simHead = reservoirSimulation?.head ?? null;
@@ -1344,6 +1349,7 @@ const ReservoirEditor = ({
         <QuantityRow
           name="minPressure"
           value={reservoirSimulation?.minPressure ?? null}
+          timeSeconds={extremes?.pressure.min.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}
@@ -1351,6 +1357,7 @@ const ReservoirEditor = ({
         <QuantityRow
           name="maxPressure"
           value={reservoirSimulation?.maxPressure ?? null}
+          timeSeconds={extremes?.pressure.max.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}
@@ -1424,6 +1431,7 @@ const TankEditor = ({
   const { getComparison, getCurveComparison, isNew } = useAssetComparison(tank);
   const simulation = useSimulation();
   const tankSimulation = simulation?.getTank(tank.id);
+  const extremes = useNodeExtremes(tank.id);
 
   const mixingModelOptions = useMemo(
     () =>
@@ -1606,6 +1614,7 @@ const TankEditor = ({
         <QuantityRow
           name="minPressure"
           value={tankSimulation?.minPressure ?? null}
+          timeSeconds={extremes?.pressure.min.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}
@@ -1613,6 +1622,7 @@ const TankEditor = ({
         <QuantityRow
           name="maxPressure"
           value={tankSimulation?.maxPressure ?? null}
+          timeSeconds={extremes?.pressure.max.time}
           unit={units.pressure}
           readOnly={true}
           placeholder={translate("notAvailable")}

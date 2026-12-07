@@ -22,6 +22,7 @@ import {
   SelectorListOption,
 } from "@epanet-js/ui-kit";
 import { NumericField } from "src/components/form/numeric-field";
+import { formatSecondsToDisplay } from "src/components/form/time-field";
 import { Checkbox } from "src/components/form/Checkbox";
 import {
   PipeStatus,
@@ -266,6 +267,7 @@ export const QuantityRow = <
 >({
   name,
   value,
+  timeSeconds,
   unit,
   readOnly = false,
   disabled = false,
@@ -281,6 +283,7 @@ export const QuantityRow = <
 }: {
   name: P;
   value: V;
+  timeSeconds?: number;
   unit: Unit;
   isOptional?: boolean;
   commitInvalidValues?: boolean;
@@ -343,7 +346,14 @@ export const QuantityRow = <
       paywall={paywall}
     >
       {readOnly ? (
-        <TextField padding="md">{displayValue || displayPlaceholder}</TextField>
+        <TextField padding="md">
+          {displayValue || displayPlaceholder}
+          {displayValue && timeSeconds !== undefined && (
+            <span className="text-subtle">
+              {` (${formatSecondsToDisplay(timeSeconds)})`}
+            </span>
+          )}
+        </TextField>
       ) : (
         <NumericField
           key={lastChange.current + displayValue}
