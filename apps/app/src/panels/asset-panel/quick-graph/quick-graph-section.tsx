@@ -36,7 +36,7 @@ import { getDecimals } from "@epanet-js/project-settings";
 import type { TimeSeries } from "src/simulation/epanet/eps-results-reader";
 import { type AssetId, type Valve } from "@epanet-js/hydraulic-model";
 import { useTimeSeries } from "src/hooks/use-time-series";
-import { useGraphExtremes } from "src/hooks/use-node-extremes";
+import { useNodeExtremes } from "src/hooks/use-node-extremes";
 import { useStatusValueLabels } from "src/hooks/use-status-value-labels";
 import {
   QuickGraphChart,
@@ -197,7 +197,9 @@ const QuickGraphSection = ({
   }, [baseData, isStatusProperty]);
   const timeStepIndex = simulationStep ?? 0;
 
-  const extremes = useGraphExtremes(assetId, assetType, selectedProperty);
+  const nodeExtremes = useNodeExtremes(assetId);
+  const extremes =
+    selectedProperty === "pressure" ? nodeExtremes?.pressure : null;
   const markers = useMemo<QuickGraphMarker[]>(() => {
     if (isLoading || !extremes) return [];
     const { min, max } = extremes;

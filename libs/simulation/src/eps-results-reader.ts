@@ -842,19 +842,6 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     };
   }
 
-  getTankLevelExtremes(tankId: AssetId): Extremes | null {
-    const extremes = this.getNodeExtremes(tankId);
-    if (!extremes) return null;
-
-    const { pressureUnits } = this.metadata!.simulationMetadata;
-    const toLevel = ({ value, time }: Extreme): Extreme => ({
-      value: pressureToLevel(value, pressureUnits),
-      time,
-    });
-    const { min, max } = extremes.pressure;
-    return { min: toLevel(min), max: toLevel(max) };
-  }
-
   async iterateTimeSeries<M extends string>(
     assets: Map<number, Asset>,
     properties: M[],
