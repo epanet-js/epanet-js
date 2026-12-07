@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from "react";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { PinIcon, PinOffIcon } from "src/icons";
 import { Button } from "src/components/elements";
 import { Selector } from "@epanet-js/ui-kit";
@@ -17,10 +17,8 @@ import { useSensorReadings } from "src/hooks/use-sensor-readings";
 import {
   assetPanelFooterAtom,
   quickGraphPropertyAtom,
-  defaultQuickGraphProperty,
   DEFAULT_FOOTER_HEIGHT,
 } from "src/state/quick-graph";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import {
   type QuickGraphAssetType,
   type QuickGraphPropertyByAssetType,
@@ -61,17 +59,6 @@ const LEAKAGE_OPTION = {
   value: "leakage" as const,
   labelKey: "leakage",
   quantityKey: "flow" as QuantityProperty,
-};
-
-const useSelectedQuickGraphProperty = <T extends QuickGraphAssetType>(
-  assetType: T,
-): QuickGraphPropertyByAssetType[T] => {
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
-  const propertyByType = useAtomValue(quickGraphPropertyAtom);
-  const selected = propertyByType[assetType];
-  return !isLeakageOn && selected === LEAKAGE_OPTION.value
-    ? defaultQuickGraphProperty[assetType]
-    : selected;
 };
 
 export const useShowQuickGraph = () => {
@@ -122,8 +109,7 @@ const QuickGraphSection = ({
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
   const [footerState, setFooterState] = useAtom(assetPanelFooterAtom);
-  const setPropertyByType = useSetAtom(quickGraphPropertyAtom);
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
+  const [propertyByType, setPropertyByType] = useAtom(quickGraphPropertyAtom);
   const simulation = useAtomValue(simulationDerivedAtom);
   const simulationStep = useAtomValue(simulationStepAtom);
   const worktree = useAtomValue(worktreeAtom);
@@ -138,7 +124,7 @@ const QuickGraphSection = ({
   const scenarioName = isInScenario ? (activeBranch?.name ?? null) : null;
   const baseLabel = isInScenario ? translate("scenarios.main") : null;
 
-  const selectedProperty = useSelectedQuickGraphProperty(assetType);
+  const selectedProperty = propertyByType[assetType];
   const selectedOption =
     QUICK_GRAPH_PROPERTIES[assetType].find(
       (opt) => opt.value === selectedProperty,
@@ -275,7 +261,7 @@ const QuickGraphSection = ({
       : null;
 
     const baseOptions =
-      (assetType === "pipe" || assetType === "junction") && isLeakageOn
+      assetType === "pipe" || assetType === "junction"
         ? [...QUICK_GRAPH_PROPERTIES[assetType], LEAKAGE_OPTION]
         : QUICK_GRAPH_PROPERTIES[assetType];
     const options =
@@ -331,7 +317,6 @@ const QuickGraphSection = ({
     translateUnit,
     units,
     simulation,
-    isLeakageOn,
   ]);
 
   const handlePropertyChange = useCallback(
@@ -451,7 +436,8 @@ export function useQuickGraph<T extends QuickGraphAssetType>(
   assetType: T,
 ) {
   const showQuickGraph = useShowQuickGraph();
-  const selectedProperty = useSelectedQuickGraphProperty(assetType);
+  const propertyByType = useAtomValue(quickGraphPropertyAtom);
+  const selectedProperty = propertyByType[assetType];
 
   const { data, baseData, isLoading } = useTimeSeries({
     assetId,

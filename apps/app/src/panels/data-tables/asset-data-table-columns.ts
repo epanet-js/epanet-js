@@ -204,7 +204,6 @@ type SimColsArgs = [
   translateUnit: TranslateUnitFn,
   formatting: FormattingSpec,
   qualityType: QualityAnalysisType,
-  isLeakageOn: boolean,
 ];
 
 function makeSimColHelpers(
@@ -280,7 +279,6 @@ function buildSimColumns(
     translateUnit,
     formatting,
     qualityType,
-    isLeakageOn,
   ]: SimColsArgs
 ): GridColumn<AssetRow>[] {
   const { simNumericValue, simTextValue, qualityCols } = makeSimColHelpers(
@@ -324,16 +322,12 @@ function buildSimColumns(
           units.actualDemand,
           "actualDemand",
         ),
-        ...(isLeakageOn
-          ? [
-              simNumericValue(
-                "sim_leakage",
-                translate("leakage"),
-                units.flow,
-                "flow",
-              ),
-            ]
-          : []),
+        simNumericValue(
+          "sim_leakage",
+          translate("leakage"),
+          units.flow,
+          "flow",
+        ),
         ...qualityCols(),
       ];
     case "pipe":
@@ -357,16 +351,12 @@ function buildSimColumns(
           units.unitHeadloss,
           "unitHeadloss",
         ),
-        ...(isLeakageOn
-          ? [
-              simNumericValue(
-                "sim_leakage",
-                translate("leakage"),
-                units.flow,
-                "flow",
-              ),
-            ]
-          : []),
+        simNumericValue(
+          "sim_leakage",
+          translate("leakage"),
+          units.flow,
+          "flow",
+        ),
         simTextValue("sim_status", translate("actualStatus")),
         ...qualityCols(),
       ];
@@ -495,7 +485,6 @@ type BuildColumnsArgs = [
   customAttributesLock?: AttributesLock,
   labelMaxLength?: number,
   inferRoughness?: RoughnessInferrer,
-  isLeakageOn?: boolean,
 ];
 
 type ExtraPipeColsFn = (
@@ -621,7 +610,6 @@ function _buildColumns(
   customAttributesLock?: AttributesLock,
   labelMaxLength?: number,
   inferRoughness?: RoughnessInferrer,
-  isLeakageOn = false,
 ): GridColumn<AssetRow>[] {
   const ck = makeCk(type, accessorCtx);
   const areDemandsResolved = accessorCtx?.demandAdjustment !== undefined;
@@ -817,7 +805,6 @@ function _buildColumns(
         translateUnit,
         formatting,
         qualityType,
-        isLeakageOn,
       )
     : [];
 
@@ -930,7 +917,7 @@ function _buildColumns(
           property: "minorLoss",
           commitInvalidValues: true,
         }),
-        ...(isLeakageOn ? leakageCols() : []),
+        ...leakageCols(),
         floatColumn(ck("customerDemand"), {
           header: headerLabel(translate("customerDemand"), units.baseDemand),
           decimals: getDecimals(formatting, "baseDemand"),

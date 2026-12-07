@@ -328,14 +328,14 @@ describe("Parse inp with", () => {
 
   it("says when inp contains unsupported sections", () => {
     const inp = `
-    [LEAKAGE]
+    [OTHER]
     ANY
     [NEW]
     `;
 
     const { issues } = parseInp(inp);
 
-    expect(issues!.unsupportedSections!.values()).toContain("[LEAKAGE]");
+    expect(issues!.unsupportedSections!.values()).toContain("[OTHER]");
     expect(issues!.unsupportedSections!.values()).toContain("[NEW]");
   });
 

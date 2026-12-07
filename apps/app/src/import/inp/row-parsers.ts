@@ -186,10 +186,8 @@ export const parseEmitter: RowParser = ({ trimmedRow, inpData }) => {
   }
 };
 
-export const parseLeakage: RowParser = (params) => {
-  if (!params.options?.leakage) return unsupported(params);
-
-  const [id, area, expansion] = readValues(params.trimmedRow);
+export const parseLeakage: RowParser = ({ trimmedRow, inpData }) => {
+  const [id, area, expansion] = readValues(trimmedRow);
   if (!id) return;
   const leakArea = parseFloat(area);
   const leakExpansion = parseFloat(expansion);
@@ -198,7 +196,7 @@ export const parseLeakage: RowParser = (params) => {
   if (!isNaN(leakExpansion) && leakExpansion !== 0)
     data.expansion = leakExpansion;
   if (data.area !== undefined || data.expansion !== undefined) {
-    params.inpData.leakage.set(id, data);
+    inpData.leakage.set(id, data);
   }
 };
 

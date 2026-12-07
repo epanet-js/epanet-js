@@ -50,7 +50,6 @@ import {
 } from "@epanet-js/hydraulic-model";
 import { UnitsSpec } from "@epanet-js/project-settings";
 import { getLeakageUnits, getMinorLossUnit } from "@epanet-js/project-settings";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { useAsyncCompute } from "src/hooks/use-async-compute";
 import { findDownstreamNodes } from "src/lib/valve-target-nodes";
@@ -498,7 +497,6 @@ const JunctionEditor = ({
   const simLeakage = junctionSimulation
     ? (junctionSimulation.leakage ?? 0)
     : null;
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
 
   const customerPoints = useMemo(() => {
     return getActiveCustomerPoints(
@@ -743,15 +741,13 @@ const JunctionEditor = ({
           readOnly={true}
           placeholder={translate("notAvailable")}
         />
-        {isLeakageOn && (
-          <QuantityRow
-            name="leakage"
-            value={simLeakage}
-            unit={units.flow}
-            readOnly={true}
-            placeholder={translate("notAvailable")}
-          />
-        )}
+        <QuantityRow
+          name="leakage"
+          value={simLeakage}
+          unit={units.flow}
+          readOnly={true}
+          placeholder={translate("notAvailable")}
+        />
         {junctionSimulation?.waterAge != null && (
           <QuantityRow
             name="waterAge"
@@ -918,7 +914,6 @@ const PipeEditor = ({
   const hasDemandChanges =
     getCustomerCountComparison(customerCount).hasChanged ||
     getCustomerDemandComparison(totalDemand).hasChanged;
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
   const leakageUnits = getLeakageUnits(units);
   const leakAreaComparison = getComparison("leakArea", pipe.leakArea);
   const leakExpansionComparison = getComparison(
@@ -1031,40 +1026,38 @@ const PipeEditor = ({
           readOnly={readonly}
         />
       </SectionWrapper>
-      {isLeakageOn && (
-        <SectionWrapper
-          title={translate("leakage")}
-          section="leakage"
-          hasChanged={
-            leakAreaComparison.hasChanged || leakExpansionComparison.hasChanged
-          }
-        >
-          <QuantityRow
-            name="leakArea"
-            value={pipe.leakArea}
-            validate={fieldValidator("pipe", "leakArea")}
-            unit={leakageUnits.leakArea}
-            comparison={leakAreaComparison}
-            isOptional
-            commitInvalidValues
-            placeholder="0"
-            onChange={onPropertyChange}
-            readOnly={readonly}
-          />
-          <QuantityRow
-            name="leakExpansion"
-            value={pipe.leakExpansion}
-            validate={fieldValidator("pipe", "leakExpansion")}
-            unit={leakageUnits.leakExpansion}
-            comparison={leakExpansionComparison}
-            isOptional
-            commitInvalidValues
-            placeholder="0"
-            onChange={onPropertyChange}
-            readOnly={readonly}
-          />
-        </SectionWrapper>
-      )}
+      <SectionWrapper
+        title={translate("leakage")}
+        section="leakage"
+        hasChanged={
+          leakAreaComparison.hasChanged || leakExpansionComparison.hasChanged
+        }
+      >
+        <QuantityRow
+          name="leakArea"
+          value={pipe.leakArea}
+          validate={fieldValidator("pipe", "leakArea")}
+          unit={leakageUnits.leakArea}
+          comparison={leakAreaComparison}
+          isOptional
+          commitInvalidValues
+          placeholder="0"
+          onChange={onPropertyChange}
+          readOnly={readonly}
+        />
+        <QuantityRow
+          name="leakExpansion"
+          value={pipe.leakExpansion}
+          validate={fieldValidator("pipe", "leakExpansion")}
+          unit={leakageUnits.leakExpansion}
+          comparison={leakExpansionComparison}
+          isOptional
+          commitInvalidValues
+          placeholder="0"
+          onChange={onPropertyChange}
+          readOnly={readonly}
+        />
+      </SectionWrapper>
       <CustomAttributesSection
         asset={pipe}
         type="pipe"
@@ -1169,15 +1162,13 @@ const PipeEditor = ({
           readOnly={true}
           placeholder={translate("notAvailable")}
         />
-        {isLeakageOn && (
-          <QuantityRow
-            name="leakage"
-            value={simLeakage}
-            unit={units.flow}
-            readOnly={true}
-            placeholder={translate("notAvailable")}
-          />
-        )}
+        <QuantityRow
+          name="leakage"
+          value={simLeakage}
+          unit={units.flow}
+          readOnly={true}
+          placeholder={translate("notAvailable")}
+        />
         <TextRow name="actualStatus" value={simulationStatusText} />
         {pipeSimulation?.waterAge != null && (
           <QuantityRow

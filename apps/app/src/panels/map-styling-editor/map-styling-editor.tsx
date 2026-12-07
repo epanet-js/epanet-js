@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { getPropertyUnit } from "@epanet-js/project-settings";
 import clsx from "clsx";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
@@ -14,7 +13,6 @@ import { Selector, SelectorLikeButton } from "@epanet-js/ui-kit";
 import { useMapThemeEditTracking } from "src/hooks/use-map-theme-edit-tracking";
 import {
   SupportedProperty,
-  leakageProperties,
   supportedLinkProperties,
   supportedNodeProperties,
   type ZoneLabelRule,
@@ -114,25 +112,6 @@ const PanelHeading = ({
 export const MapStylingEditor = () => {
   const translate = useTranslate();
   const isGridOn = useAtomValue(showGridAtom);
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
-  const linkProperties = useMemo(
-    () =>
-      isLeakageOn
-        ? supportedLinkProperties
-        : supportedLinkProperties.filter(
-            (property) => !leakageProperties.includes(property),
-          ),
-    [isLeakageOn],
-  );
-  const nodeProperties = useMemo(
-    () =>
-      isLeakageOn
-        ? supportedNodeProperties
-        : supportedNodeProperties.filter(
-            (property) => !leakageProperties.includes(property),
-          ),
-    [isLeakageOn],
-  );
   const isPlaying = useAtomValue(isPlayingAtom);
   const zoneFeatures = useAtomValue(zoneFeaturesAtom);
   const showZoneSymbology = zoneFeatures.length > 0;
@@ -142,8 +121,14 @@ export const MapStylingEditor = () => {
       <SectionList gap={1} padding={3}>
         <PanelHeading title={translate("mapThemes.symbology")} />
         <MapThemeBar />
-        <SymbologyEditor geometryType="node" properties={nodeProperties} />
-        <SymbologyEditor geometryType="link" properties={linkProperties} />
+        <SymbologyEditor
+          geometryType="node"
+          properties={supportedNodeProperties}
+        />
+        <SymbologyEditor
+          geometryType="link"
+          properties={supportedLinkProperties}
+        />
         {showZoneSymbology && <ZoneSymbologySection />}
         <CustomerPointsSection readonly={isPlaying} />
         <PanelHeading title={translate("mapThemes.mapData")} separated />

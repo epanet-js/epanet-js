@@ -31,12 +31,6 @@ export const supportedProperties = [
 ] as const;
 export type SupportedProperty = (typeof supportedProperties)[number];
 
-export const leakageProperties: readonly SupportedProperty[] = [
-  "leakage",
-  "junctionLeakage",
-  "leakArea",
-];
-
 export type LabelRule = string | null;
 
 export type NodeDefaults = {

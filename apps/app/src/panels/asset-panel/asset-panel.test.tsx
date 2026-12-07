@@ -31,7 +31,6 @@ import FeatureEditor from "../feature-editor";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { USelection } from "src/selection";
-import { stubFeatureOn, stubFeatureOff } from "src/__helpers__/feature-flags";
 
 describe("AssetPanel", () => {
   describe("with a pipe", () => {
@@ -402,7 +401,6 @@ describe("AssetPanel", () => {
 
     describe("leakage", () => {
       it("edits leak area and expansion in the Leakage section", async () => {
-        stubFeatureOn("FLAG_LEAKAGE");
         const IDS = { PIPE1: 1 };
         const hydraulicModel = HydraulicModelBuilder.with()
           .aPipe(IDS.PIPE1, { leakArea: 1.5 })
@@ -440,7 +438,6 @@ describe("AssetPanel", () => {
       });
 
       it("shows the pipe leakage in the simulation results", async () => {
-        stubFeatureOn("FLAG_LEAKAGE");
         const IDS = { P1: 1 };
         const hydraulicModel = HydraulicModelBuilder.with()
           .aPipe(IDS.P1)
@@ -461,7 +458,6 @@ describe("AssetPanel", () => {
       });
 
       it("shows the junction leakage in the simulation results", async () => {
-        stubFeatureOn("FLAG_LEAKAGE");
         const IDS = { J1: 1 };
         const hydraulicModel = HydraulicModelBuilder.with()
           .aJunction(IDS.J1)
@@ -479,25 +475,6 @@ describe("AssetPanel", () => {
         await waitFor(() => {
           expectTextPropertyDisplayed("leakage (l/s)", "1.235");
         });
-      });
-
-      it("hides the Leakage section when the feature is off", () => {
-        stubFeatureOff("FLAG_LEAKAGE");
-        const IDS = { PIPE1: 1 };
-        const hydraulicModel = HydraulicModelBuilder.with()
-          .aPipe(IDS.PIPE1, { leakArea: 1.5 })
-          .build();
-        const store = setInitialState({
-          hydraulicModel,
-          selectedAssetId: IDS.PIPE1,
-        });
-
-        renderComponent(store);
-
-        expect(screen.queryByText("Leakage")).not.toBeInTheDocument();
-        expect(
-          screen.queryByRole("textbox", { name: /value for: leak area/i }),
-        ).not.toBeInTheDocument();
       });
     });
 

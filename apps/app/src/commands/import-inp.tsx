@@ -36,7 +36,6 @@ import {
   useStartNewProject,
 } from "src/hooks/persistence/use-start-new-project";
 import { useLabelMaxLength } from "src/hooks/use-label-max-length";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 
 export const inpExtension = ".inp";
 
@@ -54,7 +53,6 @@ export const useImportInp = () => {
   const startBlankProject = useStartBlankProject();
   const { addRecent } = useRecentFiles();
   const labelMaxLength = useLabelMaxLength();
-  const isLeakageOn = useFeatureFlag("FLAG_LEAKAGE");
 
   const handleImportComplete = useAtomCallback(
     useCallback((get, set, issues: ParserIssues | null) => {
@@ -219,7 +217,6 @@ export const useImportInp = () => {
           inactiveAssets: true,
           populateAssetIndex: true,
           labelMaxLength,
-          leakage: isLeakageOn,
         };
 
         const result = parseInp(content, parseOptions);
@@ -312,7 +309,6 @@ export const useImportInp = () => {
       userTracking,
       validateAndPrepare,
       labelMaxLength,
-      isLeakageOn,
     ],
   );
 
