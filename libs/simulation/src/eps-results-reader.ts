@@ -202,6 +202,13 @@ export interface TimeSeries {
   intervalSeconds: number;
 }
 
+export type Extreme = { value: number; time: number };
+
+export type NodeExtremes = {
+  pressure: { min: Extreme; max: Extreme };
+  head: { min: Extreme; max: Extreme };
+};
+
 type SyncKeyBufferStore = IKeyBufferStore & ISyncKeyBufferReader;
 
 type Slice = { offset: number; length: number };
@@ -230,6 +237,10 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   private nodeMaxHead: Float32Array | null = null;
   private nodeMinPressure: Float32Array | null = null;
   private nodeMaxPressure: Float32Array | null = null;
+  private nodeMinHeadTime: Uint32Array | null = null;
+  private nodeMaxHeadTime: Uint32Array | null = null;
+  private nodeMinPressureTime: Uint32Array | null = null;
+  private nodeMaxPressureTime: Uint32Array | null = null;
   private hasLinkLeakage = false;
   private hasNodeLeakage = false;
   // Diagnostic only: reported with read failures to tell a superseded run
@@ -564,16 +575,24 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     try {
       const file = await this.storage.getFile(NODE_STATS_KEY);
       const blockBytes = nodeCount * FLOAT_SIZE;
-      const [b0, b1, b2, b3] = await Promise.all([
+      const [b0, b1, b2, b3, b4, b5, b6, b7] = await Promise.all([
         file.slice(0, blockBytes).arrayBuffer(),
         file.slice(blockBytes, blockBytes * 2).arrayBuffer(),
         file.slice(blockBytes * 2, blockBytes * 3).arrayBuffer(),
         file.slice(blockBytes * 3, blockBytes * 4).arrayBuffer(),
+        file.slice(blockBytes * 4, blockBytes * 5).arrayBuffer(),
+        file.slice(blockBytes * 5, blockBytes * 6).arrayBuffer(),
+        file.slice(blockBytes * 6, blockBytes * 7).arrayBuffer(),
+        file.slice(blockBytes * 7, blockBytes * 8).arrayBuffer(),
       ]);
       this.nodeMinHead = new Float32Array(b0);
       this.nodeMaxHead = new Float32Array(b1);
       this.nodeMinPressure = new Float32Array(b2);
       this.nodeMaxPressure = new Float32Array(b3);
+      this.nodeMinHeadTime = new Uint32Array(b4);
+      this.nodeMaxHeadTime = new Uint32Array(b5);
+      this.nodeMinPressureTime = new Uint32Array(b6);
+      this.nodeMaxPressureTime = new Uint32Array(b7);
     } catch {
       // File absent for old/single-step simulations — ranges stay null.
     }
@@ -786,6 +805,39 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       if (min === undefined || max === undefined) return empty();
       return [min, max];
     });
+  }
+
+  getNodeExtremes(nodeId: AssetId): NodeExtremes | null {
+    const nodeIndex = this.metadata?.simulationIds.nodeIdToIndex.get(
+      String(nodeId),
+    );
+    if (nodeIndex === undefined) return null;
+
+    const extremeOf = (
+      values: Float32Array | null,
+      times: Uint32Array | null,
+    ): Extreme | null => {
+      const value = values?.[nodeIndex];
+      const time = times?.[nodeIndex];
+      return value === undefined || time === undefined ? null : { value, time };
+    };
+
+    const minPressure = extremeOf(
+      this.nodeMinPressure,
+      this.nodeMinPressureTime,
+    );
+    const maxPressure = extremeOf(
+      this.nodeMaxPressure,
+      this.nodeMaxPressureTime,
+    );
+    const minHead = extremeOf(this.nodeMinHead, this.nodeMinHeadTime);
+    const maxHead = extremeOf(this.nodeMaxHead, this.nodeMaxHeadTime);
+    if (!minPressure || !maxPressure || !minHead || !maxHead) return null;
+
+    return {
+      pressure: { min: minPressure, max: maxPressure },
+      head: { min: minHead, max: maxHead },
+    };
   }
 
   async iterateTimeSeries<M extends string>(

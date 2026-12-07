@@ -126,7 +126,7 @@ export const runSimulation = async (
     do {
       timestepCount++;
       const currentTime = model.runH();
-      missingDataAccumulator.appendNodeStats(model);
+      missingDataAccumulator.appendNodeStats(model, currentTime);
       if (isReportingTime(currentTime)) {
         missingDataAccumulator.appendReportingStep(model);
       }
@@ -306,6 +306,10 @@ class MissingSimulationDataAccumulator {
     headMax: Float32Array;
     pressureMin: Float32Array;
     pressureMax: Float32Array;
+    headMinTime: Uint32Array;
+    headMaxTime: Uint32Array;
+    pressureMinTime: Uint32Array;
+    pressureMaxTime: Uint32Array;
   };
 
   constructor(model: Project) {
@@ -316,6 +320,10 @@ class MissingSimulationDataAccumulator {
       headMax: new Float32Array(this.nodeCount).fill(-Infinity),
       pressureMin: new Float32Array(this.nodeCount).fill(Infinity),
       pressureMax: new Float32Array(this.nodeCount).fill(-Infinity),
+      headMinTime: new Uint32Array(this.nodeCount),
+      headMaxTime: new Uint32Array(this.nodeCount),
+      pressureMinTime: new Uint32Array(this.nodeCount),
+      pressureMaxTime: new Uint32Array(this.nodeCount),
     };
 
     for (let i = 1; i <= this.nodeCount; i++) {
@@ -343,21 +351,32 @@ class MissingSimulationDataAccumulator {
     this.pumpCount = this.pumpIndices.length;
   }
 
-  appendNodeStats(model: Project) {
+  appendNodeStats(model: Project, currentTime: number) {
+    const stats = this._nodeStats;
     const heads = model.getNodeValues(NodeProperty.Head);
     for (let i = 0; i < this.nodeCount; i++) {
-      const h = heads[i];
-      if (h < this._nodeStats.headMin[i]) this._nodeStats.headMin[i] = h;
-      if (h > this._nodeStats.headMax[i]) this._nodeStats.headMax[i] = h;
+      const h = Math.fround(heads[i]);
+      if (h < stats.headMin[i]) {
+        stats.headMin[i] = h;
+        stats.headMinTime[i] = currentTime;
+      }
+      if (h > stats.headMax[i]) {
+        stats.headMax[i] = h;
+        stats.headMaxTime[i] = currentTime;
+      }
     }
 
     const pressures = model.getNodeValues(NodeProperty.Pressure);
     for (let i = 0; i < this.nodeCount; i++) {
-      const p = pressures[i];
-      if (p < this._nodeStats.pressureMin[i])
-        this._nodeStats.pressureMin[i] = p;
-      if (p > this._nodeStats.pressureMax[i])
-        this._nodeStats.pressureMax[i] = p;
+      const p = Math.fround(pressures[i]);
+      if (p < stats.pressureMin[i]) {
+        stats.pressureMin[i] = p;
+        stats.pressureMinTime[i] = currentTime;
+      }
+      if (p > stats.pressureMax[i]) {
+        stats.pressureMax[i] = p;
+        stats.pressureMaxTime[i] = currentTime;
+      }
     }
   }
 
@@ -418,13 +437,21 @@ class MissingSimulationDataAccumulator {
 
   nodeStats(): ArrayBuffer {
     const N = this.nodeCount;
-    const out = new Float32Array(N * 4);
+    const out = new Float32Array(N * 8);
     for (let i = 0; i < N; i++) {
       out[i] = this._nodeStats.headMin[i]; // block 0: min head
       out[N + i] = this._nodeStats.headMax[i]; // block 1: max head
       out[2 * N + i] = this._nodeStats.pressureMin[i]; // block 2: min pressure
       out[3 * N + i] = this._nodeStats.pressureMax[i]; // block 3: max pressure
     }
+    const times = new Uint32Array(
+      out.buffer,
+      N * 4 * Float32Array.BYTES_PER_ELEMENT,
+    );
+    times.set(this._nodeStats.headMinTime, 0); // block 4: min head time
+    times.set(this._nodeStats.headMaxTime, N); // block 5: max head time
+    times.set(this._nodeStats.pressureMinTime, 2 * N); // block 6: min pressure time
+    times.set(this._nodeStats.pressureMaxTime, 3 * N); // block 7: max pressure time
     return out.buffer;
   }
 }

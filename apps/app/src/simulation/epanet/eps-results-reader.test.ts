@@ -2260,6 +2260,81 @@ describe("EPSResultsReader", () => {
     });
   });
 
+  describe("getNodeExtremes", () => {
+    const IDS = { R1: 1, J1: 2, P1: 3, PATTERN: 4 } as const;
+
+    const readerWithPeaksBetweenReportSteps = async (appId: string) => {
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aReservoir(IDS.R1, { head: 100.1 })
+        .aJunction(IDS.J1, { elevation: 10 })
+        .aDemandPattern(IDS.PATTERN, "peaks", [2, 3, 2, 1, 2])
+        .aJunctionDemand(IDS.J1, [{ baseDemand: 10, patternId: IDS.PATTERN }])
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.R1,
+          endNodeId: IDS.J1,
+          length: 1000,
+          diameter: 300,
+          roughness: 130,
+        })
+        .build();
+      const inp = buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: SimulationSettingsBuilder.with()
+          .timing({
+            duration: 7200,
+            hydraulicTimestep: 3600,
+            reportTimestep: 3600,
+            patternTimestep: 1800,
+          })
+          .build(),
+      });
+      await runSimulation(inp, appId);
+
+      const reader = new EPSResultsReader(new InMemoryStorage(appId));
+      await reader.initialize();
+      return reader;
+    };
+
+    it("keeps the time of extremes between report steps", async () => {
+      const reader = await readerWithPeaksBetweenReportSteps(
+        "test-extremes-between",
+      );
+
+      const { pressure, head } = reader.getNodeExtremes(IDS.J1)!;
+
+      expect(pressure.min.time).toEqual(1800);
+      expect(pressure.max.time).toEqual(5400);
+      expect(head.min.time).toEqual(1800);
+      expect(head.max.time).toEqual(5400);
+
+      const series = await reader.getTimeSeries(IDS.J1, "junction", "pressure");
+      expect(pressure.min.value).toBeLessThan(Math.min(...series!.values));
+      expect(pressure.max.value).toBeGreaterThan(Math.max(...series!.values));
+      expect(head.min.value).toBeCloseTo(pressure.min.value + 10, 3);
+      expect(head.max.value).toBeCloseTo(pressure.max.value + 10, 3);
+    });
+
+    it("keeps the first time when the value never changes", async () => {
+      const reader = await readerWithPeaksBetweenReportSteps(
+        "test-extremes-constant",
+      );
+
+      const { head } = reader.getNodeExtremes(IDS.R1)!;
+
+      expect(head.min.value).toEqual(head.max.value);
+      expect(head.min.time).toEqual(0);
+      expect(head.max.time).toEqual(0);
+    });
+
+    it("returns null for a node missing from the results", async () => {
+      const reader = await readerWithPeaksBetweenReportSteps(
+        "test-extremes-missing",
+      );
+
+      expect(reader.getNodeExtremes(999)).toBeNull();
+    });
+  });
+
   describe("iterateTimeSeries", () => {
     it("does not call onResult when not initialized", async () => {
       const storage = new InMemoryStorage("test-its-uninitialized");

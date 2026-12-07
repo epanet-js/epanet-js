@@ -24,6 +24,8 @@ export {
   type ResultsErrorReporter,
   type ReadFailure,
   type TimeSeries,
+  type Extreme,
+  type NodeExtremes,
   type JunctionProperty,
   type TankProperty,
   type ReservoirProperty,
