@@ -481,24 +481,22 @@ for (const line of lines) {
     }),
     memberOf("Network")({
       name: "addPump",
-      signature: `addPump(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; definition?:${PUMP_DEFINITION} }): Pump`,
+      signature: `addPump(from: NodeAsset | Position, to: NodeAsset | Position, options?: { vertices?: Position[]; label?: string; definition?:${PUMP_DEFINITION} }): Pump`,
       summary:
-        "Adds a pump from one node to another, as drawing one in the app does, and returns it. It pumps from `from` to `to`.",
+        "Adds a pump between two nodes or positions, as drawing one in the app does, and returns it. It pumps from `from` to `to`.",
       description: [
+        "An end given as a position snaps as on `network.addPipe`. When both ends are on one pipe, with no bend between them and no `vertices`, the pump takes the place of the stretch of pipe between them. Customer points connected to that stretch are left disconnected. Otherwise the stretch stays, in parallel with the pump; delete it if the flow must not go around.",
         "`vertices` and `label` work as on `network.addPipe`. `definition` takes what `pump.setDefinition` takes, with the same checks. Left out, the pump has a blank design point, as when the app draws one, and `network.validate()` reports it until it is set.",
         "The pump is on, with no speed, patterns or energy settings; set them on the pump it returns. An inactive node at either end becomes active, and the change reaches the network with the other changes.",
       ].join(" "),
       throws: [
-        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `definition` is not one `pump.setDefinition` takes, or `label` is not a valid name or a link has it already.",
+        "`TypeError` when `from` or `to` is neither a node from the network nor a `[lng, lat]` position, both ends are the same node or a new end is within 0.1 m of the other, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `definition` is not one `pump.setDefinition` takes, or `label` is not a valid name or a link has it already.",
       ],
       examples: [
         {
           title: "A booster pump on a pipe",
           code: `const pipe = network.getLink("P1");
-const [suction, discharge] = [0.45, 0.55].map((f) => network.addJunction(pipe.pointAt(pipe.geometryLength * f), { elevation: null }));
-const [, rest] = pipe.split(suction);
-const [middle] = rest.split(discharge);
-middle.delete();
+const [suction, discharge] = [0.45, 0.55].map((f) => pipe.pointAt(pipe.geometryLength * f));
 const pump = network.addPump(suction, discharge, { definition: { type: "designPointCurve", designPoint: { flow: 20, head: 40 } } });
 console.log(pump.label, pump.startNode.label, pump.endNode.label);`,
         },
@@ -508,27 +506,24 @@ console.log(pump.label, pump.startNode.label, pump.endNode.label);`,
     memberOf("Network")({
       name: "addValve",
       signature:
-        'addValve(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; kind?: "prv" | "psv" | "fcv" | "pbv" | "tcv" | "gpv" | "pcv"; setting?: number | null; diameter?: number | null }): Valve',
+        'addValve(from: NodeAsset | Position, to: NodeAsset | Position, options?: { vertices?: Position[]; label?: string; kind?: "prv" | "psv" | "fcv" | "pbv" | "tcv" | "gpv" | "pcv"; setting?: number | null; diameter?: number | null }): Valve',
       summary:
-        "Adds a valve from one node to another, as drawing one in the app does, and returns it. For a prv, psv or fcv, `from` to `to` is the direction of the flow it controls.",
+        "Adds a valve between two nodes or positions, as drawing one in the app does, and returns it. For a prv, psv or fcv, `from` to `to` is the direction of the flow it controls.",
       description: [
-        "`vertices` and `label` work as on `network.addPipe`. `kind` defaults to a tcv, as when the app draws a valve. `setting` is read in the kind's unit, as with `set`, and `diameter` is in `units.diameter`; either left out or `null` is blank, and `network.validate()` reports it until it is set.",
-        "The valve is active. Set its status, minor loss, curve and target node on the valve it returns. An inactive node at either end becomes active, and the change reaches the network with the other changes.",
+        "An end given as a position snaps as on `network.addPipe`. When both ends are on one pipe, with no bend between them and no `vertices`, the valve takes the place of the stretch of pipe between them and, unless `diameter` is given, its diameter. Customer points connected to that stretch are left disconnected. Otherwise the stretch stays, in parallel with the valve; delete it if the flow must not go around.",
+        "`vertices` and `label` work as on `network.addPipe`. `kind` defaults to a tcv, as when the app draws a valve. `setting` is read in the kind's unit, as with `set`, and `diameter` is in `units.diameter`; either left out or `null` is blank, except a diameter left out when the valve takes the place of a pipe, and `network.validate()` reports it until it is set.",
+        "The valve's status is active. Set its status, minor loss, curve and target node on the valve it returns. An inactive node at either end becomes active, and the change reaches the network with the other changes.",
       ].join(" "),
       throws: [
-        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `kind` is not a valve kind, `setting` or `diameter` is not a number or `null`, or `label` is not a valid name or a link has it already.",
+        "`TypeError` when `from` or `to` is neither a node from the network nor a `[lng, lat]` position, both ends are the same node or a new end is within 0.1 m of the other, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `kind` is not a valve kind, `setting` or `diameter` is not a number or `null`, or `label` is not a valid name or a link has it already.",
       ],
       examples: [
         {
           title: "A PRV on a pipe",
           code: `const pipe = network.getLink("P1");
-const { diameter } = pipe;
-const [upstream, downstream] = [0.45, 0.55].map((f) => network.addJunction(pipe.pointAt(pipe.geometryLength * f), { elevation: null }));
-const [, rest] = pipe.split(upstream);
-const [middle] = rest.split(downstream);
-middle.delete();
-const prv = network.addValve(upstream, downstream, { kind: "prv", setting: 40, diameter });
-console.log(prv.label, prv.kind, prv.setting);`,
+const [upstream, downstream] = [0.45, 0.55].map((f) => pipe.pointAt(pipe.geometryLength * f));
+const prv = network.addValve(upstream, downstream, { kind: "prv", setting: 40 });
+console.log(prv.label, prv.kind, prv.setting, prv.diameter);`,
         },
       ],
       candidate: "topology",
