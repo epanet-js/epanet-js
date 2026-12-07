@@ -36,8 +36,13 @@ import { getDecimals } from "@epanet-js/project-settings";
 import type { TimeSeries } from "src/simulation/epanet/eps-results-reader";
 import { type AssetId, type Valve } from "@epanet-js/hydraulic-model";
 import { useTimeSeries } from "src/hooks/use-time-series";
+import { useGraphExtremes } from "src/hooks/use-node-extremes";
 import { useStatusValueLabels } from "src/hooks/use-status-value-labels";
-import { QuickGraphChart, type QuickGraphSeries } from "src/components/graphs";
+import {
+  QuickGraphChart,
+  type QuickGraphMarker,
+  type QuickGraphSeries,
+} from "src/components/graphs";
 import { colors } from "src/lib/constants";
 import { useChangeTimestep } from "src/commands/change-timestep";
 import { RingSpinner } from "src/components/ring-spinner";
@@ -192,6 +197,17 @@ const QuickGraphSection = ({
   }, [baseData, isStatusProperty]);
   const timeStepIndex = simulationStep ?? 0;
 
+  const extremes = useGraphExtremes(assetId, assetType, selectedProperty);
+  const markers = useMemo<QuickGraphMarker[]>(() => {
+    if (isLoading || !extremes) return [];
+    const { min, max } = extremes;
+    if (min.value === max.value) return [];
+    return [
+      { label: translate("min"), ...min },
+      { label: translate("max"), ...max },
+    ];
+  }, [extremes, isLoading, translate]);
+
   useTrackSensorComparison(
     "assetPanel",
     sensor,
@@ -208,6 +224,7 @@ const QuickGraphSection = ({
         values,
         times: stepTimes(values.length, intervalSeconds),
         style: { type: "line", color: colors.purple500 },
+        markers,
       },
       ...(baseValues && baseData
         ? [
@@ -241,6 +258,7 @@ const QuickGraphSection = ({
     baseLabel,
     scenarioName,
     values,
+    markers,
     sensor,
     readings,
     translate,

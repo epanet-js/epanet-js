@@ -2335,6 +2335,52 @@ describe("EPSResultsReader", () => {
     });
   });
 
+  describe("getTankLevelExtremes", () => {
+    it("matches the level series when pressure is in psi", async () => {
+      const IDS = { T1: 1, J1: 2, P1: 3 } as const;
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aTank(IDS.T1, {
+          elevation: 100,
+          initialLevel: 20,
+          minLevel: 0,
+          maxLevel: 30,
+          diameter: 50,
+        })
+        .aJunction(IDS.J1, { elevation: 0 })
+        .aJunctionDemand(IDS.J1, [{ baseDemand: 100 }])
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.T1,
+          endNodeId: IDS.J1,
+          length: 100,
+          diameter: 12,
+          roughness: 130,
+        })
+        .build();
+      const inp = buildInp(hydraulicModel, {
+        units: presets.GPM.units,
+        simulationSettings: SimulationSettingsBuilder.with()
+          .timing({
+            duration: 7200,
+            hydraulicTimestep: 3600,
+            reportTimestep: 3600,
+          })
+          .build(),
+      });
+      const appId = "test-tank-level-extremes";
+      await runSimulation(inp, appId);
+      const reader = new EPSResultsReader(new InMemoryStorage(appId));
+      await reader.initialize();
+
+      const { min, max } = reader.getTankLevelExtremes(IDS.T1)!;
+
+      const { values } = (await reader.getTimeSeries(IDS.T1, "tank", "level"))!;
+      expect(max.time).toEqual(0);
+      expect(max.value).toBeCloseTo(values[0], 3);
+      expect(min.time).toEqual(7200);
+      expect(min.value).toBeCloseTo(values[2], 3);
+    });
+  });
+
   describe("iterateTimeSeries", () => {
     it("does not call onResult when not initialized", async () => {
       const storage = new InMemoryStorage("test-its-uninitialized");

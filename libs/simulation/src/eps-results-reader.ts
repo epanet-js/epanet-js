@@ -204,9 +204,11 @@ export interface TimeSeries {
 
 export type Extreme = { value: number; time: number };
 
+export type Extremes = { min: Extreme; max: Extreme };
+
 export type NodeExtremes = {
-  pressure: { min: Extreme; max: Extreme };
-  head: { min: Extreme; max: Extreme };
+  pressure: Extremes;
+  head: Extremes;
 };
 
 type SyncKeyBufferStore = IKeyBufferStore & ISyncKeyBufferReader;
@@ -838,6 +840,19 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       pressure: { min: minPressure, max: maxPressure },
       head: { min: minHead, max: maxHead },
     };
+  }
+
+  getTankLevelExtremes(tankId: AssetId): Extremes | null {
+    const extremes = this.getNodeExtremes(tankId);
+    if (!extremes) return null;
+
+    const { pressureUnits } = this.metadata!.simulationMetadata;
+    const toLevel = ({ value, time }: Extreme): Extreme => ({
+      value: pressureToLevel(value, pressureUnits),
+      time,
+    });
+    const { min, max } = extremes.pressure;
+    return { min: toLevel(min), max: toLevel(max) };
   }
 
   async iterateTimeSeries<M extends string>(

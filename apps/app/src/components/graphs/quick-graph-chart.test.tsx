@@ -27,6 +27,7 @@ const aChart = () => {
   const chart = {
     isDisposed: () => false,
     setOption: vi.fn(),
+    on: vi.fn(),
     getZr: () => ({
       on: (event: string, handler: (params: unknown) => void) => {
         handlers[event] = handler;
@@ -80,6 +81,33 @@ describe("QuickGraphChart", () => {
       [900, 4],
       [4500, 5],
     ]);
+  });
+
+  describe("markers", () => {
+    const withMarkers: QuickGraphSeries = {
+      ...aSeries([10, 20], [0, 3600], "simulation"),
+      markers: [{ label: "Max", value: 95, time: 1854 }],
+    };
+
+    it("fits markers beyond the plotted values in the axis", () => {
+      render(
+        <QuickGraphChart
+          series={[withMarkers]}
+          timeRange={{ start: 0, end: 3600 }}
+          decimals={0}
+        />,
+      );
+
+      const { series, yAxis } = echarts.props!.option;
+      expect(series[1].data[0].value).toEqual([1854, 95]);
+      expect(yAxis.max).toBeGreaterThanOrEqual(95);
+      const formatter = series[1].tooltip.formatter as (
+        params: unknown,
+      ) => string;
+      expect(formatter({ name: "Max", value: [1854, 95] })).toEqual(
+        "0:30:54<br/>Max: 95",
+      );
+    });
   });
 
   describe("gaps", () => {
@@ -222,6 +250,7 @@ describe("QuickGraphChart", () => {
     const disposed = {
       isDisposed: () => true,
       setOption: vi.fn(),
+      on: vi.fn(),
       getZr: () => null,
     };
 

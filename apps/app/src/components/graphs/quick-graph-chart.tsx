@@ -4,17 +4,21 @@ import type { EChartsOption } from "echarts";
 import { useTranslate } from "src/hooks/use-translate";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { colors } from "src/lib/constants";
+import { formatSecondsToDisplay } from "src/components/form/time-field";
 import { QuickGraphLegend, type LegendItem } from "./quick-graph-legend";
 
 export type QuickGraphSeriesStyle =
   | { type: "line"; color: string; width?: number }
   | { type: "points"; color: string };
 
+export type QuickGraphMarker = { label: string; value: number; time: number };
+
 export type QuickGraphSeries = {
   label: string | null;
   values: readonly number[];
   times: readonly number[];
   style: QuickGraphSeriesStyle;
+  markers?: readonly QuickGraphMarker[];
 };
 
 type Point = [seconds: number, value: number];
@@ -70,6 +74,9 @@ function QuickGraphChartECharts({
           points: pointsOf(entry).filter(
             ([seconds]) => seconds >= start && seconds <= end,
           ),
+          markers: (entry.markers ?? []).filter(
+            ({ time }) => time >= start && time <= end,
+          ),
         }))
         .filter((entry) => entry.points.length > 0),
     [series, start, end],
@@ -117,7 +124,10 @@ function QuickGraphChartECharts({
     () =>
       visibleSeries
         .filter(isShown)
-        .flatMap((entry) => entry.points.map(([, value]) => value)),
+        .flatMap((entry) => [
+          ...entry.points.map(([, value]) => value),
+          ...entry.markers.map(({ value }) => value),
+        ]),
     [visibleSeries, isShown],
   );
 
@@ -134,8 +144,8 @@ function QuickGraphChartECharts({
   );
 
   const chartSeries: EChartsOption["series"] = useMemo(
-    () =>
-      visibleSeries
+    () => [
+      ...visibleSeries
         .map((entry, index) => ({ entry, z: visibleSeries.length - index }))
         .filter(({ entry }) => isShown(entry))
         .map(({ entry, z }, index) => ({
@@ -143,7 +153,12 @@ function QuickGraphChartECharts({
           z,
           ...(index === 0 ? { markLine: MARK_LINE } : {}),
         })),
-    [visibleSeries, isShown, valueLabels],
+      ...toMarkerSeries(visibleSeries.filter(isShown), {
+        z: visibleSeries.length + 1,
+        formatValue,
+      }),
+    ],
+    [visibleSeries, isShown, valueLabels, formatValue],
   );
 
   const hasShownSeries = Array.isArray(chartSeries) && chartSeries.length > 0;
@@ -268,6 +283,14 @@ function QuickGraphChartECharts({
       isChartReadyRef.current = true;
       applyMarkLine(chart);
 
+      const onMarkers = { seriesId: MARKERS_SERIES_ID };
+      chart.on("mouseover", onMarkers, () =>
+        chart.setOption({ tooltip: { trigger: "item" } }),
+      );
+      chart.on("mouseout", onMarkers, () =>
+        chart.setOption({ tooltip: { trigger: "axis" } }),
+      );
+
       if (!onTimeClickRef.current) return;
 
       const zr = chart.getZr();
@@ -390,6 +413,42 @@ const toEChartsSeries = (
     smooth: false,
     triggerLineEvent: true,
   };
+};
+
+const MARKERS_SERIES_ID = "markers";
+
+const toMarkerSeries = (
+  series: readonly {
+    markers: readonly QuickGraphMarker[];
+    style: QuickGraphSeriesStyle;
+  }[],
+  { z, formatValue }: { z: number; formatValue: (value: number) => string },
+) => {
+  const data = series.flatMap(({ markers, style }) =>
+    markers.map(({ label, value, time }) => ({
+      name: label,
+      value: [time, value],
+      itemStyle: { color: style.color },
+    })),
+  );
+  if (data.length === 0) return [];
+  return [
+    {
+      type: "scatter" as const,
+      id: MARKERS_SERIES_ID,
+      data,
+      symbolSize: 8,
+      itemStyle: { opacity: 1, borderColor: "white", borderWidth: 1 },
+      z,
+      tooltip: {
+        trigger: "item" as const,
+        formatter: ({ name, value }: any) => {
+          const [seconds, raw] = value as Point;
+          return `${formatSecondsToDisplay(seconds)}<br/>${name}: ${formatValue(raw)}`;
+        },
+      },
+    },
+  ];
 };
 
 const LOGICAL_STEPS_SECONDS = [

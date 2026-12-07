@@ -25,6 +25,7 @@ export {
   type ReadFailure,
   type TimeSeries,
   type Extreme,
+  type Extremes,
   type NodeExtremes,
   type JunctionProperty,
   type TankProperty,
