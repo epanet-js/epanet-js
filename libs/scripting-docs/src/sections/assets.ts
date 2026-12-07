@@ -446,26 +446,35 @@ console.log(tank.label, network.validate().status);`,
     memberOf("Network")({
       name: "addPipe",
       signature:
-        "addPipe(from: NodeAsset, to: NodeAsset, options?: { vertices?: Position[]; label?: string; diameter?: number | null; roughness?: number | null }): Pipe",
+        "addPipe(from: NodeAsset | Position, to: NodeAsset | Position, options?: { vertices?: Position[]; label?: string; diameter?: number | null; roughness?: number | null }): Pipe",
       summary:
-        "Adds a pipe from one node to another, as drawing one in the app does, and returns it.",
+        "Adds a pipe between two nodes or positions, as drawing one in the app does, and returns it.",
       description: [
-        "`vertices` are the bends between the two nodes; the line always starts and ends on the nodes, so passing the whole line, ends included, gives the same pipe. Its `length` is measured along the line.",
+        "An end given as a position snaps to what is within 0.1 m of it, whatever the project's units: to the nearest node, or else onto the nearest pipe, which it splits with a new junction. With neither there, it adds a junction at the position. The junctions it adds have the next free label and a blank elevation; reach them through the pipe's `startNode` and `endNode`. A split replaces the pipe, as `pipe.split` does, so read it from the network again afterwards. Only the ends snap, not the vertices, and an end given as a node stays on that node.",
+        "`vertices` are the bends between the two ends; the line always starts and ends on the nodes, so between two nodes, passing the whole line, ends included, gives the same pipe. With positions, pass only the bends. Its `length` is measured along the line.",
         "The pipe takes `label` when given, and otherwise the next free label. `diameter` and `roughness` default to the project's pipe defaults, not the values in the app's drawing toolbar; `null` leaves them blank, and a blank roughness comes from the pipe library. Set anything else on the pipe it returns.",
         "An inactive node at either end becomes active. The pipe joins the network's lists, lookups and spatial queries straight away, and the change reaches the network with the other changes.",
       ].join(" "),
       throws: [
-        "`TypeError` when `from` or `to` is not a node from the network or they are the same node, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `diameter` or `roughness` is not a number or `null`, or `label` is not a valid name or a link has it already.",
+        "`TypeError` when `from` or `to` is neither a node from the network nor a `[lng, lat]` position, both ends are the same node or a new end is within 0.1 m of the other, `options` has a key it does not take, `vertices` is not an array of `[lng, lat]` positions, `diameter` or `roughness` is not a number or `null`, or `label` is not a valid name or a link has it already.",
       ],
       examples: [
         {
           title: "A branch from the middle of a pipe",
           code: `const pipe = network.getLink("P1");
 const middle = pipe.pointAt(pipe.geometryLength / 2);
-const [tee, end] = [middle, [middle[0], middle[1] + 0.001]].map((position) => network.addJunction(position, { elevation: null }));
-pipe.split(tee);
-const branch = network.addPipe(tee, end, { diameter: 100 });
-console.log(branch.label, branch.diameter, branch.roughness);`,
+const branch = network.addPipe(middle, [middle[0], middle[1] + 0.001], { diameter: 100 });
+console.log(branch.startNode.links.map((link) => link.label).join(", "));`,
+        },
+        {
+          title: "Pipes from lines, connected where they meet",
+          code: `const lines = [
+  [[-4.2, 40.1], [-4.205, 40.102], [-4.21, 40.1]],
+  [[-4.21, 40.1], [-4.22, 40.1]],
+];
+for (const line of lines) {
+  network.addPipe(line[0], line[line.length - 1], { vertices: line.slice(1, -1), diameter: 150 });
+}`,
         },
       ],
       candidate: "topology",
