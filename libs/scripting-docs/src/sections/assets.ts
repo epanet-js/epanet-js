@@ -60,29 +60,48 @@ const resultsType = (
 const NODE_STATS =
   "/** lowest and highest over the run; the same at every timestep */\n  readonly stats: { minPressure: number; maxPressure: number; minHead: number; maxHead: number } | null;";
 
+const NODE_EXTREMES = `/** lowest and highest over the run and when each first happened, in seconds from the start; the same at every timestep */
+  extremes(property: "pressure" | "head"): { min: { value: number; time: number }; max: { value: number; time: number } };
+  /** Deprecated: use \`extremes\`, which also says when. Lowest and highest over the run; the same at every timestep */
+  readonly stats: { minPressure: number; maxPressure: number; minHead: number; maxHead: number } | null;`;
+
+const nodeResultsTypes = (
+  name: string,
+  kind: string,
+  values: string,
+  series: string,
+  summary: string,
+): TypeDef[] => [
+  {
+    ...resultsType(name, kind, values, series, NODE_STATS, summary),
+    replacedIn: "extremes",
+  },
+  {
+    ...resultsType(name, kind, values, series, NODE_EXTREMES, summary),
+    candidate: "extremes",
+  },
+];
+
 const RESULTS_TYPES: TypeDef[] = [
-  resultsType(
+  ...nodeResultsTypes(
     "JunctionResults",
     "junction",
     "pressure: number;\n  head: number;\n  demand: number;\n  leakage: number;",
     '"pressure" | "head" | "demand" | "leakage"',
-    NODE_STATS,
     "A junction's simulation results at one timestep.",
   ),
-  resultsType(
+  ...nodeResultsTypes(
     "ReservoirResults",
     "reservoir",
     "pressure: number;\n  head: number;\n  netFlow: number;",
     '"pressure" | "head" | "netFlow"',
-    NODE_STATS,
     "A reservoir's simulation results at one timestep.",
   ),
-  resultsType(
+  ...nodeResultsTypes(
     "TankResults",
     "tank",
     "pressure: number;\n  head: number;\n  level: number;\n  volume: number;\n  netFlow: number;",
     '"pressure" | "head" | "level" | "volume" | "netFlow"',
-    NODE_STATS,
     "A tank's simulation results at one timestep.",
   ),
   resultsType(
@@ -126,6 +145,9 @@ const RESULTS_TYPES: TypeDef[] = [
 const STATS_UNITS =
   "`stats` is in `units.pressure` and `units.head`. The engine tracks it at every hydraulic step, including the ones between reported timesteps — when a control fires or a tank fills — so it can be beyond anything `series` shows.";
 
+const EXTREMES_UNITS =
+  "`extremes` gives its values in `network.units[property]` and its times in seconds, as `network.results.timesteps` does. The engine tracks them at every hydraulic step, including the ones between reported timesteps — when a control fires or a tank fills — so a value can be beyond anything `series` shows and its time missing from `timesteps`. `stats` is deprecated: it still works and has the same values, without the times.";
+
 const FLOW_DIRECTION =
   "A positive `flow` runs from the start node to the end node.";
 
@@ -148,29 +170,65 @@ const resultsOf = (
     examples: [{ code }],
   });
 
-const junctionResults = resultsOf(
+const nodeResultsOf = (
+  owner: string,
+  kind: string,
+  units: string,
+  code: string,
+  extremesCode = code,
+): Member[] => {
+  const replacement = resultsOf(
+    owner,
+    kind,
+    `${units} ${EXTREMES_UNITS}`,
+    extremesCode,
+  );
+  return [
+    {
+      ...resultsOf(owner, kind, `${units} ${STATS_UNITS}`, code),
+      replacedIn: "extremes",
+    },
+    {
+      ...replacement,
+      throws: [
+        "`extremes` with a property other than `pressure` or `head`",
+        ...(replacement.throws ?? []),
+      ],
+      candidate: "extremes",
+    },
+  ];
+};
+
+const junctionResults = nodeResultsOf(
   "Junction",
   "junction",
-  `Values are in \`network.units[name]\`, except \`demand\`, which is in \`units.actualDemand\`, and \`leakage\`, which is in \`units.flow\`: the flow lost through leaks in the pipes around the junction, \`0\` when there are none. \`demand\` already includes it. ${STATS_UNITS}`,
+  `Values are in \`network.units[name]\`, except \`demand\`, which is in \`units.actualDemand\`, and \`leakage\`, which is in \`units.flow\`: the flow lost through leaks in the pipes around the junction, \`0\` when there are none. \`demand\` already includes it.`,
   `const low = network.junctions.filter((junction) => junction.results?.pressure < 20);
 console.log(low.length, "junctions below 20", network.units.pressure, "at the selected timestep");
 const j1 = network.getNode("J1").results;
 if (j1) console.log("J1:", j1.pressure, "now,", j1.at(-1).pressure, "at the end,", j1.stats.minPressure, "at its lowest");`,
+  `const low = network.junctions.filter((junction) => junction.results?.pressure < 20);
+console.log(low.length, "junctions below 20", network.units.pressure, "at the selected timestep");
+const j1 = network.getNode("J1").results;
+if (j1) {
+  const { min } = j1.extremes("pressure");
+  console.log("J1:", j1.pressure, "now,", min.value, "at its lowest,", min.time / 3600, "h into the run");
+}`,
 );
 
-const reservoirResults = resultsOf(
+const reservoirResults = nodeResultsOf(
   "Reservoir",
   "reservoir",
-  `Values are in \`network.units[name]\`. ${STATS_UNITS}`,
+  "Values are in `network.units[name]`.",
   `for (const reservoir of network.reservoirs) {
   console.log(reservoir.label, reservoir.results?.netFlow, network.units.netFlow);
 }`,
 );
 
-const tankResults = resultsOf(
+const tankResults = nodeResultsOf(
   "Tank",
   "tank",
-  `Values are in \`network.units[name]\`. ${STATS_UNITS}`,
+  "Values are in `network.units[name]`.",
   `for (const tank of network.tanks) {
   const levels = tank.results?.series("level") ?? [];
   console.log(tank.label, "runs from", Math.min(...levels), "to", Math.max(...levels), network.units.level);
@@ -570,11 +628,11 @@ console.log(tank.label, tank.elevation, tank.links.map((l) => l.label));`,
       "CustomerPoint[]",
       "The customer points allocated to the junction.",
     ),
-    junctionResults,
+    ...junctionResults,
 
     reservoir("head", "number | null", "The reservoir's head."),
     reservoir("headPattern", "string | null", "The label of the head pattern."),
-    reservoirResults,
+    ...reservoirResults,
 
     tank("initialLevel", "number | null", "The initial level."),
     tank("minLevel", "number | null", "The minimum level."),
@@ -598,7 +656,7 @@ console.log(tank.label, tank.elevation, tank.links.map((l) => l.label));`,
       "The bulk reaction coefficient.",
     ),
     tank("volumeCurve", "string | null", "The label of the volume curve."),
-    tankResults,
+    ...tankResults,
 
     link(
       "startNode",
@@ -1229,7 +1287,7 @@ inlet.setControl({ ...inlet.control, continuous: true });`,
 
 const EDITS_BEFORE = new Map<Member, Member[]>([
   [
-    junctionResults,
+    junctionResults[0],
     [
       setOf(
         "Junction",
@@ -1248,7 +1306,7 @@ const EDITS_BEFORE = new Map<Member, Member[]>([
     ],
   ],
   [
-    reservoirResults,
+    reservoirResults[0],
     [
       setOf(
         "Reservoir",
@@ -1264,7 +1322,7 @@ const EDITS_BEFORE = new Map<Member, Member[]>([
     ],
   ],
   [
-    tankResults,
+    tankResults[0],
     [
       setOf(
         "Tank",

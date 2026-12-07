@@ -4,6 +4,7 @@ import { llmsPathOf, scriptingApiPathOf } from "src/lib/scripting-docs-links";
 
 const CANDIDATE_FLAGS: Record<DocsCandidate, string> = {
   topology: "FLAG_SCRIPTING_TOPOLOGY",
+  extremes: "FLAG_MIDDLE_STEPS",
 };
 
 export type ScriptingDocsLinks = {

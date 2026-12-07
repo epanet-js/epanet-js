@@ -4,7 +4,12 @@ export type Markdown = string;
 
 export type Example = { title?: string; code: string };
 
-export type Member = {
+export type CandidateScope = {
+  candidate?: DocsCandidate;
+  replacedIn?: DocsCandidate;
+};
+
+export type Member = CandidateScope & {
   owner: string;
   name: string;
   signature: string;
@@ -14,7 +19,6 @@ export type Member = {
   returns?: Markdown;
   throws?: Markdown[];
   examples?: Example[];
-  candidate?: DocsCandidate;
 };
 
 export type InterfaceDef = {
@@ -31,7 +35,7 @@ export type GlobalDef = {
   section: string;
 };
 
-export type TypeDef = {
+export type TypeDef = CandidateScope & {
   name: string;
   definition: string;
   summary: Markdown;
@@ -48,7 +52,9 @@ export type Section = {
   notes?: Markdown;
 };
 
-export type SectionDef = Omit<Section, "number">;
+export type SectionDef = Omit<Section, "number"> & {
+  candidateIntros?: Partial<Record<DocsCandidate, Markdown>>;
+};
 
 export type Chapter = SectionDef & { subsections?: SectionDef[] };
 

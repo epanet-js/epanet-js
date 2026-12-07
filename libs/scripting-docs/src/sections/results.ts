@@ -10,8 +10,8 @@ export const INTERFACES: InterfaceDef[] = [
   },
 ];
 
-const introOf = (whoRuns: string) =>
-  `Results come from the simulation the user last ran from the toolbar, read as it was when the script started. ${whoRuns}\n\nRead them from the asset: \`junction.results.pressure\`, \`pipe.results.flow\`, documented with each asset type in Assets. That covers most scripts, and looping over every asset reads the timestep once. \`results\` is the timestep the user had selected in the app; \`results.at(i)\` and \`results.series(property)\` reach the asset's other timesteps, and a node's \`stats\` and a pump's \`energy\` cover the whole run.\n\nUse \`network.results\` for the run as a whole: whether it succeeded and is still current (\`status\`, \`isStale\`), its \`timesteps\` and the one the app shows (\`currentStep\`), and the lowest and highest values across the network (\`minValues\`, \`maxValues\`), which read the stored results directly instead of looping over assets.`;
+const introOf = (nodeRunWide: string) =>
+  `Results come from the simulation the user last ran from the toolbar, read as it was when the script started. A script runs its own with \`network.simulate()\`, which replaces them for the rest of the script.\n\nRead them from the asset: \`junction.results.pressure\`, \`pipe.results.flow\`, documented with each asset type in Assets. That covers most scripts, and looping over every asset reads the timestep once. \`results\` is the timestep the user had selected in the app; \`results.at(i)\` and \`results.series(property)\` reach the asset's other timesteps, and a node's ${nodeRunWide} and a pump's \`energy\` cover the whole run.\n\nUse \`network.results\` for the run as a whole: whether it succeeded and is still current (\`status\`, \`isStale\`), its \`timesteps\` and the one the app shows (\`currentStep\`), and the lowest and highest values across the network (\`minValues\`, \`maxValues\`), which read the stored results directly instead of looping over assets.`;
 
 const results = memberOf("SimulationResult");
 const resultsProperty = propertyOf("SimulationResult");
@@ -46,12 +46,31 @@ console.table(
   ],
 });
 
+const minValuesOf = (nodeForm: string) =>
+  results({
+    name: "minValues",
+    signature: 'minValues(property: "pressure" | "head"): Map<string, number>',
+    summary: `Label → lowest value over the run for every node. The network-wide form of ${nodeForm}, with the same numbers.`,
+    description: `Both list every node. Like ${nodeForm}, the engine tracks these at every hydraulic step, not only the reported timesteps. A node the run did not include is left out; the map is empty when the run has no timesteps.`,
+    throws: [
+      "a property other than `pressure` or `head`",
+      "`The simulation results are no longer available; run the simulation again` when a newer run has replaced the stored results",
+    ],
+    examples: [
+      {
+        code: `const low = [...network.results.minValues("pressure")]
+  .filter(([, p]) => p < 20)
+  .map(([label]) => label);
+console.log(low.length, "nodes drop below 20", network.units.pressure);`,
+      },
+    ],
+  });
+
 export const SECTION: SectionDef = {
   id: "results",
   title: "Simulation results",
-  intro: introOf(
-    "A script runs its own with `network.simulate()`, which replaces them for the rest of the script.",
-  ),
+  intro: introOf("`stats`"),
+  candidateIntros: { extremes: introOf("`extremes(property)`") },
   types: [
     {
       name: "SimulationStatus",
@@ -116,27 +135,11 @@ if (res && res.currentStep !== null) console.log("Reading the results at", res.t
         },
       ],
     }),
-    results({
-      name: "minValues",
-      signature:
-        'minValues(property: "pressure" | "head"): Map<string, number>',
-      summary:
-        "Label → lowest value over the run for every node. The network-wide form of `node.results.stats`, with the same numbers.",
-      description:
-        "Both list every node. Like `node.results.stats`, the engine tracks these at every hydraulic step, not only the reported timesteps. A node the run did not include is left out; the map is empty when the run has no timesteps.",
-      throws: [
-        "a property other than `pressure` or `head`",
-        "`The simulation results are no longer available; run the simulation again` when a newer run has replaced the stored results",
-      ],
-      examples: [
-        {
-          code: `const low = [...network.results.minValues("pressure")]
-  .filter(([, p]) => p < 20)
-  .map(([label]) => label);
-console.log(low.length, "nodes drop below 20", network.units.pressure);`,
-        },
-      ],
-    }),
+    { ...minValuesOf("`node.results.stats`"), replacedIn: "extremes" },
+    {
+      ...minValuesOf("`node.results.extremes(property)`"),
+      candidate: "extremes",
+    },
     results({
       name: "maxValues",
       signature:

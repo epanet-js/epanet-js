@@ -29,7 +29,13 @@ import { SECTION as TOPOLOGY } from "./sections/topology";
 import { SECTION as ZONES } from "./sections/zones";
 import { numberSections } from "./outline";
 import { docsCandidates, type DocsCandidate } from "./candidates";
-import type { Markdown, Member, ScriptingDocs } from "./types";
+import type {
+  CandidateScope,
+  Markdown,
+  ScriptingDocs,
+  Section,
+  SectionDef,
+} from "./types";
 
 const LISTED_EDITS =
   "Change assets only with `asset.set(...)` for the label and the attributes its `Changes` type lists, a customer point's label with `customerPoint.set(...)`, a zone's label with `zone.set(...)` and delete one with `zones.delete(...)`, custom attributes with `setCustom(...)`, the demands of a junction or customer point with `setDemands(...)`, a node's quality source with `setQualitySource(...)`, a tank's volume curve with `setVolumeCurve(...)`, a pump's definition with `setDefinition(...)` and its control with `setControl(...)`, and a valve's kind with `setKind(...)` and its control with `setControl(...)`. Add patterns with `network.addPattern(...)`, change one with `pattern.set(...)` and delete one with `network.deletePattern(...)`, and add curves with `network.addCurve(...)`, change one with `curve.set(...)` and delete one with `network.deleteCurve(...)`. Add pipe library materials with `network.addPipeMaterial(...)`, change one with `material.set(...)` and delete one with `network.deletePipeMaterial(...)`. Replace the `[CONTROLS]` lines with `network.setRawControls(...)` and the `[RULES]` blocks with `network.setRawRules(...)`. Define custom attributes with `network.addCustomAttribute(...)`, rename one with `attribute.set(...)` and delete one with `network.deleteCustomAttribute(...)`; all three are refused while the project has scenarios.";
@@ -71,8 +77,28 @@ const agentRulesFor = (edits: CandidateEdits | undefined): Markdown[] => [
 
 const isShownIn =
   (candidate: DocsCandidate | null) =>
-  (member: Member): boolean =>
-    member.candidate === undefined || member.candidate === candidate;
+  (entry: CandidateScope): boolean =>
+    (entry.candidate === undefined || entry.candidate === candidate) &&
+    (entry.replacedIn === undefined || entry.replacedIn !== candidate);
+
+const sectionIn =
+  (candidate: DocsCandidate | null) =>
+  ({
+    candidateIntros,
+    ...section
+  }: SectionDef & Pick<Section, "number">): Section => {
+    const intro = (candidate && candidateIntros?.[candidate]) ?? section.intro;
+    return {
+      ...section,
+      ...(intro && { intro }),
+      ...(section.types && {
+        types: section.types.filter(isShownIn(candidate)),
+      }),
+      ...(section.members && {
+        members: section.members.filter(isShownIn(candidate)),
+      }),
+    };
+  };
 
 const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => {
   const edits = candidate ? CANDIDATE_EDITS[candidate] : undefined;
@@ -114,11 +140,7 @@ const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => {
         COLLECTIONS_SECTION,
         ERRORS_SECTION,
       ],
-    }).map((section) =>
-      section.members
-        ? { ...section, members: section.members.filter(isShownIn(candidate)) }
-        : section,
-    ),
+    }).map(sectionIn(candidate)),
     agentRules: [...agentRulesFor(edits), SIMULATE_RULE],
     exampleScripts,
   };
