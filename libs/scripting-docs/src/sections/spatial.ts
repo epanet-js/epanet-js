@@ -97,6 +97,26 @@ console.table(junctions.map((j, i) => ({ junction: j.label, stored: j.elevation,
       ],
       candidate: "topology",
     }),
+    network({
+      name: "fillElevations",
+      signature: "fillElevations(): Promise<NodeAsset[]>",
+      summary:
+        "Sets the ground elevation on every node whose elevation is blank, in one lookup, and returns the nodes it filled.",
+      description:
+        "It covers junctions, reservoirs and tanks, including those that were blank before the script ran, and leaves every other elevation as it is. A node stays blank, and out of the list it returns, where `elevationAt` would be `null`. Call it once, after adding everything and before `network.simulate()` or `network.validate()`, and await it: the elevations are blank until then. The changes reach the network with the other changes.",
+      examples: [
+        {
+          title:
+            "Pipes from positions, with their junctions at the ground elevation",
+          code: `network.addPipe([-4.2, 40.1], [-4.21, 40.1], { diameter: 150 });
+network.addPipe([-4.21, 40.1], [-4.22, 40.1], { diameter: 150 });
+const filled = await network.fillElevations();
+const blank = network.nodes.filter((n) => n.elevation === null);
+console.log(filled.length, "filled,", blank.length, "still blank");`,
+        },
+      ],
+      candidate: "topology",
+    }),
     propertyOf("Network")(
       "geo",
       "NetworkGeo",
