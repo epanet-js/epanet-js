@@ -221,25 +221,21 @@ export const baseDemandAdjustment = (label: string): DemandAdjustment => ({
   label,
 });
 
-const MULTIPLIER_ADJUSTMENT_ID: DemandAdjustmentId = "multiplier";
-
 export const demandAdjustmentsFromMultiplier = (
   globalDemandMultiplier: number,
-  version: string,
-): DemandAdjustments => {
-  if (globalDemandMultiplier === 1) {
-    return { adjustments: [], activeId: BASE_DEMAND_ADJUSTMENT_ID };
-  }
+): DemandAdjustments | undefined => {
+  if (globalDemandMultiplier === 1) return undefined;
+  const id = newDemandAdjustmentId();
   return {
     adjustments: [
       {
-        id: MULTIPLIER_ADJUSTMENT_ID,
-        version,
+        id,
+        version: newDemandAdjustmentVersion(),
         label: `×${globalDemandMultiplier}`,
         defaultFactor: globalDemandMultiplier,
       },
     ],
-    activeId: MULTIPLIER_ADJUSTMENT_ID,
+    activeId: id,
   };
 };
 
@@ -260,6 +256,19 @@ export const isDemandAdjustmentAvailable = (
 ): boolean =>
   id === BASE_DEMAND_ADJUSTMENT_ID ||
   findDemandAdjustment(demandAdjustments, id) !== undefined;
+
+export const withActiveDemandAdjustment = (
+  adjustments: DemandAdjustment[],
+  activeId: DemandAdjustmentId | null,
+): DemandAdjustments => {
+  const requested = {
+    adjustments,
+    activeId: activeId ?? BASE_DEMAND_ADJUSTMENT_ID,
+  };
+  return isDemandAdjustmentAvailable(requested, requested.activeId)
+    ? requested
+    : { adjustments, activeId: BASE_DEMAND_ADJUSTMENT_ID };
+};
 
 export const buildUpdatedDemandAdjustments = (
   demandAdjustments: DemandAdjustments,

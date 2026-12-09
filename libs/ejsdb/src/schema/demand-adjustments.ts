@@ -16,9 +16,6 @@ const demandAdjustmentSchema = z.object({
   byPattern: z.record(patternKeySchema, patternRuleSchema).optional(),
 });
 
-export const demandAdjustmentsSchema = z.object({
-  adjustments: z.array(demandAdjustmentSchema),
-  activeId: z.string().min(1),
-});
+export const demandAdjustmentsSchema = z.array(demandAdjustmentSchema);
 
 export type DemandAdjustmentsData = z.infer<typeof demandAdjustmentsSchema>;

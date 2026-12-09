@@ -10,7 +10,8 @@ import {
 import { collectDbDiagnostics } from "src/lib/db/commands/collect-diagnostics";
 import { dialogAtom, type DialogState } from "src/state/dialog";
 import { withProgressDialog } from "src/dialogs/progress-dialog";
-import { hasScenariosAtom } from "src/state/scenarios";
+import { hasScenariosAtom, worktreeAtom } from "src/state/scenarios";
+import { branchStateAtom } from "src/state/branch-state";
 import {
   bookmarksAtom,
   selectionSetGroupsAtom,
@@ -56,6 +57,7 @@ export const useRebuildDb = (): (() => Promise<void>) =>
       set(writesSucceededAtRebuildAtom, writeQueue.succeededCount());
       const skipOpfs = get(opfsReinstallFailedAtom);
       const wasOnOpfs = get(dbStorageModeAtom) === "opfs";
+      const mainState = get(branchStateAtom).get(get(worktreeAtom).mainId);
 
       try {
         const { result: storageMode, wasShown } = await withProgressDialog(
@@ -78,6 +80,7 @@ export const useRebuildDb = (): (() => Promise<void>) =>
                   projectSettings: get(projectSettingsAtom),
                   hydraulicModel: get(stagingModelDerivedAtom),
                   simulationSettings: get(simulationSettingsDerivedAtom),
+                  demandAdjustments: mainState?.demandAdjustments,
                 },
                 { skipOpfs, onPhase },
               ),

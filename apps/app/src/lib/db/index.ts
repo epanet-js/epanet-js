@@ -1,5 +1,6 @@
 export {
   buildSimulationSettingsData,
+  serializeDemandAdjustments,
   serializeProjectSettings,
   serializeSimulationSettings,
 } from "@epanet-js/ejsdb-mappers";
@@ -41,6 +42,8 @@ export {
 } from "./commands/map-themes";
 export { serializeMapTheme } from "./mappers/map-themes/to-rows";
 export { setAllSimulationSettings } from "./commands/set-all-simulation-settings";
+export { setDemandAdjustments } from "./commands/set-demand-adjustments";
+export { setActiveDemandAdjustmentId } from "./commands/set-active-demand-adjustment-id";
 export { applyChangeSetToDb } from "./commands/apply-change-set";
 export { importProject } from "./commands/import-project";
 export type { ImportProjectInput } from "./commands/import-project";

@@ -8,6 +8,7 @@ import type {
 import type { UserScript } from "src/state/scripts";
 import type { MapTheme } from "src/state/map-themes";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
+import type { DemandAdjustments } from "@epanet-js/hydraulic-model";
 import { getWorker, timed } from "@epanet-js/ejsdb";
 import {
   assetsToRows,
@@ -21,6 +22,7 @@ import {
   serializeProjectSettings,
   zonesToRows,
   serializeSimulationSettings,
+  serializeDemandAdjustments,
 } from "@epanet-js/ejsdb-mappers";
 import { serializeSelectionSets } from "../mappers/selection-sets/to-rows";
 import { serializeSelectionSetGroups } from "../mappers/selection-set-groups/to-rows";
@@ -39,6 +41,7 @@ export type ImportProjectInput = {
   activeMapThemeId?: string | null;
   hydraulicModel: HydraulicModel;
   simulationSettings: SimulationSettings;
+  demandAdjustments?: DemandAdjustments;
 };
 
 export const importProject = async (
@@ -88,6 +91,10 @@ export const importProject = async (
       rawControls: serializeRawControls(input.hydraulicModel.rawControls),
       controls: serializeControls(input.hydraulicModel.controls),
       simulationSettings: serializeSimulationSettings(input.simulationSettings),
+      demandAdjustments: input.demandAdjustments
+        ? serializeDemandAdjustments(input.demandAdjustments.adjustments)
+        : null,
+      activeDemandAdjustmentId: input.demandAdjustments?.activeId ?? null,
       junctionDemands: junctionDemandsToRows(
         input.hydraulicModel.demands.junctions,
       ),

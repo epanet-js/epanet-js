@@ -23,9 +23,19 @@ import type { Worktree } from "@epanet-js/worktree";
 import type { BranchState, UnloadedBranchState } from "src/state/branch-state";
 import { startTrace, type Trace } from "src/infra/trace";
 import { isTraceProjectOpenOn } from "src/infra/debug-mode";
-import { markProjectSavedAtom } from "src/state/project-revision";
+import {
+  markProjectSavedAtom,
+  markProjectUnsavedAtom,
+} from "src/state/project-revision";
+import { handleError } from "src/infra/errors";
+import { opfsUnavailableErrors } from "src/infra/storage";
 import type { FileIntegrity } from "@epanet-js/ejsdb-tag";
 import { applyMapThemeSymbologyAtom } from "src/state/map-themes";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import {
+  type DemandAdjustments,
+  demandAdjustmentsFromMultiplier,
+} from "@epanet-js/hydraulic-model";
 
 type RestoredBranches = {
   worktree: Worktree;
@@ -84,8 +94,26 @@ export type OpenPersistedProjectResult =
       appVersion: number;
     };
 
+const storeDemandAdjustments = async (
+  demandAdjustments: DemandAdjustments,
+): Promise<void> => {
+  try {
+    await db.setDemandAdjustments(
+      db.serializeDemandAdjustments(demandAdjustments.adjustments),
+    );
+    await db.setActiveDemandAdjustmentId(demandAdjustments.activeId);
+  } catch (error) {
+    handleError(error, {
+      as: "Open project: storing the multiplier demand adjustment failed",
+      warn: opfsUnavailableErrors,
+      onUnexpected: "capture",
+    });
+  }
+};
+
 export const useOpenPersistedProject = () => {
   const defaultPanelsFor = useDefaultPanels();
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const openPersistedProject = useAtomCallback(
     useCallback(
       async (
@@ -128,9 +156,21 @@ export const useOpenPersistedProject = () => {
           hydraulicModel,
           factories,
           simulationSettings,
+          demandAdjustments: storedDemandAdjustments,
         } = await trace.measureAsync("fetch-project", () =>
           fetchProject({ onProgress }),
         );
+        const multiplierDemandAdjustments =
+          storedDemandAdjustments === undefined && isDemandScalingOn
+            ? demandAdjustmentsFromMultiplier(
+                simulationSettings.globalDemandMultiplier,
+              )
+            : undefined;
+        if (multiplierDemandAdjustments) {
+          await storeDemandAdjustments(multiplierDemandAdjustments);
+        }
+        const demandAdjustments =
+          storedDemandAdjustments ?? multiplierDemandAdjustments;
         onProgress?.("reading-scenarios");
 
         const loadInput: ProjectLoadInput = {
@@ -144,6 +184,7 @@ export const useOpenPersistedProject = () => {
           mapThemes,
           activeMapThemeId,
           simulationSettings,
+          demandAdjustments,
           autoElevations: projectSettings.projection.type !== "xy-grid",
         };
 
@@ -176,6 +217,7 @@ export const useOpenPersistedProject = () => {
           mapThemes.find((theme) => theme.id === activeMapThemeId) ?? null,
         );
         set(markProjectSavedAtom);
+        if (multiplierDemandAdjustments) set(markProjectUnsavedAtom);
         trace.end();
         return {
           status: "ok",
@@ -186,7 +228,7 @@ export const useOpenPersistedProject = () => {
           plan: result.label,
         };
       },
-      [defaultPanelsFor],
+      [defaultPanelsFor, isDemandScalingOn],
     ),
   );
 

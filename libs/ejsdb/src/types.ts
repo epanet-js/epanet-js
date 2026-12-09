@@ -118,6 +118,8 @@ export type ImportProjectPayload = {
   rawControls: string;
   controls: string;
   simulationSettings: string;
+  demandAdjustments: string | null;
+  activeDemandAdjustmentId: string | null;
   junctionDemands: JunctionDemandRow[];
 };
 

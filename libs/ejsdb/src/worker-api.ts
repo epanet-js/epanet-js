@@ -1088,6 +1088,12 @@ const updateActiveMapThemeId = (id: string | null) => {
   });
 };
 
+const updateActiveDemandAdjustmentId = (id: string | null) => {
+  db!.exec("UPDATE project SET active_demand_adjustment_id = ? WHERE id = 1", {
+    bind: [id],
+  });
+};
+
 const countImportProject = (payload: ImportProjectPayload) => ({
   newDb: payload.newDb ? 1 : 0,
   settings: payload.projectSettings !== null ? 1 : 0,
@@ -1633,6 +1639,19 @@ export const api = {
     });
   },
 
+  async getActiveDemandAdjustmentId(): Promise<string | null> {
+    return timed("getActiveDemandAdjustmentId", async () => {
+      await ready;
+      if (!db) throw new Error("No database open");
+      const rows = db.exec(
+        "SELECT active_demand_adjustment_id FROM project WHERE id = 1",
+        { returnValue: "resultRows" },
+      ) as (string | null)[][];
+      if (rows.length === 0) return null;
+      return rows[0][0];
+    });
+  },
+
   async getJunctionDemands(): Promise<unknown[]> {
     return timed("getJunctionDemands", () =>
       readAll("SELECT * FROM junction_demands ORDER BY junction_id, ordinal"),
@@ -1938,6 +1957,12 @@ export const api = {
         upsertRawControls(payload.rawControls);
         upsertControls(payload.controls);
         upsertSimulationSettings(payload.simulationSettings);
+        if (payload.demandAdjustments !== null) {
+          upsertDemandAdjustments(payload.demandAdjustments);
+        }
+        if (payload.activeDemandAdjustmentId !== null) {
+          updateActiveDemandAdjustmentId(payload.activeDemandAdjustmentId);
+        }
 
         db.exec("DELETE FROM junction_demands");
         bulkInsertJunctionDemands(payload.junctionDemands);
@@ -2033,6 +2058,12 @@ export const api = {
   async setDemandAdjustments(data: string): Promise<void> {
     return withTransaction("setDemandAdjustments", () => {
       upsertDemandAdjustments(data);
+    });
+  },
+
+  async setActiveDemandAdjustmentId(id: string | null): Promise<void> {
+    return withTransaction("setActiveDemandAdjustmentId", () => {
+      updateActiveDemandAdjustmentId(id);
     });
   },
 

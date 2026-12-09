@@ -1,12 +1,13 @@
-import {
-  demandAdjustmentsSchema,
-  type DemandAdjustmentsData,
-} from "@epanet-js/ejsdb";
+import { demandAdjustmentsSchema } from "@epanet-js/ejsdb";
+import type {
+  DemandAdjustment,
+  PatternRules,
+} from "@epanet-js/hydraulic-model";
 
-export const buildDemandAdjustmentsData = (
+export const buildDemandAdjustments = (
   data: string | null,
-): DemandAdjustmentsData | null => {
-  if (data === null) return null;
+): DemandAdjustment[] | undefined => {
+  if (data === null) return undefined;
 
   let raw: unknown;
   try {
@@ -23,5 +24,14 @@ export const buildDemandAdjustmentsData = (
       `Demand adjustments: data does not match schema — ${result.error.message}`,
     );
   }
-  return result.data;
+
+  return result.data.map(
+    ({ id, version, label, defaultFactor, byPattern }) => ({
+      id,
+      version,
+      label,
+      ...(defaultFactor !== undefined && { defaultFactor }),
+      ...(byPattern !== undefined && { byPattern: byPattern as PatternRules }),
+    }),
+  );
 };

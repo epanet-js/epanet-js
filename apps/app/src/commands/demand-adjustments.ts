@@ -12,6 +12,7 @@ import { useUserTracking } from "src/infra/user-tracking";
 import { dialogAtom } from "src/state/dialog";
 import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
 import { worktreeAtom } from "src/state/scenarios";
+import { useDemandAdjustmentsTransaction } from "src/hooks/persistence/use-demand-adjustments-transaction";
 
 export const useShowDemandAdjustments = () => {
   const setDialog = useSetAtom(dialogAtom);
@@ -27,9 +28,10 @@ export const useShowDemandAdjustments = () => {
 
 export const useSwitchDemandAdjustment = () => {
   const userTracking = useUserTracking();
+  const { transact } = useDemandAdjustmentsTransaction();
   return useAtomCallback(
     useCallback(
-      (get, set, id: DemandAdjustmentId) => {
+      (get, _set, id: DemandAdjustmentId) => {
         const demandAdjustments = get(demandAdjustmentsDerivedAtom);
         if (demandAdjustments.activeId === id) return;
         if (!isDemandAdjustmentAvailable(demandAdjustments, id)) return;
@@ -40,25 +42,25 @@ export const useSwitchDemandAdjustment = () => {
           adjustmentsCount: demandAdjustments.adjustments.length,
           isMain: worktree.activeBranchId === worktree.mainId,
         });
-        set(demandAdjustmentsDerivedAtom, {
-          ...demandAdjustments,
-          activeId: id,
-        });
+        transact({ ...demandAdjustments, activeId: id });
       },
-      [userTracking],
+      [userTracking, transact],
     ),
   );
 };
 
-export const useSaveDemandAdjustments = () =>
-  useAtomCallback(
-    useCallback((get, set, adjustments: DemandAdjustment[]) => {
-      set(
-        demandAdjustmentsDerivedAtom,
-        buildUpdatedDemandAdjustments(
-          get(demandAdjustmentsDerivedAtom),
-          adjustments,
+export const useSaveDemandAdjustments = () => {
+  const { transact } = useDemandAdjustmentsTransaction();
+  return useAtomCallback(
+    useCallback(
+      (get, _set, adjustments: DemandAdjustment[]) =>
+        transact(
+          buildUpdatedDemandAdjustments(
+            get(demandAdjustmentsDerivedAtom),
+            adjustments,
+          ),
         ),
-      );
-    }, []),
+      [transact],
+    ),
   );
+};

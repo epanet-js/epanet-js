@@ -29,7 +29,7 @@ import {
 } from "src/simulation/simulation-settings";
 import {
   type DemandAdjustments,
-  demandAdjustmentsFromMultiplier,
+  BASE_DEMAND_ADJUSTMENT_ID,
 } from "@epanet-js/hydraulic-model";
 
 export const emptyHydraulicModel = (): HydraulicModel =>
@@ -185,17 +185,14 @@ export const simulationSettingsDerivedAtom = atom(
   },
 );
 
+const noDemandAdjustments: DemandAdjustments = {
+  adjustments: [],
+  activeId: BASE_DEMAND_ADJUSTMENT_ID,
+};
+
 const demandAdjustmentsOf = (
   state: BranchState | UnloadedBranchState | undefined,
-): DemandAdjustments => {
-  if (state?.demandAdjustments) return state.demandAdjustments;
-  const simulationSettings =
-    state?.simulationSettings ?? defaultSimulationSettings;
-  return demandAdjustmentsFromMultiplier(
-    simulationSettings.globalDemandMultiplier,
-    simulationSettings.version,
-  );
-};
+): DemandAdjustments => state?.demandAdjustments ?? noDemandAdjustments;
 
 export const baseDemandAdjustmentsDerivedAtom = atom(
   (get): DemandAdjustments => {

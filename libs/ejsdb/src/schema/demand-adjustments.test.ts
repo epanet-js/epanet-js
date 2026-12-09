@@ -16,19 +16,17 @@ const parse = (value: unknown) => demandAdjustmentsSchema.safeParse(value);
 
 describe("demandAdjustmentsSchema", () => {
   it("accepts adjustments with default and pattern factors", () => {
-    expect(
-      parse({ adjustments: [aMaxDay()], activeId: "max-day" }).success,
-    ).toBe(true);
+    expect(parse([aMaxDay()]).success).toBe(true);
   });
 
-  it("accepts Base active with no adjustments", () => {
-    expect(parse({ adjustments: [], activeId: "base" }).success).toBe(true);
+  it("accepts no adjustments", () => {
+    expect(parse([]).success).toBe(true);
   });
 
   it("accepts an adjustment without factors", () => {
     const bare = { id: "bare", version: "bare-v1", label: "Bare" };
 
-    expect(parse({ adjustments: [bare], activeId: "bare" }).success).toBe(true);
+    expect(parse([bare]).success).toBe(true);
   });
 
   it("accepts negative and zero factors", () => {
@@ -37,36 +35,28 @@ describe("demandAdjustmentsSchema", () => {
       byPattern: { [RESIDENTIAL]: { factor: 0 } },
     });
 
-    expect(
-      parse({ adjustments: [adjustment], activeId: "max-day" }).success,
-    ).toBe(true);
+    expect(parse([adjustment]).success).toBe(true);
   });
 
   it("rejects a factor that is not a finite number", () => {
     const adjustment = aMaxDay({ defaultFactor: Infinity });
 
-    expect(
-      parse({ adjustments: [adjustment], activeId: "max-day" }).success,
-    ).toBe(false);
+    expect(parse([adjustment]).success).toBe(false);
   });
 
   it("rejects a pattern key that is neither a pattern id nor constant", () => {
     const adjustment = aMaxDay({ byPattern: { residential: { factor: 2 } } });
 
-    expect(
-      parse({ adjustments: [adjustment], activeId: "max-day" }).success,
-    ).toBe(false);
+    expect(parse([adjustment]).success).toBe(false);
   });
 
   it("rejects an adjustment without a version", () => {
     const adjustment = aMaxDay({ version: undefined });
 
-    expect(
-      parse({ adjustments: [adjustment], activeId: "max-day" }).success,
-    ).toBe(false);
+    expect(parse([adjustment]).success).toBe(false);
   });
 
-  it("rejects a missing active id", () => {
-    expect(parse({ adjustments: [aMaxDay()] }).success).toBe(false);
+  it("rejects anything but a list", () => {
+    expect(parse({ adjustments: [] }).success).toBe(false);
   });
 });

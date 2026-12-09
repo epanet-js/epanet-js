@@ -21,9 +21,14 @@ import { modelFactoriesAtom } from "src/state/model-factories";
 import { panelContentStateAtom, panelsAtom, panelsIn } from "src/state/panels";
 import { createAssetTablePanel } from "src/panels/data-tables/create-panel";
 import { contentViewAtom } from "src/state/content-view";
+import { defaultProjectSettings } from "@epanet-js/project-settings";
+import { defaultSimulationSettings } from "src/simulation/simulation-settings";
+import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
+import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   useSeedDefaultProjectDb,
   useStartBlankProject,
+  useStartNewProject,
   withDatabaseBusy,
 } from "./use-start-new-project";
 
@@ -179,6 +184,62 @@ describe("useStartBlankProject", () => {
         "YES",
       );
     });
+  });
+});
+
+describe("useStartNewProject", () => {
+  useInProcessDb();
+
+  const startWithMultiplier = async (globalDemandMultiplier: number) => {
+    const store = setInitialState();
+    const { result } = renderHook(() => useStartNewProject(), {
+      wrapper: ({ children }) => (
+        <JotaiProvider store={store}>{children}</JotaiProvider>
+      ),
+    });
+    await act(async () => {
+      await result.current.startNewProject({
+        hydraulicModel: HydraulicModelBuilder.with().aJunction(IDS.J1).build(),
+        factories: store.get(modelFactoriesAtom),
+        projectSettings: defaultProjectSettings,
+        simulationSettings: {
+          ...defaultSimulationSettings,
+          globalDemandMultiplier,
+        },
+      });
+    });
+    return store;
+  };
+
+  it("stores the multiplier as the active demand adjustment", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+
+    const store = await startWithMultiplier(0.9);
+
+    const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
+    expect(demandAdjustments.adjustments).toEqual([
+      expect.objectContaining({ label: "×0.9", defaultFactor: 0.9 }),
+    ]);
+    expect(demandAdjustments.activeId).toEqual(
+      demandAdjustments.adjustments[0].id,
+    );
+    expect((await fetchProject()).demandAdjustments).toEqual(demandAdjustments);
+  });
+
+  it("stores no demand adjustment for a multiplier of 1", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+
+    await startWithMultiplier(1);
+
+    expect((await fetchProject()).demandAdjustments).toBeUndefined();
+  });
+
+  it("leaves the multiplier alone when the flag is off", async () => {
+    stubFeatureOff("FLAG_DEMAND_SCALING");
+
+    await startWithMultiplier(0.9);
+
+    expect((await fetchProject()).demandAdjustments).toBeUndefined();
   });
 });
 

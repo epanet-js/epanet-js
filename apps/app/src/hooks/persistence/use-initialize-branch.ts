@@ -92,7 +92,6 @@ export const buildUnloadedBranchStates = async (
               defaultSimulationSettings,
             )
           : mainState.simulationSettings,
-      demandAdjustments: undefined,
     });
   }
 

@@ -1,41 +1,73 @@
-import type { DemandAdjustmentsData } from "@epanet-js/ejsdb";
-import { buildDemandAdjustmentsData } from "./builders";
+import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
+import { buildDemandAdjustments } from "./builders";
+import { serializeDemandAdjustments } from "./to-rows";
 
-const demandAdjustments: DemandAdjustmentsData = {
-  adjustments: [
-    {
-      id: "max-day",
-      version: "max-day-v1",
-      label: "Max day",
-      defaultFactor: 1.5,
-      byPattern: { "12": { factor: 2 }, constant: { factor: 0 } },
-    },
-  ],
-  activeId: "max-day",
+const RESIDENTIAL = 12;
+
+const MAX_DAY: DemandAdjustment = {
+  id: "max-day",
+  version: "max-day-v1",
+  label: "Max day",
+  defaultFactor: 1.5,
+  byPattern: { [RESIDENTIAL]: { factor: 2 }, constant: { factor: 0 } },
 };
 
-describe("buildDemandAdjustmentsData", () => {
-  it("returns null when nothing is stored", () => {
-    expect(buildDemandAdjustmentsData(null)).toBeNull();
+const MIN_NIGHT: DemandAdjustment = {
+  id: "min-night",
+  version: "min-night-v1",
+  label: "Min night",
+};
+
+describe("demand adjustments mappers", () => {
+  it("has nothing to build when nothing is stored", () => {
+    expect(buildDemandAdjustments(null)).toBeUndefined();
   });
 
-  it("round-trips stored adjustments", () => {
+  it("round-trips adjustments with default and pattern factors", () => {
+    const adjustments = [MAX_DAY, MIN_NIGHT];
+
     expect(
-      buildDemandAdjustmentsData(JSON.stringify(demandAdjustments)),
-    ).toEqual(demandAdjustments);
+      buildDemandAdjustments(serializeDemandAdjustments(adjustments)),
+    ).toEqual(adjustments);
+  });
+
+  it("reads a pattern factor back by its pattern id", () => {
+    const stored = buildDemandAdjustments(
+      serializeDemandAdjustments([MAX_DAY]),
+    );
+
+    expect(stored?.[0].byPattern?.[RESIDENTIAL]).toEqual({
+      factor: 2,
+    });
+  });
+
+  it("leaves out pattern rules without a value", () => {
+    const withEmptyRule: DemandAdjustment = {
+      ...MIN_NIGHT,
+      byPattern: { [RESIDENTIAL]: undefined },
+    };
+
+    const data = serializeDemandAdjustments([withEmptyRule]);
+
+    const stored = JSON.parse(data) as { byPattern?: object }[];
+    expect(stored[0].byPattern).toEqual({});
   });
 
   it("throws when the blob is not valid JSON", () => {
-    expect(() => buildDemandAdjustmentsData("not-json")).toThrow(
+    expect(() => buildDemandAdjustments("not-json")).toThrow(
       /Demand adjustments: data is not valid JSON/,
     );
   });
 
   it("throws when the blob does not match the schema", () => {
-    const withoutActiveId = { adjustments: demandAdjustments.adjustments };
+    expect(() => buildDemandAdjustments(JSON.stringify([{ id: "" }]))).toThrow(
+      /Demand adjustments: data does not match schema/,
+    );
+  });
 
+  it("refuses to serialize a factor that is not a finite number", () => {
     expect(() =>
-      buildDemandAdjustmentsData(JSON.stringify(withoutActiveId)),
+      serializeDemandAdjustments([{ ...MAX_DAY, defaultFactor: NaN }]),
     ).toThrow(/Demand adjustments: data does not match schema/);
   });
 });

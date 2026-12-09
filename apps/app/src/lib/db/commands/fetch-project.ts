@@ -32,12 +32,18 @@ import {
   buildProjectSettingsData,
   buildSimulationSettingsData,
   buildZonesData,
+  buildDemandAdjustments,
 } from "@epanet-js/ejsdb-mappers";
 import { buildSelectionSetsData } from "../mappers/selection-sets/builders";
 import { buildSelectionSetGroupsData } from "../mappers/selection-set-groups/builders";
 import { buildBookmarksData } from "../mappers/bookmarks/builders";
 import { buildScriptsData } from "../mappers/scripts/builders";
 import { buildMapThemesData } from "../mappers/map-themes/builders";
+import {
+  type DemandAdjustment,
+  type DemandAdjustments,
+  withActiveDemandAdjustment,
+} from "@epanet-js/hydraulic-model";
 
 export type Project = {
   projectSettings: ProjectSettings;
@@ -51,7 +57,16 @@ export type Project = {
   hydraulicModel: HydraulicModel;
   factories: ModelFactories;
   simulationSettings: SimulationSettings;
+  demandAdjustments: DemandAdjustments | undefined;
 };
+
+const combineDemandAdjustments = (
+  definitions: DemandAdjustment[] | undefined,
+  activeId: string | null,
+): DemandAdjustments | undefined =>
+  definitions === undefined && activeId === null
+    ? undefined
+    : withActiveDemandAdjustment(definitions ?? [], activeId);
 
 export type FetchProjectPhase =
   | "reading-assets"
@@ -123,6 +138,8 @@ export const fetchProject = async (
       rawControlsData,
       controlsData,
       simulationSettingsData,
+      demandAdjustmentsData,
+      activeDemandAdjustmentId,
       idMaxima,
     ] = await timed("fetchProject.readSettings", () =>
       Promise.all([
@@ -142,6 +159,8 @@ export const fetchProject = async (
         worker.getRawControls(),
         worker.getControls(),
         worker.getSimulationSettings(),
+        worker.getDemandAdjustments(),
+        worker.getActiveDemandAdjustmentId(),
         worker.getIdPools(),
       ]),
     );
@@ -233,6 +252,10 @@ export const fetchProject = async (
           hydraulicModel,
           factories,
           simulationSettings,
+          demandAdjustments: combineDemandAdjustments(
+            buildDemandAdjustments(demandAdjustmentsData),
+            activeDemandAdjustmentId,
+          ),
         };
       },
       {

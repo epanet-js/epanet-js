@@ -21,6 +21,7 @@ import {
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
   buildUpdatedDemandAdjustments,
+  withActiveDemandAdjustment,
   areDemandFactorsEqual,
   computePatternAverages,
   totalAdjustedAverageDemand,
@@ -32,7 +33,6 @@ import type { Patterns } from "./patterns";
 
 const RESIDENTIAL = 1;
 const LEAKAGE = 2;
-const VERSION = "v1";
 
 const maxDay: DemandAdjustment = {
   id: "max-day",
@@ -57,24 +57,44 @@ describe("demandAdjustmentDefaultFactor", () => {
 });
 
 describe("demandAdjustmentsFromMultiplier", () => {
-  it("has no adjustments and Base active for a multiplier of 1", () => {
-    expect(demandAdjustmentsFromMultiplier(1, VERSION)).toEqual({
-      adjustments: [],
-      activeId: BASE_DEMAND_ADJUSTMENT_ID,
-    });
+  it("has nothing to add for a multiplier of 1", () => {
+    expect(demandAdjustmentsFromMultiplier(1)).toBeUndefined();
   });
 
   it("creates an active adjustment named after the multiplier", () => {
-    const { adjustments, activeId } = demandAdjustmentsFromMultiplier(
-      0.9,
-      VERSION,
-    );
+    const { adjustments, activeId } = demandAdjustmentsFromMultiplier(0.9)!;
 
     expect(adjustments).toHaveLength(1);
     expect(adjustments[0].label).toEqual("×0.9");
     expect(adjustments[0].defaultFactor).toEqual(0.9);
     expect(activeId).toEqual(adjustments[0].id);
-    expect(adjustments[0].version).toEqual(VERSION);
+    expect(activeId).not.toEqual(BASE_DEMAND_ADJUSTMENT_ID);
+  });
+});
+
+describe("withActiveDemandAdjustment", () => {
+  it("keeps a listed active adjustment", () => {
+    expect(withActiveDemandAdjustment([maxDay], maxDay.id).activeId).toEqual(
+      maxDay.id,
+    );
+  });
+
+  it("keeps Base active", () => {
+    expect(
+      withActiveDemandAdjustment([maxDay], BASE_DEMAND_ADJUSTMENT_ID).activeId,
+    ).toEqual(BASE_DEMAND_ADJUSTMENT_ID);
+  });
+
+  it("falls back to Base when no active adjustment is stored", () => {
+    expect(withActiveDemandAdjustment([maxDay], null).activeId).toEqual(
+      BASE_DEMAND_ADJUSTMENT_ID,
+    );
+  });
+
+  it("falls back to Base when the active adjustment is not listed", () => {
+    expect(withActiveDemandAdjustment([maxDay], "deleted").activeId).toEqual(
+      BASE_DEMAND_ADJUSTMENT_ID,
+    );
   });
 });
 

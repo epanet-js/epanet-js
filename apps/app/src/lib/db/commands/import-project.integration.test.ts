@@ -90,5 +90,7 @@ const payloadFor = (hydraulicModel: HydraulicModel): ImportProjectPayload => ({
   rawControls: serializeRawControls(hydraulicModel.rawControls),
   controls: serializeControls(hydraulicModel.controls),
   simulationSettings: serializeSimulationSettings(defaultSimulationSettings),
+  demandAdjustments: null,
+  activeDemandAdjustmentId: null,
   junctionDemands: junctionDemandsToRows(hydraulicModel.demands.junctions),
 });

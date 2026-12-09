@@ -10,10 +10,9 @@ import {
   canUndoDerivedAtom,
   demandAdjustmentsDerivedAtom,
   emptyHydraulicModel,
-  simulationDerivedAtom,
 } from "src/state/derived-branch-state";
 import { setBranchesState } from "src/__helpers__/branches";
-import { activeDemandAdjustment } from "@epanet-js/hydraulic-model";
+import { BASE_DEMAND_ADJUSTMENT_ID } from "@epanet-js/hydraulic-model";
 
 describe("canUndo/canRedo derived atoms", () => {
   it("are both false when the history is empty", () => {
@@ -63,8 +62,8 @@ describe("canUndo/canRedo derived atoms", () => {
   };
 });
 
-describe("demand adjustments from the multiplier", () => {
-  const storeWithMultiplier = (globalDemandMultiplier: number) => {
+describe("demandAdjustmentsDerivedAtom", () => {
+  it("has only Base when nothing is stored, whatever the multiplier", () => {
     const store = setBranchesState({ main: { model: emptyHydraulicModel() } });
     const [id, state] = [...store.get(branchStateAtom)][0];
     store.set(
@@ -77,30 +76,16 @@ describe("demand adjustments from the multiplier", () => {
             demandAdjustments: undefined,
             simulationSettings: {
               ...defaultSimulationSettings,
-              globalDemandMultiplier,
+              globalDemandMultiplier: 0.9,
             },
           },
         ],
       ]),
     );
-    return store;
-  };
 
-  const activeVersion = (store: ReturnType<typeof storeWithMultiplier>) =>
-    activeDemandAdjustment(store.get(demandAdjustmentsDerivedAtom))?.version;
-
-  it("versions the multiplier adjustment with the simulation settings", () => {
-    const store = storeWithMultiplier(0.9);
-
-    expect(activeVersion(store)).toEqual(defaultSimulationSettings.version);
-  });
-
-  it("keeps the version when other branch state changes", () => {
-    const store = storeWithMultiplier(0.9);
-    const before = activeVersion(store);
-
-    store.set(simulationDerivedAtom, { status: "running" });
-
-    expect(activeVersion(store)).toEqual(before);
+    expect(store.get(demandAdjustmentsDerivedAtom)).toEqual({
+      adjustments: [],
+      activeId: BASE_DEMAND_ADJUSTMENT_ID,
+    });
   });
 });

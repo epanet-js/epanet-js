@@ -14,6 +14,7 @@ import type { Bookmark } from "src/lib/collections";
 import { USelection } from "src/selection";
 import { initializeWorktree, type Branch } from "@epanet-js/worktree";
 import { worktreeAtom } from "src/state/scenarios";
+import { branchStateAtom } from "src/state/branch-state";
 import {
   dbAvailabilityAtom,
   dbStorageModeAtom,
@@ -125,6 +126,44 @@ describe("useRebuildDb", () => {
         mapThemes,
         activeMapThemeId: "theme-1",
       }),
+      expect.anything(),
+    );
+  });
+
+  it("carries Main's stored demand adjustments into the rebuilt db", async () => {
+    const store = setInitialState({});
+    const demandAdjustments = {
+      adjustments: [{ id: "max-day", version: "max-day-v1", label: "Max day" }],
+      activeId: "max-day",
+    };
+    const branchStates = store.get(branchStateAtom);
+    const main = branchStates.get("main")!;
+    store.set(
+      branchStateAtom,
+      new Map(branchStates).set("main", { ...main, demandAdjustments }),
+    );
+    const { result } = renderRebuild(store);
+
+    await act(async () => {
+      await result.current();
+    });
+
+    expect(rebuildDbFromMemory).toHaveBeenCalledWith(
+      expect.objectContaining({ demandAdjustments }),
+      expect.anything(),
+    );
+  });
+
+  it("stores no demand adjustments for a model that never stored any", async () => {
+    const store = setInitialState({});
+    const { result } = renderRebuild(store);
+
+    await act(async () => {
+      await result.current();
+    });
+
+    expect(rebuildDbFromMemory).toHaveBeenCalledWith(
+      expect.objectContaining({ demandAdjustments: undefined }),
       expect.anything(),
     );
   });

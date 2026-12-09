@@ -1,4 +1,9 @@
 import { useCallback } from "react";
+import {
+  type DemandAdjustments,
+  demandAdjustmentsFromMultiplier,
+} from "@epanet-js/hydraulic-model";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useAtomCallback } from "jotai/utils";
 import type { Getter, Setter } from "jotai";
 import * as db from "src/lib/db";
@@ -120,6 +125,7 @@ export type ProjectLoadInput = {
   mapThemes?: MapTheme[];
   activeMapThemeId?: string | null;
   simulationSettings: SimulationSettings;
+  demandAdjustments?: DemandAdjustments;
   autoElevations?: boolean;
 };
 
@@ -158,6 +164,7 @@ export const buildMainBranchState = ({
   hydraulicModel,
   factories,
   simulationSettings,
+  demandAdjustments,
 }: ProjectLoadInput): BranchState => ({
   version: hydraulicModel.version,
   hydraulicModel,
@@ -166,6 +173,7 @@ export const buildMainBranchState = ({
   simulation: null,
   simulationSourceId: "main",
   simulationSettings,
+  demandAdjustments,
 });
 
 export const loadModel = (
@@ -267,6 +275,7 @@ const replaceProject = async (
     selectionSets: input.selectionSets,
     bookmarks: input.bookmarks,
     scripts: input.scripts,
+    demandAdjustments: input.demandAdjustments,
   });
   resetAppState(set, panels);
   loadModel(set, { ...input, projectSettings: mergedProjectSettings });
@@ -300,6 +309,7 @@ type BlankProjectOptions = {
 
 export const useStartNewProject = () => {
   const defaultPanelsFor = useDefaultPanels();
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const startNewProject = useAtomCallback(
     useCallback(
       async (
@@ -307,14 +317,24 @@ export const useStartNewProject = () => {
         set: Setter,
         input: ProjectLoadInput,
       ): Promise<boolean> => {
+        const demandAdjustments =
+          input.demandAdjustments ??
+          (isDemandScalingOn
+            ? demandAdjustmentsFromMultiplier(
+                input.simulationSettings.globalDemandMultiplier,
+              )
+            : undefined);
         const started = await withDatabaseBusy(async () => {
-          await replaceProject(set, defaultPanelsFor(), input);
+          await replaceProject(set, defaultPanelsFor(), {
+            ...input,
+            demandAdjustments,
+          });
           return true;
         });
 
         return started ?? false;
       },
-      [defaultPanelsFor],
+      [defaultPanelsFor, isDemandScalingOn],
     ),
   );
 
