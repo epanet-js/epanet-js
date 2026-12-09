@@ -24,3 +24,5 @@ export * from "./zones/to-rows";
 export * from "./zones/builders";
 export * from "./simulation-settings/to-rows";
 export * from "./simulation-settings/builders";
+export * from "./demand-adjustments/to-rows";
+export * from "./demand-adjustments/builders";

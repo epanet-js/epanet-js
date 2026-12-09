@@ -7,6 +7,7 @@ export * from "./junction-demands";
 export * from "./patterns";
 export * from "./project-settings";
 export * from "./simulation-settings";
+export * from "./demand-adjustments";
 export * from "./zones";
 export * from "./collections";
 export * from "./scripts";

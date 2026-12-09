@@ -30,6 +30,8 @@ Any of these breaks file compatibility unless a migration ships with it:
   - `controls.data` (controls JSON)
   - `simulation_settings.data` — and `scenarios.simulation_settings`, which holds
     the same shape for a branch that overrides it. Both columns migrate together.
+  - `demand_adjustments.data` — and `scenarios.demand_adjustments`, the same shape
+    for a branch that overrides it. Both columns migrate together.
   - `project.settings`
   - `project.pipe_library`
   - `project.bookmarks`

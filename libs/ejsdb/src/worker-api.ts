@@ -396,6 +396,13 @@ const upsertControls = (data: string) => {
   });
 };
 
+const upsertDemandAdjustments = (data: string) => {
+  db!.exec(
+    `INSERT OR REPLACE INTO demand_adjustments (id, data) VALUES (1, ?)`,
+    { bind: [data] },
+  );
+};
+
 const upsertSimulationSettings = (data: string) => {
   db!.exec(
     `INSERT OR REPLACE INTO simulation_settings (id, data) VALUES (1, ?)`,
@@ -1614,6 +1621,18 @@ export const api = {
     });
   },
 
+  async getDemandAdjustments(): Promise<string | null> {
+    return timed("getDemandAdjustments", async () => {
+      await ready;
+      if (!db) throw new Error("No database open");
+      const rows = db.exec("SELECT data FROM demand_adjustments WHERE id = 1", {
+        returnValue: "resultRows",
+      }) as string[][];
+      if (rows.length === 0) return null;
+      return rows[0][0];
+    });
+  },
+
   async getJunctionDemands(): Promise<unknown[]> {
     return timed("getJunctionDemands", () =>
       readAll("SELECT * FROM junction_demands ORDER BY junction_id, ordinal"),
@@ -2008,6 +2027,12 @@ export const api = {
   async setAllSimulationSettings(data: string): Promise<void> {
     return withTransaction("setAllSimulationSettings", () => {
       upsertSimulationSettings(data);
+    });
+  },
+
+  async setDemandAdjustments(data: string): Promise<void> {
+    return withTransaction("setDemandAdjustments", () => {
+      upsertDemandAdjustments(data);
     });
   },
 
