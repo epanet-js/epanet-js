@@ -1,21 +1,21 @@
 import {
-  candidateDocs,
   docsCandidates,
+  docsFor,
+  isDocsCandidate,
   renderLlmsTxt,
-  type DocsCandidate,
 } from "@epanet-js/scripting-docs";
 
 export const dynamic = "force-static";
-export const dynamicParams = false;
 
 export const generateStaticParams = () =>
   docsCandidates.map((candidate) => ({ candidate }));
 
 export function GET(
   _request: Request,
-  { params }: { params: { candidate: DocsCandidate } },
+  { params }: { params: { candidate: string } },
 ) {
-  return new Response(renderLlmsTxt(candidateDocs[params.candidate]), {
+  const candidate = isDocsCandidate(params.candidate) ? params.candidate : null;
+  return new Response(renderLlmsTxt(docsFor(candidate)), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "X-Robots-Tag": "noindex",
