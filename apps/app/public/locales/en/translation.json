@@ -2033,7 +2033,7 @@
     "patternColumn": "Pattern",
     "baseColumn": "Base",
     "factorColumn": "Factor",
-    "scaledColumn": "Scaled",
+    "averageDemandColumn": "Average",
     "fallbackFactor": "Fallback factor",
     "total": "Total",
     "noDemands": "This model has no demands to scale."

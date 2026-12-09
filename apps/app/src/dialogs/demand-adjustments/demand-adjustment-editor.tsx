@@ -5,12 +5,15 @@ import {
   type DemandAdjustment,
   type DemandDistribution,
   type DemandPatternKey,
+  type PatternAverages,
   type Patterns,
-  demandAdjustmentDefaultFactor,
+  adjustedAverageDemand,
+  factorForAverageDemand,
   ownPatternFactor,
   patternFactor,
+  totalAdjustedAverageDemand,
   totalBaseDemand,
-  totalScaledDemand,
+  weightedPatternFactor,
   withDefaultFactor,
   withPatternFactor,
 } from "@epanet-js/hydraulic-model";
@@ -22,12 +25,6 @@ import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 
 const DECIMALS = 3;
-
-const factorFromScaled = (base: number, scaled: number): number | undefined => {
-  if (scaled === 0) return 0;
-  if (base === 0) return undefined;
-  return scaled / base;
-};
 
 type PatternRow = { key: DemandPatternKey; label: string; base: number };
 
@@ -56,6 +53,7 @@ const buildPatternRows = (
 
 type DemandAdjustmentEditorProps = {
   distribution: DemandDistribution;
+  averages: PatternAverages;
   adjustment: DemandAdjustment;
   readOnly: boolean;
   onChange: (adjustment: DemandAdjustment) => void;
@@ -63,6 +61,7 @@ type DemandAdjustmentEditorProps = {
 
 export const DemandAdjustmentEditor = ({
   distribution,
+  averages,
   adjustment,
   readOnly,
   onChange,
@@ -79,10 +78,13 @@ export const DemandAdjustmentEditor = ({
     [distribution, patterns, constantLabel],
   );
 
-  const defaultFactor = demandAdjustmentDefaultFactor(adjustment);
   const totalBase = totalBaseDemand(distribution);
-  const totalScaled = totalScaledDemand(distribution, adjustment);
-  const totalFactor = totalBase ? totalScaled / totalBase : defaultFactor;
+  const totalAverage = totalAdjustedAverageDemand(
+    distribution,
+    adjustment,
+    averages,
+  );
+  const totalFactor = weightedPatternFactor(distribution, adjustment);
 
   const format = (value: number) =>
     localizeDecimal(value, { decimals: DECIMALS });
@@ -112,7 +114,7 @@ export const DemandAdjustmentEditor = ({
               {translate("demandAdjustments.factorColumn")}
             </th>
             <th className={numericHeaderCell}>
-              {translate("demandAdjustments.scaledColumn")} ({flowUnit})
+              {translate("demandAdjustments.averageDemandColumn")} ({flowUnit})
             </th>
           </tr>
           <tr className="border-b">
@@ -155,6 +157,14 @@ export const DemandAdjustmentEditor = ({
           {rows.map((row) => {
             const own = ownPatternFactor(adjustment, row.key);
             const factor = patternFactor(adjustment, row.key);
+            const average = adjustedAverageDemand(
+              row.base,
+              adjustment,
+              row.key,
+              averages,
+            );
+            const averageFactor = (value: number) =>
+              factorForAverageDemand(value, row.base, row.key, averages);
             return (
               <tr key={row.key}>
                 <td className={cell}>{row.label}</td>
@@ -173,20 +183,16 @@ export const DemandAdjustmentEditor = ({
                 </td>
                 <td className={numericCell}>
                   <NumericField
-                    label={`${row.label} ${translate("demandAdjustments.scaledColumn")}`}
-                    displayValue={
-                      own === undefined ? "" : format(row.base * own)
-                    }
-                    placeholder={format(row.base * factor)}
-                    validate={(value) =>
-                      factorFromScaled(row.base, value) !== undefined
-                    }
+                    label={`${row.label} ${translate("demandAdjustments.averageDemandColumn")}`}
+                    displayValue={own === undefined ? "" : format(average)}
+                    placeholder={format(average)}
+                    validate={(value) => averageFactor(value) !== undefined}
                     disabled={readOnly}
                     styleOptions={inputStyle}
                     onChangeValue={(value, isEmpty) =>
                       setPatternFactor(
                         row.key,
-                        isEmpty ? undefined : factorFromScaled(row.base, value),
+                        isEmpty ? undefined : averageFactor(value),
                       )
                     }
                   />
@@ -202,7 +208,7 @@ export const DemandAdjustmentEditor = ({
             </td>
             <td className={numericCell}>{format(totalBase)}</td>
             <td className={`${numericCell} pr-5`}>×{format(totalFactor)}</td>
-            <td className={`${numericCell} pr-5`}>{format(totalScaled)}</td>
+            <td className={`${numericCell} pr-5`}>{format(totalAverage)}</td>
           </tr>
         </tfoot>
       </table>

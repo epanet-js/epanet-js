@@ -2,11 +2,12 @@ import { nanoid } from "nanoid";
 import { getActiveCustomerPoints } from "./customer-points";
 import {
   type Demand,
+  averagePatternMultiplier,
   getCustomerPointDemands,
   getJunctionDemands,
 } from "./demands";
 import type { HydraulicModel } from "./hydraulic-model";
-import type { PatternId } from "./patterns";
+import type { PatternId, Patterns } from "./patterns";
 
 export type DemandAdjustmentId = string;
 
@@ -138,15 +139,73 @@ export const totalBaseDemand = (distribution: DemandDistribution) => {
   return total;
 };
 
-export const totalScaledDemand = (
+export type PatternAverages = Map<DemandPatternKey, number>;
+
+export const computePatternAverages = (
+  distribution: DemandDistribution,
+  patterns: Patterns,
+): PatternAverages => {
+  const averages: PatternAverages = new Map();
+  for (const key of distribution.keys()) {
+    averages.set(
+      key,
+      key === CONSTANT_PATTERN ? 1 : averagePatternMultiplier(key, patterns),
+    );
+  }
+  return averages;
+};
+
+const averageOf = (averages: PatternAverages, key: DemandPatternKey) =>
+  averages.get(key) ?? 1;
+
+export const adjustedAverageDemand = (
+  baseDemand: number,
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  averages: PatternAverages,
+): number =>
+  baseDemand * patternFactor(adjustment, key) * averageOf(averages, key);
+
+export const totalAdjustedAverageDemand = (
   distribution: DemandDistribution,
   adjustment: DemandAdjustment,
-) => {
+  averages: PatternAverages,
+  keys: Iterable<DemandPatternKey> = distribution.keys(),
+): number => {
   let total = 0;
-  for (const [key, base] of distribution) {
-    total += base * patternFactor(adjustment, key);
+  for (const key of keys) {
+    const base = distribution.get(key);
+    if (base === undefined) continue;
+    total += adjustedAverageDemand(base, adjustment, key, averages);
   }
   return total;
+};
+
+export const weightedPatternFactor = (
+  distribution: DemandDistribution,
+  adjustment: DemandAdjustment,
+  keys: Iterable<DemandPatternKey> = distribution.keys(),
+): number => {
+  let base = 0;
+  let weighted = 0;
+  for (const key of keys) {
+    const keyBase = distribution.get(key);
+    if (keyBase === undefined) continue;
+    base += keyBase;
+    weighted += keyBase * patternFactor(adjustment, key);
+  }
+  return base ? weighted / base : demandAdjustmentDefaultFactor(adjustment);
+};
+
+export const factorForAverageDemand = (
+  averageDemand: number,
+  baseDemand: number,
+  key: DemandPatternKey,
+  averages: PatternAverages,
+): number | undefined => {
+  if (averageDemand === 0) return 0;
+  const unscaled = baseDemand * averageOf(averages, key);
+  return unscaled === 0 ? undefined : averageDemand / unscaled;
 };
 
 export type DemandAdjustments = {

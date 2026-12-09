@@ -22,7 +22,13 @@ import {
   newDemandAdjustmentId,
   buildUpdatedDemandAdjustments,
   areDemandFactorsEqual,
+  computePatternAverages,
+  totalAdjustedAverageDemand,
+  weightedPatternFactor,
+  factorForAverageDemand,
+  type DemandDistribution,
 } from "./demand-adjustments";
+import type { Patterns } from "./patterns";
 
 const RESIDENTIAL = 1;
 const LEAKAGE = 2;
@@ -518,5 +524,72 @@ describe("computeDemandDistribution", () => {
     );
 
     expect(distribution.size).toEqual(0);
+  });
+});
+
+describe("average demand under an adjustment", () => {
+  const patterns: Patterns = new Map([
+    [
+      RESIDENTIAL,
+      { id: RESIDENTIAL, label: "RESIDENTIAL", multipliers: [1, 2] },
+    ],
+    [LEAKAGE, { id: LEAKAGE, label: "LEAKAGE", multipliers: [1] }],
+  ]);
+  const distribution: DemandDistribution = new Map<DemandPatternKey, number>([
+    [RESIDENTIAL, 10],
+    [LEAKAGE, 30],
+    [CONSTANT_PATTERN, 4],
+  ]);
+  const averages = computePatternAverages(distribution, patterns);
+  const adjustment: DemandAdjustment = {
+    id: "max-day",
+    version: "v1",
+    label: "Max day",
+    defaultFactor: 0.5,
+    byPattern: { [RESIDENTIAL]: { factor: 2 } },
+  };
+
+  it("averages the multipliers of each pattern in the distribution, constant demands as 1", () => {
+    expect(averages).toEqual(
+      new Map<DemandPatternKey, number>([
+        [RESIDENTIAL, 1.5],
+        [LEAKAGE, 1],
+        [CONSTANT_PATTERN, 1],
+      ]),
+    );
+  });
+
+  it("scales each pattern's base by its factor and its average multiplier", () => {
+    expect(
+      totalAdjustedAverageDemand(distribution, adjustment, averages),
+    ).toEqual(10 * 2 * 1.5 + 30 * 0.5 + 4 * 0.5);
+  });
+
+  it("sums only the patterns asked for", () => {
+    expect(
+      totalAdjustedAverageDemand(distribution, adjustment, averages, [
+        CONSTANT_PATTERN,
+      ]),
+    ).toEqual(2);
+  });
+
+  it("weights the factor of each pattern by its base demand", () => {
+    expect(
+      weightedPatternFactor(distribution, adjustment, [RESIDENTIAL, LEAKAGE]),
+    ).toEqual((10 * 2 + 30 * 0.5) / 40);
+  });
+
+  it("uses the default factor when there is no base demand to weight", () => {
+    expect(weightedPatternFactor(distribution, adjustment, [])).toEqual(0.5);
+  });
+
+  it("finds the factor that gives an average demand", () => {
+    expect(factorForAverageDemand(30, 10, RESIDENTIAL, averages)).toEqual(2);
+    expect(factorForAverageDemand(8, 4, CONSTANT_PATTERN, averages)).toEqual(2);
+  });
+
+  it("gives a factor of 0 for an average demand of 0, and none without base demand", () => {
+    expect(factorForAverageDemand(0, 0, RESIDENTIAL, averages)).toEqual(0);
+    expect(factorForAverageDemand(5, 0, RESIDENTIAL, averages)).toBeUndefined();
   });
 });

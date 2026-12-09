@@ -6,7 +6,9 @@ import {
   type DemandAdjustment,
   type DemandAdjustmentId,
   type DemandDistribution,
+  type PatternAverages,
   areDemandAdjustmentListsEqual,
+  computePatternAverages,
   demandDistributionSteps,
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
@@ -46,13 +48,22 @@ export const DemandAdjustmentsDialog = () => {
     demandAdjustments.activeId,
   );
 
-  const [distribution, setDistribution] = useState<DemandDistribution | null>(
-    null,
-  );
+  const [demandStats, setDemandStats] = useState<{
+    distribution: DemandDistribution;
+    averages: PatternAverages;
+  } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     runSteps(demandDistributionSteps(hydraulicModel), controller.signal)
-      .then(setDistribution)
+      .then((distribution) =>
+        setDemandStats({
+          distribution,
+          averages: computePatternAverages(
+            distribution,
+            hydraulicModel.patterns,
+          ),
+        }),
+      )
       .catch((error: unknown) => {
         if (isAbortError(error)) return;
         captureError(error instanceof Error ? error : new Error(String(error)));
@@ -174,10 +185,11 @@ export const DemandAdjustmentsDialog = () => {
                   {translate("demandAdjustments.baseDescription")}
                 </p>
               )}
-              {distribution ? (
+              {demandStats ? (
                 <DemandAdjustmentEditor
                   key={selected.id}
-                  distribution={distribution}
+                  distribution={demandStats.distribution}
+                  averages={demandStats.averages}
                   adjustment={selected}
                   readOnly={isBaseSelected || isEditionBlocked}
                   onChange={handleChange}
