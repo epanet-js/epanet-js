@@ -244,6 +244,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 21");
     });
     const blob = await exportDb();
@@ -282,6 +283,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 24");
     });
     const blob = await exportDb();
@@ -332,6 +335,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 25");
     });
     const blob = await exportDb();
@@ -370,6 +375,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 26");
     });
     const blob = await exportDb();
@@ -401,6 +408,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 29");
     });
     const blob = await exportDb();
@@ -435,6 +444,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 30");
     });
     const blob = await exportDb();
@@ -464,6 +475,8 @@ describe("open integration", () => {
       db.exec(
         "INSERT INTO scenarios (scenario_id, name, number, delta, simulation_settings) VALUES ('scenario-1', 'Scenario #1', 1, X'', '{}')",
       );
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 31");
     });
     const blob = await exportDb();
@@ -478,6 +491,39 @@ describe("open integration", () => {
       ),
     );
     expect(rows).toEqual([[0, "scenario-1", "{}", null]]);
+    const project = await fetchProject();
+    expect(project.hydraulicModel.assets.size).toBe(1);
+  });
+
+  it("migrates a file saved before the active demand adjustment had its own column", async () => {
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(1, { label: "J1" })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+    await withTransaction("downgrade", (db) => {
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec(
+        "INSERT INTO scenarios (scenario_id, name, number, delta) VALUES ('scenario-1', 'Scenario #1', 1, X'')",
+      );
+      db.exec("PRAGMA user_version = 32");
+    });
+    const blob = await exportDb();
+
+    const result = await openProject(new File([blob], "before.epnt"));
+
+    expect(result).toMatchObject({ status: "migrated", fileVersion: 32 });
+    const rows = await withTransaction("read", (db) =>
+      db.exec(
+        "SELECT (SELECT active_demand_adjustment_id FROM project), scenario_id, active_demand_adjustment_id FROM scenarios",
+        { returnValue: "resultRows" },
+      ),
+    );
+    expect(rows).toEqual([[null, "scenario-1", null]]);
     const project = await fetchProject();
     expect(project.hydraulicModel.assets.size).toBe(1);
   });
@@ -540,6 +586,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
       db.exec("PRAGMA user_version = 28");
     });
     const blob = await exportDb();
