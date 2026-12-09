@@ -38,29 +38,19 @@ import type {
 } from "./types";
 
 const LISTED_EDITS =
-  "Change assets only with `asset.set(...)` for the label and the attributes its `Changes` type lists, a customer point's label with `customerPoint.set(...)`, a zone's label with `zone.set(...)` and delete one with `zones.delete(...)`, custom attributes with `setCustom(...)`, the demands of a junction or customer point with `setDemands(...)`, a node's quality source with `setQualitySource(...)`, a tank's volume curve with `setVolumeCurve(...)`, a pump's definition with `setDefinition(...)` and its control with `setControl(...)`, and a valve's kind with `setKind(...)` and its control with `setControl(...)`. Add patterns with `network.addPattern(...)`, change one with `pattern.set(...)` and delete one with `network.deletePattern(...)`, and add curves with `network.addCurve(...)`, change one with `curve.set(...)` and delete one with `network.deleteCurve(...)`. Add pipe library materials with `network.addPipeMaterial(...)`, change one with `material.set(...)` and delete one with `network.deletePipeMaterial(...)`. Replace the `[CONTROLS]` lines with `network.setRawControls(...)` and the `[RULES]` blocks with `network.setRawRules(...)`. Define custom attributes with `network.addCustomAttribute(...)`, rename one with `attribute.set(...)` and delete one with `network.deleteCustomAttribute(...)`; all three are refused while the project has scenarios.";
+  "Change assets only with `asset.set(...)` for the label and the attributes its `Changes` type lists, a customer point's label with `customerPoint.set(...)`, a zone's label with `zone.set(...)` and delete one with `zones.delete(...)`, custom attributes with `setCustom(...)`, the demands of a junction or customer point with `setDemands(...)`, a node's quality source with `setQualitySource(...)`, a tank's volume curve with `setVolumeCurve(...)`, a pump's definition with `setDefinition(...)` and its control with `setControl(...)`, and a valve's kind with `setKind(...)` and its control with `setControl(...)`. Add patterns with `network.addPattern(...)`, change one with `pattern.set(...)` and delete one with `network.deletePattern(...)`, and add curves with `network.addCurve(...)`, change one with `curve.set(...)` and delete one with `network.deleteCurve(...)`. Add pipe library materials with `network.addPipeMaterial(...)`, change one with `material.set(...)` and delete one with `network.deletePipeMaterial(...)`. Replace the `[CONTROLS]` lines with `network.setRawControls(...)` and the `[RULES]` blocks with `network.setRawRules(...)`. Define custom attributes with `network.addCustomAttribute(...)`, rename one with `attribute.set(...)` and delete one with `network.deleteCustomAttribute(...)`; all three are refused while the project has scenarios. Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Reverse a link with `link.reverse()`. Move a node with `node.moveTo(position)`; its link ends follow, it keeps its elevation, and it neither splits nor merges with what it lands on. Redraw a link with `link.redraw(from, to, { vertices })`, which keeps its label and attributes; pass the link's own node to keep an end, and split a pipe first to redraw onto it. Split a pipe with `pipe.split(node)`, which moves the node onto the pipe and returns the two pipes that replace it; to split with a new junction, add it first with `network.addJunction`. Delete an asset with `asset.delete()`; deleting a node deletes its links. Merge two nodes with `network.mergeNodes(source, target)`, which returns the node it keeps. Replace a node with another type with `node.replaceWith(type, { elevationFallback })`, which returns the new node under a new label; it keeps the node's elevation, takes `elevationFallback` only when the node has none, and a different elevation is set afterwards with `set`. Add a junction with `network.addJunction(position, { elevation, label })`, which returns it unconnected until a `pipe.split` takes it; `elevation: null` leaves it blank, and `label` is optional, so name it there rather than with `set` afterwards. Add a reservoir or a tank the same way with `network.addReservoir(position, { elevation, head })` and `network.addTank(position, { elevation, initialLevel, minLevel, maxLevel, diameter })`; the values they leave out are blank, and `network.validate()` reports them. Add a pipe with `network.addPipe(from, to, { vertices, label, diameter, roughness })`; each end is a node or a `[lng, lat]` position, and a position snaps to a node within 0.1 m, or else splits a pipe within 0.1 m, or else adds a junction with a blank elevation, so do not add junctions or split pipes first just to connect a pipe; leaving out diameter or roughness takes the project's pipe defaults. Add a pump with `network.addPump(from, to, { vertices, label, definition })`; it pumps from `from` to `to`, and `definition` takes what `pump.setDefinition` takes. Add a valve with `network.addValve(from, to, { vertices, label, kind, setting, diameter })`; it is a tcv unless `kind` says otherwise, and its curve and target node are set afterwards with `set`. The ends of a pump or valve snap as a pipe's do; to insert one in a pipe, pass two positions on a straight stretch of it, with no `vertices`, and it takes the place of the pipe between them. Look up the ground elevation at a position with `await network.elevationAt(position)`; it is `null` when the app's automatic elevations are off or no source covers the position. For many positions, collect them and call `await network.elevationsAt(positions)` once; never await `elevationAt` in a loop. After adding pipes, pumps or valves from positions, call `await network.fillElevations()` once, before simulating or validating, to set the ground elevation on every node left blank; it returns the nodes it filled. Connect a customer point to a pipe with `customerPoint.connectTo(pipe)`, disconnect one with `customerPoint.disconnect()` and delete one with `customerPoint.delete()`.";
 
 const READ_ONLY_RULE =
   "Everything else is read-only. If the user asks for another change, say so — never assign to asset fields.";
 
-type CandidateEdits = { summary: Markdown; rule: Markdown };
-
-const CANDIDATE_EDITS: Partial<Record<DocsCandidate, CandidateEdits>> = {
-  topology: {
-    summary:
-      "activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points",
-    rule: "Activate or deactivate a link with `link.setActive(...)`; its end nodes follow. Reverse a link with `link.reverse()`. Move a node with `node.moveTo(position)`; its link ends follow, it keeps its elevation, and it neither splits nor merges with what it lands on. Redraw a link with `link.redraw(from, to, { vertices })`, which keeps its label and attributes; pass the link's own node to keep an end, and split a pipe first to redraw onto it. Split a pipe with `pipe.split(node)`, which moves the node onto the pipe and returns the two pipes that replace it; to split with a new junction, add it first with `network.addJunction`. Delete an asset with `asset.delete()`; deleting a node deletes its links. Merge two nodes with `network.mergeNodes(source, target)`, which returns the node it keeps. Replace a node with another type with `node.replaceWith(type, { elevationFallback })`, which returns the new node under a new label; it keeps the node's elevation, takes `elevationFallback` only when the node has none, and a different elevation is set afterwards with `set`. Add a junction with `network.addJunction(position, { elevation, label })`, which returns it unconnected until a `pipe.split` takes it; `elevation: null` leaves it blank, and `label` is optional, so name it there rather than with `set` afterwards. Add a reservoir or a tank the same way with `network.addReservoir(position, { elevation, head })` and `network.addTank(position, { elevation, initialLevel, minLevel, maxLevel, diameter })`; the values they leave out are blank, and `network.validate()` reports them. Add a pipe with `network.addPipe(from, to, { vertices, label, diameter, roughness })`; each end is a node or a `[lng, lat]` position, and a position snaps to a node within 0.1 m, or else splits a pipe within 0.1 m, or else adds a junction with a blank elevation, so do not add junctions or split pipes first just to connect a pipe; leaving out diameter or roughness takes the project's pipe defaults. Add a pump with `network.addPump(from, to, { vertices, label, definition })`; it pumps from `from` to `to`, and `definition` takes what `pump.setDefinition` takes. Add a valve with `network.addValve(from, to, { vertices, label, kind, setting, diameter })`; it is a tcv unless `kind` says otherwise, and its curve and target node are set afterwards with `set`. The ends of a pump or valve snap as a pipe's do; to insert one in a pipe, pass two positions on a straight stretch of it, with no `vertices`, and it takes the place of the pipe between them. Look up the ground elevation at a position with `await network.elevationAt(position)`; it is `null` when the app's automatic elevations are off or no source covers the position. For many positions, collect them and call `await network.elevationsAt(positions)` once; never await `elevationAt` in a loop. After adding pipes, pumps or valves from positions, call `await network.fillElevations()` once, before simulating or validating, to set the ground elevation on every node left blank; it returns the nodes it filled. Connect a customer point to a pipe with `customerPoint.connectTo(pipe)`, disconnect one with `customerPoint.disconnect()` and delete one with `customerPoint.delete()`.",
-  },
-};
-
 const SIMULATE_RULE =
   "When the task needs simulation results, call `await network.simulate()` rather than checking `network.results` first: it returns the current results without running when nothing changed. Await each call before the next, never start two at once, and check the run's `status` before reading values. When the user wants the app to show results for the changed model, end the script with `await network.simulate()`: a change after the last run leaves the app's results as they were.";
 
-const agentRulesFor = (edits: CandidateEdits | undefined): Markdown[] => [
+const AGENT_RULES: Markdown[] = [
   "Orient once: start the first script on an unfamiliar model with `console.log(network.stats)` and `console.log(network.units)`.",
   "Check `network.units` before hard-coding a threshold. A pipe diameter of 100 is 100 mm in one project and 100 in in another.",
   "Prefer `getNode`/`getLink` over `get`; never persist `uid`s; address assets by label.",
-  [LISTED_EDITS, edits?.rule, READ_ONLY_RULE].filter(Boolean).join(" "),
+  `${LISTED_EDITS} ${READ_ONLY_RULE}`,
   "No `Date.now()`, `new Date()` or `Math.random()`: they throw in this sandbox.",
   "`JSON.stringify(asset)` is `{}`. Map assets to plain objects of the fields you need before serialising.",
   "Use the app's own checks instead of re-implementing them: `network.validate()`, `findOrphanAssets()`, `findSubnetworks()`, `findProximityAnomalies({ distance })`, `findCrossingPipes()`, `trace`, `boundaryLinks`, `shortestPath`.",
@@ -100,51 +90,48 @@ const sectionIn =
     };
   };
 
-const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => {
-  const edits = candidate ? CANDIDATE_EDITS[candidate] : undefined;
-  return {
-    title: "epanet-js scripting API",
-    apiVersion: SCRIPT_API_VERSION,
-    summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, and add, rename and delete custom attributes${edits ? `, and ${edits.summary}` : ""}; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
-    intro:
-      "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
-    globals: GLOBALS,
-    interfaces: [...INTERFACES, ...RESULTS_INTERFACES],
-    sections: numberSections({
-      preface: [SCRIPT_RUNS],
-      chapters: [
-        {
-          id: "network",
-          title: "`network` — the model",
-          subsections: [
-            OVERVIEW,
-            COLLECTIONS,
-            ASSETS,
-            PATTERNS,
-            CURVES,
-            PIPE_LIBRARY,
-            CONTROLS_AND_ATTRIBUTES,
-            CUSTOM_ATTRIBUTES,
-            SPATIAL,
-            TOPOLOGY,
-            REVIEW,
-            EXPORT,
-            RESULTS,
-          ],
-        },
-        ZONES,
-        SELECTION_SECTION,
-        MAP_SECTION,
-        CONSOLE_SECTION,
-        UI_SECTION,
-        COLLECTIONS_SECTION,
-        ERRORS_SECTION,
-      ],
-    }).map(sectionIn(candidate)),
-    agentRules: [...agentRulesFor(edits), SIMULATE_RULE],
-    exampleScripts,
-  };
-};
+const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => ({
+  title: "epanet-js scripting API",
+  apiVersion: SCRIPT_API_VERSION,
+  summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, add, rename and delete custom attributes, activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
+  intro:
+    "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
+  globals: GLOBALS,
+  interfaces: [...INTERFACES, ...RESULTS_INTERFACES],
+  sections: numberSections({
+    preface: [SCRIPT_RUNS],
+    chapters: [
+      {
+        id: "network",
+        title: "`network` — the model",
+        subsections: [
+          OVERVIEW,
+          COLLECTIONS,
+          ASSETS,
+          PATTERNS,
+          CURVES,
+          PIPE_LIBRARY,
+          CONTROLS_AND_ATTRIBUTES,
+          CUSTOM_ATTRIBUTES,
+          SPATIAL,
+          TOPOLOGY,
+          REVIEW,
+          EXPORT,
+          RESULTS,
+        ],
+      },
+      ZONES,
+      SELECTION_SECTION,
+      MAP_SECTION,
+      CONSOLE_SECTION,
+      UI_SECTION,
+      COLLECTIONS_SECTION,
+      ERRORS_SECTION,
+    ],
+  }).map(sectionIn(candidate)),
+  agentRules: [...AGENT_RULES, SIMULATE_RULE],
+  exampleScripts,
+});
 
 export const scriptingDocs = buildDocs(null);
 

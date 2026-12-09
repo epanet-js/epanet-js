@@ -378,7 +378,6 @@ for (const pipe of short) pipe.delete();
 console.log(\`Deleted \${short.length} pipes\`);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addJunction",
@@ -403,7 +402,6 @@ const added = positions.map((position, i) => network.addJunction(position, { ele
 console.log(added.map((j) => [j.label, j.elevation].join(": ")).join(", "));`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addReservoir",
@@ -422,7 +420,6 @@ console.log(added.map((j) => [j.label, j.elevation].join(": ")).join(", "));`,
 network.addPipe(source, network.getNode("J1"), { diameter: 400 });`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addTank",
@@ -441,7 +438,6 @@ network.addPipe(source, network.getNode("J1"), { diameter: 400 });`,
 console.log(tank.label, network.validate().status);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addPipe",
@@ -477,7 +473,6 @@ for (const line of lines) {
 }`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addPump",
@@ -501,7 +496,6 @@ const pump = network.addPump(suction, discharge, { definition: { type: "designPo
 console.log(pump.label, pump.startNode.label, pump.endNode.label);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "addValve",
@@ -526,7 +520,6 @@ const prv = network.addValve(upstream, downstream, { kind: "prv", setting: 40 })
 console.log(prv.label, prv.kind, prv.setting, prv.diameter);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("Network")({
       name: "mergeNodes",
@@ -549,7 +542,6 @@ console.log(prv.label, prv.kind, prv.setting, prv.diameter);`,
 console.log(kept.label, kept.type, kept.links.length);`,
         },
       ],
-      candidate: "topology",
     }),
 
     node("coordinates", "Position", "Where the node is."),
@@ -592,7 +584,6 @@ node.set({ elevation: await network.elevationAt(position) });
 console.log(JSON.stringify(node.coordinates), node.elevation);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("NodeAsset")({
       name: "replaceWith",
@@ -617,7 +608,6 @@ tank.set({ initialLevel: 2, minLevel: 0, maxLevel: 5, diameter: 20 });
 console.log(tank.label, tank.elevation, tank.links.map((l) => l.label));`,
         },
       ],
-      candidate: "topology",
     }),
 
     junction("emitterCoefficient", "number | null", "The emitter coefficient."),
@@ -695,7 +685,6 @@ pipe.setActive(false);
 console.log(pipe.isActive, pipe.startNode.isActive);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("LinkAsset")({
       name: "reverse",
@@ -711,7 +700,6 @@ pump.reverse();
 console.log(pump.startNode.label, pump.endNode.label);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("LinkAsset")({
       name: "redraw",
@@ -737,7 +725,6 @@ pipe.redraw(pipe.startNode, end);
 console.log(pipe.endNode.label, pipe.length);`,
         },
       ],
-      candidate: "topology",
     }),
 
     pipe(
@@ -815,7 +802,6 @@ const pipes = pipe.split(tee);
 console.log(tee.label, pipes.map((p) => p.label));`,
         },
       ],
-      candidate: "topology",
     }),
     pipeResults,
 
@@ -938,7 +924,6 @@ point.connectTo(network.getLink("P2"));
 console.log(point.pipe.label, point.junction.label, point.snapPoint);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("CustomerPoint")({
       name: "disconnect",
@@ -954,7 +939,6 @@ point.disconnect();
 console.log(point.isConnected, point.junction);`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("CustomerPoint")({
       name: "delete",
@@ -970,7 +954,6 @@ console.log(point.isConnected, point.junction);`,
 }`,
         },
       ],
-      candidate: "topology",
     }),
     memberOf("CustomerPoint")({
       name: "getCustom",

@@ -75,7 +75,6 @@ const ground = await network.elevationAt(node.coordinates);
 console.log(node.elevation, ground);`,
         },
       ],
-      candidate: "topology",
     }),
     network({
       name: "elevationsAt",
@@ -95,7 +94,6 @@ const ground = await network.elevationsAt(junctions.map((j) => j.coordinates));
 console.table(junctions.map((j, i) => ({ junction: j.label, stored: j.elevation, ground: ground[i] })));`,
         },
       ],
-      candidate: "topology",
     }),
     network({
       name: "fillElevations",
@@ -115,7 +113,6 @@ const blank = network.nodes.filter((n) => n.elevation === null);
 console.log(filled.length, "filled,", blank.length, "still blank");`,
         },
       ],
-      candidate: "topology",
     }),
     propertyOf("Network")(
       "geo",
