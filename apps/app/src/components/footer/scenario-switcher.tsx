@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as DD from "@radix-ui/react-dropdown-menu";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { Branch } from "@epanet-js/worktree";
@@ -51,6 +51,14 @@ export const ScenarioSwitcher = () => {
   const duplicateLock = useFeatureLock("manageScenarios", "duplicate");
 
   const isPlaying = useAtomValue(isPlayingAtom);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const actionAfterClose = useRef<(() => void) | null>(null);
+
+  const closeThen = (action: () => void) => {
+    actionAfterClose.current = action;
+    setIsOpen(false);
+  };
 
   const activeBranchId = worktree.activeBranchId;
   const isMainActive = activeBranchId === worktree.mainId;
@@ -161,7 +169,9 @@ export const ScenarioSwitcher = () => {
   return (
     <div className="min-w-44 max-w-80 h-10 group bn flex items-stretch py-1 focus:outline-hidden">
       <DD.Root
+        open={isOpen}
         onOpenChange={(open) => {
+          setIsOpen(open);
           if (open) {
             userTracking.capture({ name: "scenarioSwitcher.opened" });
           }
@@ -192,7 +202,18 @@ export const ScenarioSwitcher = () => {
           </DD.Trigger>
         </Tooltip>
         <DD.Portal>
-          <DDContent align="start" side="top" className="min-w-64 max-w-80">
+          <DDContent
+            align="start"
+            side="top"
+            className="min-w-64 max-w-80"
+            onCloseAutoFocus={(e) => {
+              const action = actionAfterClose.current;
+              if (!action) return;
+              e.preventDefault();
+              actionAfterClose.current = null;
+              action();
+            }}
+          >
             <StyledItem
               onSelect={handleSelectMain}
               className={isMainActive ? "bg-accent-tint!" : undefined}
@@ -207,9 +228,15 @@ export const ScenarioSwitcher = () => {
               scenarios={scenariosList}
               activeBranchId={activeBranchId}
               onSelect={handleSelectScenario}
-              onRename={openRenameDialog}
+              onRename={(scenarioId, scenarioName) =>
+                closeThen(() => openRenameDialog(scenarioId, scenarioName))
+              }
               onDuplicate={handleDuplicateScenario}
-              onDelete={openDeleteConfirmation}
+              onDelete={(scenarioId, scenarioName) =>
+                closeThen(() =>
+                  openDeleteConfirmation(scenarioId, scenarioName),
+                )
+              }
             />
 
             <DDSeparator />
@@ -359,7 +386,12 @@ const ScenarioRow = ({
           </button>
         </DD.Trigger>
         <DD.Portal>
-          <DDContent side="right" align="start" sideOffset={4}>
+          <DDContent
+            side="right"
+            align="start"
+            sideOffset={4}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+          >
             <StyledItem onSelect={() => onRename(scenario.id, scenario.name)}>
               <RenameIcon size="sm" />
               <span>{translate("scenarios.rename")}</span>

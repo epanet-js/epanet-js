@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider as JotaiProvider } from "jotai";
+import { Provider as JotaiProvider, useAtom } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import {
@@ -17,6 +17,8 @@ import { branchStateAtom, type BranchState } from "src/state/branch-state";
 import { dialogAtom } from "src/state/dialog";
 import { worktreeAtom } from "src/state/scenarios";
 import { Store } from "src/state";
+import { DeleteScenarioConfirmationDialog } from "src/dialogs/delete-scenario-confirmation";
+import { RenameScenarioDialog } from "src/dialogs/rename-scenario";
 import { ScenarioSwitcher } from "./scenario-switcher";
 
 describe("ScenarioSwitcher", () => {
@@ -39,10 +41,12 @@ describe("ScenarioSwitcher", () => {
     await openScenarioActions();
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
 
-    expect(store.get(dialogAtom)).toMatchObject({
-      type: "deleteScenarioConfirmation",
-      scenarioId: "scenario-1",
-    });
+    await waitFor(() =>
+      expect(store.get(dialogAtom)).toMatchObject({
+        type: "deleteScenarioConfirmation",
+        scenarioId: "scenario-1",
+      }),
+    );
     expect(store.get(worktreeAtom).activeBranchId).toEqual("main");
   });
 
@@ -53,11 +57,52 @@ describe("ScenarioSwitcher", () => {
     await openScenarioActions();
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
 
-    expect(store.get(dialogAtom)).toMatchObject({
-      type: "renameScenario",
-      scenarioId: "scenario-1",
-    });
+    await waitFor(() =>
+      expect(store.get(dialogAtom)).toMatchObject({
+        type: "renameScenario",
+        scenarioId: "scenario-1",
+      }),
+    );
     expect(store.get(worktreeAtom).activeBranchId).toEqual("main");
+  });
+
+  it("confirms the delete dialog with Enter", async () => {
+    const store = aStoreOnMainWithUnloadedScenario();
+    const onDelete = vi.fn();
+    renderComponent(store, { onDelete });
+
+    await openScenarioActions();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await screen.findByRole("dialog");
+    expect(
+      screen.queryByRole("menu", { hidden: true }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(onDelete).toHaveBeenCalledWith("scenario-1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("confirms the rename dialog with Enter", async () => {
+    const store = aStoreOnMainWithUnloadedScenario();
+    const onRename = vi.fn();
+    renderComponent(store, { onRename });
+
+    await openScenarioActions();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await screen.findByRole("dialog");
+    expect(
+      screen.queryByRole("menu", { hidden: true }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("textbox"));
+    await userEvent.clear(screen.getByRole("textbox"));
+    await userEvent.keyboard("Renamed{Enter}");
+
+    await waitFor(() =>
+      expect(onRename).toHaveBeenCalledWith("scenario-1", "Renamed"),
+    );
   });
 });
 
@@ -114,13 +159,56 @@ const openScenarioActions = async () => {
   await userEvent.click(within(row).getByRole("button"));
 };
 
-const renderComponent = (store: Store) => {
+const DialogHost = ({
+  onDelete,
+  onRename,
+}: {
+  onDelete: (scenarioId: string) => void;
+  onRename: (scenarioId: string, newName: string) => void;
+}) => {
+  const [dialog, setDialog] = useAtom(dialogAtom);
+  const onClose = () => setDialog(null);
+
+  if (dialog?.type === "deleteScenarioConfirmation")
+    return (
+      <DeleteScenarioConfirmationDialog
+        scenarioId={dialog.scenarioId}
+        scenarioName={dialog.scenarioName}
+        onConfirm={onDelete}
+        onClose={onClose}
+      />
+    );
+
+  if (dialog?.type === "renameScenario")
+    return (
+      <RenameScenarioDialog
+        scenarioId={dialog.scenarioId}
+        currentName={dialog.currentName}
+        onConfirm={onRename}
+        onClose={onClose}
+      />
+    );
+
+  return null;
+};
+
+const renderComponent = (
+  store: Store,
+  {
+    onDelete = vi.fn(),
+    onRename = vi.fn(),
+  }: {
+    onDelete?: (scenarioId: string) => void;
+    onRename?: (scenarioId: string, newName: string) => void;
+  } = {},
+) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <JotaiProvider store={store}>
         <AuthMockProvider user={aUser({ plan: "pro" })}>
           <TooltipProvider>
             <ScenarioSwitcher />
+            <DialogHost onDelete={onDelete} onRename={onRename} />
           </TooltipProvider>
         </AuthMockProvider>
       </JotaiProvider>
