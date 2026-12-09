@@ -851,6 +851,7 @@ describe("ScriptsPanel", () => {
           attachments: [],
           selectionSets: [],
           bookmarks: [],
+          usage: [],
         }),
         cancel: vi.fn(),
       }));
@@ -1020,6 +1021,7 @@ describe("ScriptsPanel", () => {
             attachments: [],
             selectionSets: [],
             bookmarks: [],
+            usage: [],
           }),
           cancel: vi.fn(),
         })),
@@ -1066,6 +1068,7 @@ describe("ScriptsPanel", () => {
           attachments: [],
           selectionSets: [],
           bookmarks: [],
+          usage: [],
         }),
         cancel: vi.fn(),
       }));

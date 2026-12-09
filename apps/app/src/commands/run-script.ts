@@ -440,6 +440,7 @@ export const useRunScript = () => {
           appliedSelection: success?.selection != null,
           zoomed: success?.zoomTo != null,
           simulationsCount: scriptRuns.size,
+          apiUsage: outcome.status === "cancelled" ? [] : outcome.usage,
         });
       });
     },

@@ -145,10 +145,12 @@ export type ScriptRunOutcome =
       attachments: ScriptAttachment[];
       selectionSets: ScriptOutputSelectionSet[];
       bookmarks: ScriptOutputBookmark[];
+      usage: string[];
     }
   | {
       status: "error";
       error: { name: string; message: string; line: number | null };
+      usage: string[];
     }
   | { status: "cancelled" };
 

@@ -749,6 +749,7 @@ type ScriptRunFinished = {
   appliedSelection: boolean;
   zoomed: boolean;
   simulationsCount: number;
+  apiUsage: string[];
 };
 
 type ScriptSaved = {
