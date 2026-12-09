@@ -41,7 +41,7 @@ import type { CellPosition } from "./types";
 import { InlineGrid, GridRef, VirtualGrid, AddRowButton } from "./shared";
 import { defaultPatchRow, type PatchRowFn } from "./utils/patch-row";
 import { resolveDataIndex } from "./utils/data-index";
-import type { DataGridState } from "./types";
+import type { DataGridState, ExtraRow } from "./types";
 import {
   captureGridState,
   restoreGridScroll,
@@ -90,6 +90,9 @@ type DataGridProps<TData extends Record<string, unknown>> = {
   maxClipboardRows?: number;
   patchRow?: PatchRowFn;
   initialGridState?: DataGridState;
+  headerRows?: ExtraRow[];
+  footerRows?: ExtraRow[];
+  scrollFooter?: React.ReactNode;
 };
 
 export const DataGrid = forwardRef(function DataGrid<
@@ -124,6 +127,9 @@ export const DataGrid = forwardRef(function DataGrid<
     patchRow,
     maxClipboardRows,
     initialGridState,
+    headerRows,
+    footerRows,
+    scrollFooter,
   }: DataGridProps<TData>,
   ref: React.ForwardedRef<DataGridRef>,
 ) {
@@ -517,6 +523,9 @@ export const DataGrid = forwardRef(function DataGrid<
     cellHasWarning,
     cellContextActions,
     gutterContextActions,
+    headerRows,
+    footerRows,
+    scrollFooter,
   };
 
   return (

@@ -15,6 +15,7 @@ export type {
   CellContextAction,
   GutterContextAction,
   CellPosition,
+  ExtraRow,
 } from "./types";
 
 export type { ColumnKey } from "./cells/column-key";

@@ -2,7 +2,7 @@ export { useRowsNavigation } from "./use-rows-navigation";
 export { useGridEditing } from "./use-grid-editing";
 export { useEditMode } from "./use-edit-mode";
 export { useMouseSelection } from "./use-mouse-selection";
-export { useContainerHeight } from "./use-container-height";
+export { useContainerHeight, useElementHeight } from "./use-container-height";
 export { useScrollState, type ScrollState } from "./use-scroll-state";
 export { useScrollActiveCellIntoView } from "./use-scroll-active-cell-into-view";
 export { useHeaderScrollSync } from "./use-header-scroll-sync";

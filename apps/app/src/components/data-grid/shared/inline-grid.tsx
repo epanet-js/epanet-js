@@ -4,6 +4,7 @@ import { Table } from "@tanstack/react-table";
 import {
   CellContextAction,
   DataGridVariant,
+  ExtraRow,
   GutterContextAction,
   RowAction,
 } from "../types";
@@ -12,6 +13,7 @@ import { GridRow } from "./grid-row";
 import { GridContextMenuWrapper } from "./grid-context-menu-shell";
 import { GridHeader } from "./grid-header";
 import { GridRef } from "./types";
+import { ExtraRows, isolatedFromGrid } from "./extra-rows";
 
 export type InlineGridProps<TData extends Record<string, unknown>> = {
   table: Table<TData>;
@@ -41,6 +43,9 @@ export type InlineGridProps<TData extends Record<string, unknown>> = {
   cellHasWarning?: (rowIndex: number, columnId: string) => boolean;
   cellContextActions?: CellContextAction<TData>[];
   gutterContextActions?: GutterContextAction<TData>[];
+  headerRows?: ExtraRow[];
+  footerRows?: ExtraRow[];
+  scrollFooter?: React.ReactNode;
 };
 
 export const InlineGrid = forwardRef(function InlineGrid<
@@ -70,6 +75,9 @@ export const InlineGrid = forwardRef(function InlineGrid<
     cellHasWarning,
     cellContextActions,
     gutterContextActions,
+    headerRows = [],
+    footerRows = [],
+    scrollFooter,
   }: InlineGridProps<TData>,
   ref: React.ForwardedRef<GridRef>,
 ) {
@@ -155,7 +163,26 @@ export const InlineGrid = forwardRef(function InlineGrid<
           variant={variant}
           onColumnSort={onColumnSort}
         />
+        {headerRows.length > 0 && (
+          <ExtraRows
+            table={table}
+            rows={headerRows}
+            variant={variant}
+            showGutterColumn={gutterColumn}
+            showActionsColumn={!readOnly && !!rowActions}
+          />
+        )}
         {rowsContent}
+        {scrollFooter && <div {...isolatedFromGrid}>{scrollFooter}</div>}
+        {footerRows.length > 0 && (
+          <ExtraRows
+            table={table}
+            rows={footerRows}
+            variant={variant}
+            showGutterColumn={gutterColumn}
+            showActionsColumn={!readOnly && !!rowActions}
+          />
+        )}
       </div>
     </GridContextMenuWrapper>
   );

@@ -4,7 +4,8 @@ type Props = {
   scrollState: ScrollState;
   gutterWidth: number;
   actionsWidth: number;
-  rowHeight: number;
+  topInset: number;
+  bottomInset?: number;
   pinnedLeftWidth?: number;
 };
 
@@ -12,7 +13,8 @@ export function ScrollShadows({
   scrollState,
   gutterWidth,
   actionsWidth,
-  rowHeight,
+  topInset,
+  bottomInset = 0,
   pinnedLeftWidth = 0,
 }: Props) {
   const leftShadowOffset = gutterWidth + pinnedLeftWidth;
@@ -22,13 +24,13 @@ export function ScrollShadows({
         <>
           <ScrollShadow
             position="top"
-            topOffset={rowHeight}
+            topOffset={topInset}
             startEdge={gutterWidth}
             endEdge={actionsWidth + scrollState.scrollbarWidth}
           />
           <ScrollShadow
             position="bottom"
-            offset={scrollState.scrollbarHeight}
+            offset={scrollState.scrollbarHeight + bottomInset}
             startEdge={gutterWidth}
             endEdge={actionsWidth + scrollState.scrollbarWidth}
           />
@@ -38,15 +40,15 @@ export function ScrollShadows({
         <>
           <ScrollShadow
             position="left"
-            topOffset={rowHeight}
+            topOffset={topInset}
             offset={leftShadowOffset}
-            endEdge={scrollState.scrollbarHeight}
+            endEdge={scrollState.scrollbarHeight + bottomInset}
           />
           <ScrollShadow
             position="right"
-            topOffset={rowHeight}
+            topOffset={topInset}
             offset={actionsWidth + scrollState.scrollbarWidth}
-            endEdge={scrollState.scrollbarHeight}
+            endEdge={scrollState.scrollbarHeight + bottomInset}
           />
         </>
       )}

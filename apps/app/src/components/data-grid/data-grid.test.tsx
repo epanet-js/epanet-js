@@ -2221,4 +2221,34 @@ describe("DataGrid", () => {
       expect(container.querySelectorAll(".bg-warning-subtle")).toHaveLength(0);
     });
   });
+
+  describe("header and footer rows", () => {
+    it("keeps keys typed in a header row away from the grid", async () => {
+      const user = setupUser();
+      const onChange = vi.fn();
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={onChange}
+          createRow={createRow}
+          variant="form"
+          headerRows={[
+            {
+              id: "fallback",
+              cells: { value: <input aria-label="Header value" /> },
+            },
+          ]}
+        />,
+      );
+
+      await user.click(screen.getByText("Row 2"));
+      await user.click(screen.getByLabelText("Header value"));
+      await user.keyboard("{Delete}7");
+
+      expect(screen.getByLabelText("Header value")).toHaveValue("7");
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
 });

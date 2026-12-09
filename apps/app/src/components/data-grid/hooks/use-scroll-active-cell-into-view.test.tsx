@@ -53,4 +53,46 @@ describe("useScrollActiveCellIntoView", () => {
 
     expect(element.scrollTop).toBeGreaterThan(0);
   });
+
+  it("brings a row below the viewport in as the last visible row", () => {
+    const element = aScrollElement(0);
+    Object.defineProperty(element, "clientHeight", { value: 240 });
+    const scrollRef = { current: element };
+    let activeCell = { col: 0, row: 0 };
+
+    const { rerender } = renderHook(() =>
+      useScrollActiveCellIntoView({
+        scrollRef,
+        table: aTable(activeCell),
+        gutterColumn: false,
+        rowHeight: 24,
+      }),
+    );
+
+    activeCell = { col: 0, row: 10 };
+    rerender();
+
+    expect(element.scrollTop).toEqual(11 * 24 - 240);
+  });
+
+  it("brings a row above the viewport in as the first visible row", () => {
+    const element = aScrollElement(480);
+    Object.defineProperty(element, "clientHeight", { value: 240 });
+    const scrollRef = { current: element };
+    let activeCell = { col: 0, row: 25 };
+
+    const { rerender } = renderHook(() =>
+      useScrollActiveCellIntoView({
+        scrollRef,
+        table: aTable(activeCell),
+        gutterColumn: false,
+        rowHeight: 24,
+      }),
+    );
+
+    activeCell = { col: 0, row: 5 };
+    rerender();
+
+    expect(element.scrollTop).toEqual(5 * 24);
+  });
 });

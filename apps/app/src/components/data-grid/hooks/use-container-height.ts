@@ -1,5 +1,26 @@
 import { RefObject, useLayoutEffect, useState } from "react";
 
+export function useElementHeight(element: HTMLElement | null) {
+  const [height, setHeight] = useState<number | undefined>(undefined);
+
+  useLayoutEffect(
+    function captureElementHeight() {
+      if (!element) return;
+      const observer = new ResizeObserver((entries) => {
+        setHeight(entries[0]?.contentRect.height);
+      });
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+        setHeight(undefined);
+      };
+    },
+    [element],
+  );
+
+  return height;
+}
+
 export function useContainerHeight(ref: RefObject<HTMLElement | null>) {
   const [height, setHeight] = useState<number | undefined>(undefined);
 

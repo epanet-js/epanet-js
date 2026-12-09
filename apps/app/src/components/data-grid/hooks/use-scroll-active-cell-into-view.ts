@@ -7,11 +7,18 @@ type Options<TData extends Record<string, unknown>> = {
   table: Table<TData>;
   gutterColumn: boolean;
   rowHeight: number;
+  bottomInset?: number;
 };
 
 export function useScrollActiveCellIntoView<
   TData extends Record<string, unknown>,
->({ scrollRef, table, gutterColumn, rowHeight }: Options<TData>) {
+>({
+  scrollRef,
+  table,
+  gutterColumn,
+  rowHeight,
+  bottomInset = 0,
+}: Options<TData>) {
   const activeCell = table.getActiveCell();
   // Avoid triggering if last active cell is the same as new one.
   const activeCellKey = activeCell
@@ -35,16 +42,17 @@ export function useScrollActiveCellIntoView<
       const container = scrollRef.current;
       if (!activeCell || !container) return;
 
-      const rowTop = (activeCell.row + 1) * rowHeight;
-      const rowBottom = (activeCell.row + 2) * rowHeight;
+      const rowTop = activeCell.row * rowHeight;
+      const rowBottom = rowTop + rowHeight;
 
-      const visibleTop = container.scrollTop + rowHeight;
-      const visibleBottom = container.scrollTop + container.clientHeight;
+      const visibleTop = container.scrollTop;
+      const visibleBottom =
+        container.scrollTop + container.clientHeight - bottomInset;
 
       if (rowTop < visibleTop) {
-        container.scrollTop = rowTop - rowHeight;
+        container.scrollTop = rowTop;
       } else if (rowBottom > visibleBottom) {
-        container.scrollTop = rowBottom - container.clientHeight;
+        container.scrollTop = rowBottom - container.clientHeight + bottomInset;
       }
 
       const gutterWidth = gutterColumn ? FIXED_COLUMN_SIZE : 0;
@@ -64,6 +72,14 @@ export function useScrollActiveCellIntoView<
         container.scrollLeft = colEnd - viewportWidth;
       }
     },
-    [activeCellKey, activeCell, gutterColumn, table, scrollRef, rowHeight],
+    [
+      activeCellKey,
+      activeCell,
+      gutterColumn,
+      table,
+      scrollRef,
+      rowHeight,
+      bottomInset,
+    ],
   );
 }

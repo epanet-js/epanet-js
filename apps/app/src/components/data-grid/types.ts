@@ -73,6 +73,12 @@ export type CellProps<TValue = unknown> = {
 
 export type DataGridVariant = "spreadsheet" | "inline" | "form";
 
+export type ExtraRow = {
+  id: string;
+  cells: Partial<Record<string, React.ReactNode>>;
+  className?: string;
+};
+
 export type DataGridState = {
   sorting?: SortingState;
   columnSizing?: ColumnSizingState;

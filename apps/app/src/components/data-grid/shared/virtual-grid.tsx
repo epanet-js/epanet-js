@@ -1,15 +1,17 @@
 import clsx from "clsx";
-import { forwardRef, useCallback, useRef } from "react";
+import { forwardRef, useCallback, useRef, useState } from "react";
 import { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   CellContextAction,
   DataGridVariant,
   GutterContextAction,
+  ExtraRow,
   RowAction,
 } from "../types";
 import {
   useContainerHeight,
+  useElementHeight,
   useContextMenuTarget,
   useGridKeyboard,
   useHeaderScrollSync,
@@ -21,6 +23,7 @@ import { GridHeader } from "./grid-header";
 import { GridRef } from "./types";
 import { GridContextMenuWrapper } from "./grid-context-menu-shell";
 import { ScrollShadows } from "./scroll-shadows";
+import { ExtraRows, isolatedFromGrid } from "./extra-rows";
 import { VirtualRows } from "./virtual-rows";
 
 export type VirtualGridProps<TData extends Record<string, unknown>> = {
@@ -53,6 +56,9 @@ export type VirtualGridProps<TData extends Record<string, unknown>> = {
   onColumnSort?: (columnId: string, direction: "asc" | "desc") => void;
   cellContextActions?: CellContextAction<TData>[];
   gutterContextActions?: GutterContextAction<TData>[];
+  headerRows?: ExtraRow[];
+  footerRows?: ExtraRow[];
+  scrollFooter?: React.ReactNode;
 };
 
 export const VirtualGrid = forwardRef(function VirtualGrid<
@@ -84,17 +90,30 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     gutterContextActions,
     scrollElementRef,
     onScrollOffset,
+    headerRows = [],
+    footerRows = [],
+    scrollFooter,
   }: VirtualGridProps<TData>,
   ref: React.ForwardedRef<GridRef>,
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
+  const footerScrollRef = useRef<HTMLDivElement>(null);
+  const [scrollFooterElement, setScrollFooterElement] =
+    useState<HTMLDivElement | null>(null);
+  const scrollFooterHeight = useElementHeight(scrollFooterElement) ?? 0;
+
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const viewportHeight = useElementHeight(scrollElement);
 
   const attachScrollElement = useCallback(
     (element: HTMLDivElement | null) => {
       scrollRef.current = element;
       if (scrollElementRef) scrollElementRef.current = element;
+      setScrollElement(element);
     },
     [scrollElementRef],
   );
@@ -102,13 +121,15 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
   const rowsHeight = useContainerHeight(containerRef);
   const scrollState = useScrollState(scrollRef);
   const syncHeaderScroll = useHeaderScrollSync(scrollRef, headerScrollRef);
+  const syncFooterScroll = useHeaderScrollSync(scrollRef, footerScrollRef);
   const onScroll = useCallback(
     (event: React.UIEvent<HTMLDivElement>) => {
       syncHeaderScroll();
+      syncFooterScroll();
       const { scrollTop, scrollLeft } = event.currentTarget;
       onScrollOffset?.({ top: scrollTop, left: scrollLeft });
     },
-    [syncHeaderScroll, onScrollOffset],
+    [syncHeaderScroll, syncFooterScroll, onScrollOffset],
   );
 
   const isForm = variant === "form";
@@ -119,9 +140,12 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     table,
     gutterColumn,
     rowHeight,
+    bottomInset: scrollFooterHeight,
   });
 
-  const visibleRowCount = rowsHeight ? Math.floor(rowsHeight / rowHeight) : 10;
+  const visibleRowCount = viewportHeight
+    ? Math.max(1, Math.floor((viewportHeight - scrollFooterHeight) / rowHeight))
+    : 10;
 
   useGridKeyboard({
     ref,
@@ -178,6 +202,16 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
           scrollbarGap={scrollState.scrollbarWidth}
           onColumnSort={onColumnSort}
         />
+        {headerRows.length > 0 && (
+          <ExtraRows
+            table={table}
+            rows={headerRows}
+            variant={variant}
+            showGutterColumn={gutterColumn}
+            showActionsColumn={!readOnly && !!rowActions}
+            scrollbarGap={scrollState.scrollbarWidth}
+          />
+        )}
       </div>
 
       <GridContextMenuWrapper
@@ -218,14 +252,43 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
             variant={variant}
             cellHasWarning={cellHasWarning}
           />
+          {scrollFooter && (
+            <div
+              ref={setScrollFooterElement}
+              {...isolatedFromGrid}
+              className="sticky bottom-0 left-0 z-10 bg-base"
+            >
+              {scrollFooter}
+            </div>
+          )}
         </div>
       </GridContextMenuWrapper>
+
+      {footerRows.length > 0 && (
+        <div
+          ref={footerScrollRef}
+          className={clsx(
+            "shrink-0 overflow-hidden",
+            !isForm && "border-x border-b border-base",
+          )}
+        >
+          <ExtraRows
+            table={table}
+            rows={footerRows}
+            variant={variant}
+            showGutterColumn={gutterColumn}
+            showActionsColumn={!readOnly && !!rowActions}
+            scrollbarGap={scrollState.scrollbarWidth}
+          />
+        </div>
+      )}
 
       <ScrollShadows
         scrollState={scrollState}
         gutterWidth={gutterWidth}
         actionsWidth={actionsWidth}
-        rowHeight={ROW_HEIGHT}
+        topInset={ROW_HEIGHT + headerRows.length * rowHeight}
+        bottomInset={footerRows.length * rowHeight}
         pinnedLeftWidth={pinnedLeftWidth}
       />
     </div>
