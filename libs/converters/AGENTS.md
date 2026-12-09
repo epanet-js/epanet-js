@@ -292,6 +292,18 @@ of its endpoints: one behaviour, and a consumer branches on `link.kind` if it ca
 another — and a `curveRef` into `NetworkData.curves` whose X is a flow and Y a pressure, because a
 curve is a curve wherever it is referenced.
 
+## A rule is its own record, not a kind of control
+
+`NetworkData.rules` is a `RuleData[]` — `name`, `premises`, `actions` and an optional `priority`.
+Every premise must hold for the actions to be taken, and where two rules act on one link at the
+same moment the higher priority wins.
+
+**An alternative is a second rule, never an OR inside one.** EPANET does not evaluate AND before
+OR within a rule: it reads the premises left to right, so `A AND B OR C AND D` runs as
+`A AND (B OR C) AND D`. A record that allowed OR would be written out as a rule that tests
+something else, so a parser splits a disjunction into one rule per alternative, each with the same
+actions and priority.
+
 ## A custom attribute is declared once and valued per asset
 
 `NetworkData.customAttributes` is a `CustomAttributeData[]` — `ref`, `name`, `type` — and every
