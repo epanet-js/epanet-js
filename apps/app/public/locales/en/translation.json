@@ -143,6 +143,7 @@
       "upsize-fastest-pipes": "Upsize the fastest pipes",
       "close-pipes-impact": "Impact of closing the selected pipes",
       "renew-oldest-pipes": "Renew the oldest pipes",
+      "reverse-backward-pipes": "Reverse pipes that flow backwards",
       "infer-pipe-attributes": "Infer missing pipe attributes"
     },
     "newScript": "New script",

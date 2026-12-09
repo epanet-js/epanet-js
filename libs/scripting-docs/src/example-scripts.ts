@@ -185,6 +185,63 @@ map.zoomTo(pipes);
 `,
 };
 
+const reverseBackwardPipes: ExampleScript = {
+  id: "reverse-backward-pipes",
+  name: "Reverse pipes that flow backwards",
+  paid: false,
+  source: `const MIN_VELOCITY = network.units.velocity === "ft/s" ? 0.03 : 0.01; // slower than this, either way, the water is standing and its direction is noise
+
+${CURRENT_OR_NEW_RESULTS}
+
+// The direction of the flow at each timestep where the water moves: 1 along the
+// pipe, -1 against it. Timesteps slower than MIN_VELOCITY are left out.
+const directionsOf = (pipe) => {
+  if (!pipe.results) return [];
+  const velocities = pipe.results.series("velocity");
+  return pipe.results
+    .series("flow")
+    .filter((_, step) => Math.abs(velocities[step]) >= MIN_VELOCITY)
+    .map(Math.sign);
+};
+const isBackwards = (pipe) => {
+  const directions = directionsOf(pipe);
+  return directions.length > 0 && directions.every((direction) => direction < 0);
+};
+const changesDirection = (pipe) => {
+  const directions = directionsOf(pipe);
+  return directions.includes(-1) && directions.includes(1);
+};
+const isStanding = (pipe) => pipe.results !== null && directionsOf(pipe).length === 0;
+
+// The pipes whose water runs against their drawn direction for the whole run.
+// Check-valve pipes are left as drawn: reversing one changes the hydraulics.
+const pipes = network.pipes.filter((pipe) => pipe.status !== "cv");
+const backwards = pipes.filter(isBackwards);
+if (backwards.length === 0) throw new Error("No pipe flows against its direction for the whole run");
+const changing = pipes.filter(changesDirection);
+const standing = pipes.filter(isStanding).length;
+
+for (const pipe of backwards) pipe.reverse();
+
+// Runs the simulation again: the hydraulics are the same, but every reversed
+// pipe now reads a positive flow, and the app shows these results when the script ends.
+const after = await network.simulate();
+if (after.stepCount === 0) throw new Error(after.report);
+
+console.log(\`\${backwards.length} pipes reversed to follow the flow\`);
+console.log(\`\${changing.length} pipes change direction during the run and stay as drawn\`);
+console.log(\`\${standing} pipes never reach \${MIN_VELOCITY} \${network.units.velocity} and stay as drawn: with water that still, their direction can flip from one run to the next\`);
+console.table([
+  { when: "before", "pipes flowing backwards": backwards.length },
+  { when: "after", "pipes flowing backwards": pipes.filter(isBackwards).length },
+]);
+collections.saveSelectionSet("Reversed pipes", backwards);
+if (changing.length > 0) collections.saveSelectionSet("Pipes that change direction", changing);
+selection.set(backwards);
+map.zoomTo(backwards);
+`,
+};
+
 export const exampleScripts: ExampleScript[] = [
   {
     id: "select-small-pipes",
@@ -549,6 +606,7 @@ map.zoomTo(assets);
 `,
   },
   renewOldestPipes,
+  reverseBackwardPipes,
   {
     id: "infer-pipe-attributes",
     name: "Infer missing pipe attributes",
