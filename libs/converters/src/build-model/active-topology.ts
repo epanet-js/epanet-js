@@ -1,11 +1,14 @@
-import type {
+import type { NetworkData } from "../network-data";
+import {
+  HydraulicModel,
   Asset,
   AssetId,
-  AssetsMap,
   LinkAsset,
   NodeAsset,
-  TopologyQueries,
+  type AssetsMap,
+  type TopologyQueries,
 } from "@epanet-js/hydraulic-model";
+import { type LinkContext } from "./context";
 
 export function inferNodeIsActive(
   node: NodeAsset,
@@ -39,3 +42,32 @@ export function inferNodeIsActive(
 
   return hasOtherActiveLinks;
 }
+
+export const deactivateStrandedNodes = (
+  hydraulicModel: HydraulicModel,
+  network: NetworkData,
+  { nodeIdByRef }: LinkContext,
+): void => {
+  const { topology, assets } = hydraulicModel;
+  const candidates = new Set<AssetId>();
+
+  for (const link of [...network.pipes, ...network.pumps, ...network.valves]) {
+    if (link.isActive !== false) continue;
+
+    for (const ref of [link.startNodeRef, link.endNodeRef]) {
+      const built = nodeIdByRef.get(ref);
+      if (built !== undefined) candidates.add(built.id);
+    }
+  }
+
+  const noDeletions = new Set<AssetId>();
+  const noNewAssets: Asset[] = [];
+
+  for (const nodeId of candidates) {
+    const node = assets.get(nodeId) as NodeAsset;
+    if (inferNodeIsActive(node, noDeletions, noNewAssets, topology, assets))
+      continue;
+
+    node.setProperty("isActive", false);
+  }
+};
