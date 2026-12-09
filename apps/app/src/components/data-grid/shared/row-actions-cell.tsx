@@ -4,6 +4,7 @@ import { ActionsCell } from "../cells/actions-cell";
 
 type RowActionsCellProps = {
   rowIndex: number;
+  dataIndex: number;
   rowActions?: RowAction[];
   variant: DataGridVariant;
   isLastRow: boolean;
@@ -12,6 +13,7 @@ type RowActionsCellProps = {
 
 export function RowActionsCell({
   rowIndex,
+  dataIndex,
   rowActions,
   variant,
   isLastRow,
@@ -20,7 +22,7 @@ export function RowActionsCell({
   if (!rowActions) return null;
 
   const visibleActions = rowActions.filter(
-    (action) => !action.hidden?.(rowIndex),
+    (action) => !action.hidden?.(dataIndex),
   );
 
   return (
@@ -42,7 +44,7 @@ export function RowActionsCell({
     >
       {visibleActions.length > 0 && (
         <ActionsCell
-          rowIndex={rowIndex}
+          rowIndex={dataIndex}
           actions={visibleActions}
           disabled={disabled}
         />

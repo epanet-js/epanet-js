@@ -110,6 +110,7 @@ export function GridRow<TData extends Record<string, unknown>>({
       <RowActionsCell
         rowActions={rowActions}
         rowIndex={rowIndex}
+        dataIndex={row.index}
         variant={variant}
         isLastRow={cellsIsLastRow}
         disabled={readOnly}
