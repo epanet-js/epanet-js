@@ -243,6 +243,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
       db.exec("PRAGMA user_version = 21");
     });
     const blob = await exportDb();
@@ -279,6 +280,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 24");
     });
     const blob = await exportDb();
@@ -327,6 +330,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 25");
     });
     const blob = await exportDb();
@@ -363,6 +368,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE selection_sets DROP COLUMN group_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 26");
     });
     const blob = await exportDb();
@@ -392,6 +399,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE project DROP COLUMN active_map_theme_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 29");
     });
     const blob = await exportDb();
@@ -424,6 +433,8 @@ describe("open integration", () => {
     await withTransaction("downgrade", (db) => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 30");
     });
     const blob = await exportDb();
@@ -436,6 +447,39 @@ describe("open integration", () => {
     expect(pipe.label).toEqual("P1");
     expect(pipe.leakArea).toBeUndefined();
     expect(pipe.leakExpansion).toBeUndefined();
+  });
+
+  it("migrates a file saved before demand adjustments were stored, keeping its scenarios", async () => {
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(1, { label: "J1" })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+    await withTransaction("downgrade", (db) => {
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
+      db.exec(
+        "INSERT INTO scenarios (scenario_id, name, number, delta, simulation_settings) VALUES ('scenario-1', 'Scenario #1', 1, X'', '{}')",
+      );
+      db.exec("PRAGMA user_version = 31");
+    });
+    const blob = await exportDb();
+
+    const result = await openProject(new File([blob], "before.epnt"));
+
+    expect(result).toMatchObject({ status: "migrated", fileVersion: 31 });
+    const rows = await withTransaction("read", (db) =>
+      db.exec(
+        "SELECT (SELECT COUNT(*) FROM demand_adjustments), scenario_id, simulation_settings, demand_adjustments FROM scenarios",
+        { returnValue: "resultRows" },
+      ),
+    );
+    expect(rows).toEqual([[0, "scenario-1", "{}", null]]);
+    const project = await fetchProject();
+    expect(project.hydraulicModel.assets.size).toBe(1);
   });
 
   it("round-trips pipe leakage through the saved file", async () => {
@@ -494,6 +538,8 @@ describe("open integration", () => {
       db.exec("ALTER TABLE project DROP COLUMN active_map_theme_id");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_area");
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
+      db.exec("DROP TABLE demand_adjustments");
+      db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("PRAGMA user_version = 28");
     });
     const blob = await exportDb();
