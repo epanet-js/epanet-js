@@ -4,6 +4,7 @@ import type { RowData } from "@tanstack/react-table";
 import { CellProps, GridColumn } from "../types";
 import { type ColumnKey, resolveColumnKey } from "./column-key";
 import { useEditableTextInput } from "./use-editable-text-input";
+import { readOnlyCellColors } from "./read-only-colors";
 
 const VALIDATION_DEBOUNCE_MS = 150;
 
@@ -16,6 +17,7 @@ type TextCellProps<TData = unknown> = CellProps<string | null> & {
 };
 
 export function TextCell<TData = unknown>({
+  variant,
   value,
   row,
   editMode,
@@ -87,8 +89,17 @@ export function TextCell<TData = unknown>({
 
   if (readonly) {
     return (
-      <div className="w-full h-full flex items-center px-2 text-size-base tabular-nums text-subtle bg-panel overflow-hidden">
-        <span className="truncate">{value ?? placeholder ?? ""}</span>
+      <div
+        className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)} overflow-hidden`}
+      >
+        <span
+          className={clsx(
+            "truncate",
+            variant === "form" && value == null && "italic text-subtle",
+          )}
+        >
+          {value ?? placeholder ?? ""}
+        </span>
       </div>
     );
   }

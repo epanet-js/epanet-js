@@ -28,6 +28,7 @@ export type RowAction = {
   disabled?: (rowIndex: number) => boolean;
   hidden?: (rowIndex: number) => boolean;
   variant?: ContextActionVariant;
+  showAsButton?: boolean;
 };
 
 export type ContextActionVariant = "default" | "destructive";
@@ -67,9 +68,10 @@ export type CellProps<TValue = unknown> = {
   onChange: (newValue: TValue) => void;
   stopEditing: () => void;
   startEditing: (mode?: "quick" | "full") => void;
+  variant?: DataGridVariant;
 };
 
-export type DataGridVariant = "spreadsheet" | "inline";
+export type DataGridVariant = "spreadsheet" | "inline" | "form";
 
 export type DataGridState = {
   sorting?: SortingState;

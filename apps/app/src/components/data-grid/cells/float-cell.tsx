@@ -9,6 +9,7 @@ import type { RowData } from "@tanstack/react-table";
 import { CellProps, GridColumn } from "../types";
 import { type ColumnKey, resolveColumnKey } from "./column-key";
 import { useEditableTextInput } from "./use-editable-text-input";
+import { readOnlyCellColors } from "./read-only-colors";
 
 function formatLocaleNumber(
   value: number | null | undefined,
@@ -38,6 +39,7 @@ const FLOAT_QUICK_NAV_KEYS = [
 ] as const;
 
 export function FloatCell({
+  variant,
   value,
   rowIndex,
   editMode,
@@ -131,9 +133,11 @@ export function FloatCell({
 
   if (readonly) {
     return (
-      <div className="w-full h-full flex items-center px-2 text-size-base tabular-nums text-subtle bg-panel">
+      <div
+        className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)}`}
+      >
         {value === null && placeholder != null ? (
-          <span className="italic">{placeholder}</span>
+          <span className="italic text-subtle">{placeholder}</span>
         ) : (
           formattedValue
         )}

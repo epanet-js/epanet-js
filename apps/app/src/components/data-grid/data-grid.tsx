@@ -485,7 +485,7 @@ export const DataGrid = forwardRef(function DataGrid<
     return emptyState as React.ReactElement;
   }
 
-  const isSpreadsheet = variant === "spreadsheet";
+  const isScrolling = variant !== "inline";
 
   const rowsProps = {
     table,
@@ -523,7 +523,7 @@ export const DataGrid = forwardRef(function DataGrid<
     <GridBusyProvider value={busyApi}>
       <div
         className={
-          isSpreadsheet
+          isScrolling
             ? "flex flex-col h-full text-size-base"
             : "flex flex-col text-size-base"
         }
@@ -541,13 +541,13 @@ export const DataGrid = forwardRef(function DataGrid<
           onCopy={handleCopy}
           onPaste={handlePaste}
           className={
-            isSpreadsheet
+            isScrolling
               ? "relative flex flex-col flex-1 min-h-0 outline-hidden"
               : "relative flex flex-col outline-hidden"
           }
           data-capture-escape-key
         >
-          {isSpreadsheet ? (
+          {isScrolling ? (
             <VirtualGrid
               ref={rowsRef}
               scrollElementRef={scrollElementRef}

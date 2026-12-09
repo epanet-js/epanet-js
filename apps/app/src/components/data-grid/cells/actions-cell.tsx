@@ -16,6 +16,27 @@ export function ActionsCell({
   actions,
   disabled = false,
 }: ActionsCellProps) {
+  if (actions.every((action) => action.showAsButton)) {
+    return (
+      <>
+        {actions.map((action, index) => (
+          <Button
+            key={index}
+            variant="quiet"
+            size="sm"
+            className="w-full h-full justify-center"
+            aria-label={action.label}
+            title={action.label}
+            tabIndex={-1}
+            disabled={disabled || (action.disabled?.(rowIndex) ?? false)}
+            onClick={() => action.onSelect(rowIndex)}
+          >
+            {action.icon}
+          </Button>
+        ))}
+      </>
+    );
+  }
   return (
     <DD.Root
       onOpenChange={(open) =>

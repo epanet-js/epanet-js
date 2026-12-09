@@ -46,6 +46,69 @@ export function GridDataCell<TData extends Record<string, unknown>>({
   // through when scrolled under; the selection tint is layered on top via
   // ::after so it matches the /10 alpha used elsewhere.
   const isPinnedLeft = cell.column.getIsPinned() === "left";
+  const content = CellComponent ? (
+    <CellComponent
+      value={cell.getValue()}
+      row={cell.row.original}
+      rowIndex={cell.row.index}
+      columnIndex={cell.column.getIndex()}
+      isActive={isActive && isInteractive}
+      editMode={isActive && isInteractive ? editMode : false}
+      readOnly={readOnly}
+      onChange={(newValue) => onChange?.(newValue)}
+      stopEditing={onBlur}
+      startEditing={onStartEditing}
+      variant={variant}
+    />
+  ) : (
+    <div className="w-full h-full flex items-center px-2 text-size-base">
+      {String(cell.getValue() ?? "")}
+    </div>
+  );
+
+  if (variant === "form") {
+    return (
+      <div
+        key={cell.id}
+        role="gridcell"
+        aria-colindex={colIndex + 1}
+        aria-selected={isSelected}
+        className={clsx(
+          "relative h-10 shrink-0 select-none cursor-cell p-1 border-b bg-base",
+          { grow: !cell.column.getCanResize() },
+          isPinnedLeft && "sticky z-5",
+        )}
+        style={{
+          width: cell.column.getSize(),
+          minWidth: cell.column.getSize(),
+          ...(isPinnedLeft ? { left: pinnedLeftOffset ?? 0 } : undefined),
+        }}
+        onMouseDown={onMouseDown}
+        onMouseEnter={onMouseEnter}
+        onDoubleClick={onDoubleClick}
+        onContextMenu={onContextMenu}
+      >
+        <div
+          className={clsx(
+            "w-full h-full overflow-hidden rounded-base border",
+            isActive
+              ? "border-accent ring-1 ring-accent"
+              : readOnly
+                ? "border-transparent"
+                : "border-strong",
+            hasWarning
+              ? "bg-warning-subtle"
+              : isSelected
+                ? "bg-purple-300/10"
+                : "bg-base",
+          )}
+        >
+          {content}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       key={cell.id}
@@ -105,24 +168,7 @@ export function GridDataCell<TData extends Record<string, unknown>>({
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
     >
-      {CellComponent ? (
-        <CellComponent
-          value={cell.getValue()}
-          row={cell.row.original}
-          rowIndex={cell.row.index}
-          columnIndex={cell.column.getIndex()}
-          isActive={isActive && isInteractive}
-          editMode={isActive && isInteractive ? editMode : false}
-          readOnly={readOnly}
-          onChange={(newValue) => onChange?.(newValue)}
-          stopEditing={onBlur}
-          startEditing={onStartEditing}
-        />
-      ) : (
-        <div className="w-full h-full flex items-center px-2 text-size-base">
-          {String(cell.getValue() ?? "")}
-        </div>
-      )}
+      {content}
     </div>
   );
 }

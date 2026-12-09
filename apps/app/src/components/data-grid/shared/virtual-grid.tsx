@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { forwardRef, useCallback, useRef } from "react";
 import { Table } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -15,7 +16,7 @@ import {
   useScrollActiveCellIntoView,
   useScrollState,
 } from "../hooks";
-import { FIXED_COLUMN_SIZE, ROW_HEIGHT } from "./dimensions";
+import { FIXED_COLUMN_SIZE, FORM_ROW_HEIGHT, ROW_HEIGHT } from "./dimensions";
 import { GridHeader } from "./grid-header";
 import { GridRef } from "./types";
 import { GridContextMenuWrapper } from "./grid-context-menu-shell";
@@ -110,14 +111,17 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     [syncHeaderScroll, onScrollOffset],
   );
 
+  const isForm = variant === "form";
+  const rowHeight = isForm ? FORM_ROW_HEIGHT : ROW_HEIGHT;
+
   useScrollActiveCellIntoView({
     scrollRef,
     table,
     gutterColumn,
-    rowHeight: ROW_HEIGHT,
+    rowHeight,
   });
 
-  const visibleRowCount = rowsHeight ? Math.floor(rowsHeight / ROW_HEIGHT) : 10;
+  const visibleRowCount = rowsHeight ? Math.floor(rowsHeight / rowHeight) : 10;
 
   useGridKeyboard({
     ref,
@@ -138,7 +142,7 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
   const rowVirtualizer = useVirtualizer({
     count: table.getRowModel().rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 5,
   });
 
@@ -159,7 +163,10 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     >
       <div
         ref={headerScrollRef}
-        className="shrink-0 overflow-hidden border-t border-x border-base"
+        className={clsx(
+          "shrink-0 overflow-hidden",
+          isForm ? "border-b border-base" : "border-t border-x border-base",
+        )}
       >
         <GridHeader
           table={table}
@@ -188,7 +195,10 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
             if (e.target === e.currentTarget) e.preventDefault();
           }}
           onScroll={onScroll}
-          className="outline-hidden overflow-auto overscroll-none flex-1 border border-base datagrid-scroll-area"
+          className={clsx(
+            "outline-hidden overflow-auto overscroll-none flex-1 datagrid-scroll-area",
+            !isForm && "border border-base",
+          )}
         >
           <VirtualRows
             rowVirtualizer={rowVirtualizer}

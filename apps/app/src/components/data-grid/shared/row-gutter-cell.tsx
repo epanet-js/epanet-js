@@ -24,7 +24,8 @@ export function RowGutterCell({
     <div
       role="rowheader"
       className={clsx(
-        "flex items-center justify-center text-size-small shrink-0 cursor-pointer select-none h-8 sticky left-0 z-10",
+        "flex items-center justify-center text-size-small shrink-0 cursor-pointer select-none sticky left-0 z-10",
+        variant === "form" ? "h-10" : "h-8",
         isRowSelected && variant === "spreadsheet"
           ? "text-white"
           : "text-subtle",

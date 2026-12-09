@@ -60,7 +60,11 @@ export function GridHeader<T>({
   return (
     <div
       role="row"
-      className={clsx("flex shrink-0 min-w-full w-max bg-panel", className)}
+      className={clsx(
+        "flex shrink-0 min-w-full w-max",
+        variant === "form" ? "bg-base" : "bg-panel",
+        className,
+      )}
       style={style}
     >
       {showGutterColumn && (
@@ -93,6 +97,7 @@ export function GridHeader<T>({
               translate={translate}
               onColumnSort={onColumnSort}
               pinnedLeftOffset={pinnedLeftOffset}
+              variant={variant}
             />
           );
         });
@@ -120,6 +125,7 @@ function HeaderCell<T>({
   translate,
   onColumnSort,
   pinnedLeftOffset,
+  variant,
 }: {
   header: Header<T, unknown>;
   colIndex: number;
@@ -128,6 +134,7 @@ function HeaderCell<T>({
   translate: (key: string) => string;
   onColumnSort?: (columnId: string, direction: "asc" | "desc") => void;
   pinnedLeftOffset?: number;
+  variant: DataGridVariant;
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
@@ -155,7 +162,7 @@ function HeaderCell<T>({
         "group relative flex items-center px-2 font-semibold text-size-base cursor-pointer select-none h-8 border border-transparent overflow-visible",
         { grow: !header.column.getCanResize() },
         isPinnedLeft && "sticky z-5",
-        !isSelected && "bg-panel",
+        !isSelected && (variant === "form" ? "bg-base" : "bg-panel"),
         isSelected ? "bg-accent text-white" : "text-subtle",
       )}
       style={{

@@ -58,6 +58,7 @@ const findOption = <T extends string | number | boolean>(
 };
 
 export function FilterableSelectCell({
+  variant,
   value,
   onChange,
   stopEditing,
@@ -159,7 +160,10 @@ export function FilterableSelectCell({
   if (readOnly) {
     return (
       <div
-        className="w-full h-full px-2 flex items-center text-size-base bg-panel"
+        className={clsx(
+          "w-full h-full px-2 flex items-center text-size-base",
+          variant === "form" ? "bg-transparent" : "bg-panel",
+        )}
         {...hoverHandlers}
       >
         <span

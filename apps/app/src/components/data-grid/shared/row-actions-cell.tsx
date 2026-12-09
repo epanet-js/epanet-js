@@ -28,11 +28,14 @@ export function RowActionsCell({
       role="gridcell"
       onFocus={(e) => e.stopPropagation()}
       className={clsx(
-        "sticky right-0 shrink-0 w-8 h-8 bg-base z-10",
+        "sticky right-0 shrink-0 w-8 bg-base z-10",
         "border-r-0",
+        variant === "form" ? "h-10 flex items-center" : "h-8",
         variant === "spreadsheet" ? "border-l" : "border-l-0",
         variant === "inline" && rowIndex === 0 ? "border-t" : "border-t-0",
-        variant === "inline" || (variant === "spreadsheet" && !isLastRow)
+        variant === "inline" ||
+          variant === "form" ||
+          (variant === "spreadsheet" && !isLastRow)
           ? "border-b"
           : "border-b-0",
       )}

@@ -64,7 +64,8 @@ export function VirtualRows<TData extends Record<string, unknown>>({
             role="row"
             aria-rowindex={visualIndex + 2}
             className={clsx(
-              "flex absolute h-8",
+              "flex absolute",
+              variant === "form" ? "h-10" : "h-8",
               table.options.enableColumnResizing ? "w-max" : "w-full",
             )}
             style={{ transform: `translateY(${virtualRow.start}px)` }}

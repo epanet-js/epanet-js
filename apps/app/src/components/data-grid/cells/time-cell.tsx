@@ -8,6 +8,7 @@ import {
 import { CellProps, GridColumn } from "../types";
 import { type ColumnKey, resolveColumnKey } from "./column-key";
 import { useEditableTextInput } from "./use-editable-text-input";
+import { readOnlyCellColors } from "./read-only-colors";
 
 const TIME_QUICK_NAV_KEYS = ["ArrowUp", "ArrowDown", "Tab"] as const;
 
@@ -22,6 +23,7 @@ type TimeCellProps = CellProps<number | null> & {
 };
 
 export function TimeCell({
+  variant,
   value,
   rowIndex,
   editMode,
@@ -91,9 +93,11 @@ export function TimeCell({
 
   if (readonly) {
     return (
-      <div className="w-full h-full flex items-center px-2 text-size-base tabular-nums text-subtle bg-panel">
+      <div
+        className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)}`}
+      >
         {value === null && placeholder != null ? (
-          <span className="italic">{placeholder}</span>
+          <span className="italic text-subtle">{placeholder}</span>
         ) : (
           formattedValue
         )}
