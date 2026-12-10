@@ -15,10 +15,17 @@ import {
   buildZone,
 } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
+import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { addNode } from "@epanet-js/hydraulic-model-operations";
 import { changeZones } from "@epanet-js/hydraulic-model-operations";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import { useSimulationSettingsTransaction } from "src/hooks/persistence/use-simulation-settings-transaction";
+import { useDemandAdjustmentsTransaction } from "src/hooks/persistence/use-demand-adjustments-transaction";
+import {
+  BASE_DEMAND_ADJUSTMENT_ID,
+  type DemandAdjustment,
+  type DemandAdjustments,
+} from "@epanet-js/hydraulic-model";
 import { useUndoableTransactions } from "src/hooks/persistence/use-undoable-transactions";
 import { useInitializeBranch } from "src/hooks/persistence/use-initialize-branch";
 import { useSwitchBranch } from "src/hooks/persistence/use-switch-branch";
@@ -60,6 +67,8 @@ type Recorded = {
 const aRecordingStore = () => {
   const recorded: Recorded[] = [];
   const recordedSettings = new Map<string, string>();
+  const recordedDemandAdjustments = new Map<string, string>();
+  const recordedActiveDemandAdjustments = new Map<string, string>();
   const deltaOf = (branchId: string) =>
     recorded
       .filter((entry) => entry.branchId === branchId)
@@ -83,6 +92,8 @@ const aRecordingStore = () => {
       ...new Set([
         ...recorded.map((entry) => entry.branchId),
         ...recordedSettings.keys(),
+        ...recordedDemandAdjustments.keys(),
+        ...recordedActiveDemandAdjustments.keys(),
       ]),
     ];
     branchIds.forEach((branchId, index) => {
@@ -101,6 +112,9 @@ const aRecordingStore = () => {
       Promise.resolve({
         delta: deltaOf(branchId),
         simulationSettings: recordedSettings.get(branchId) ?? null,
+        demandAdjustments: recordedDemandAdjustments.get(branchId) ?? null,
+        activeDemandAdjustmentId:
+          recordedActiveDemandAdjustments.get(branchId) ?? null,
       }),
     recordChange,
     duplicateBranch: (sourceId, branch) => {
@@ -115,9 +129,23 @@ const aRecordingStore = () => {
       recordedSettings.set(branchId, data);
       return Promise.resolve();
     },
+    recordDemandAdjustments: (branchId, data) => {
+      recordedDemandAdjustments.set(branchId, data);
+      return Promise.resolve();
+    },
+    recordActiveDemandAdjustmentId: (branchId, id) => {
+      recordedActiveDemandAdjustments.set(branchId, id);
+      return Promise.resolve();
+    },
     load: () => Promise.resolve({ worktree: loadWorktree() }),
   };
-  return { store, recorded, recordedSettings };
+  return {
+    store,
+    recorded,
+    recordedSettings,
+    recordedDemandAdjustments,
+    recordedActiveDemandAdjustments,
+  };
 };
 
 const aScenarioBranch = (id: string, number: number): Branch => ({
@@ -286,6 +314,32 @@ const modelOf = (store: Store, branchId: string) => {
 const isLoaded = (store: Store, branchId: string) =>
   isBranchLoaded(store.get(branchStateAtom).get(branchId)!);
 
+const MAX_DAY: DemandAdjustment = {
+  id: "max-day",
+  version: "max-day-v1",
+  label: "Max day",
+  defaultFactor: 1.5,
+};
+
+const withMaxDay: DemandAdjustments = {
+  adjustments: [MAX_DAY],
+  activeId: MAX_DAY.id,
+};
+
+const setDemandAdjustments = (store: Store, next: DemandAdjustments) => {
+  const { result } = renderHook(
+    () => useDemandAdjustmentsTransaction(),
+    withStore(store),
+  );
+
+  act(() => {
+    result.current.transact(next);
+  });
+};
+
+const demandAdjustmentsOf = (store: Store, branchId: string) =>
+  store.get(branchStateAtom).get(branchId)!.demandAdjustments;
+
 const testBranchingRules: BranchingRules = {
   ...nullBranchingRules,
   isAvailable: true,
@@ -433,6 +487,244 @@ describe("branch store", () => {
     expect(
       branchStates.get("main")!.simulationSettings.globalDemandMultiplier,
     ).toEqual(1);
+  });
+
+  it("keeps a scenario's demand adjustments out of main's rows", async () => {
+    const {
+      store: branchStore,
+      recordedDemandAdjustments,
+      recordedActiveDemandAdjustments,
+    } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    switchToScenario(store);
+
+    setDemandAdjustments(store, withMaxDay);
+    await writeQueue.whenIdle();
+
+    expect(recordedDemandAdjustments.has("scenario-1")).toBe(true);
+    expect(recordedActiveDemandAdjustments.get("scenario-1")).toEqual(
+      MAX_DAY.id,
+    );
+    expect((await db.fetchProject({})).demandAdjustments).toBeUndefined();
+  });
+
+  it("records only the active choice when a scenario switches", async () => {
+    const {
+      store: branchStore,
+      recordedDemandAdjustments,
+      recordedActiveDemandAdjustments,
+    } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    setDemandAdjustments(store, withMaxDay);
+    switchToScenario(store);
+
+    setDemandAdjustments(store, {
+      ...withMaxDay,
+      activeId: BASE_DEMAND_ADJUSTMENT_ID,
+    });
+    await writeQueue.whenIdle();
+
+    expect(recordedDemandAdjustments.has("scenario-1")).toBe(false);
+    expect(recordedActiveDemandAdjustments.get("scenario-1")).toEqual(
+      BASE_DEMAND_ADJUSTMENT_ID,
+    );
+    expect((await db.fetchProject({})).demandAdjustments).toEqual(withMaxDay);
+  });
+
+  it("restores a scenario's own demand adjustments on open", async () => {
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    switchToScenario(store);
+    setDemandAdjustments(store, withMaxDay);
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(demandAdjustmentsOf(store, "scenario-1")).toEqual(withMaxDay);
+    expect(demandAdjustmentsOf(store, "main")).toBeUndefined();
+  });
+
+  it("restores a scenario's switch over main's demand adjustments on open", async () => {
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    setDemandAdjustments(store, withMaxDay);
+    switchToScenario(store);
+    setDemandAdjustments(store, {
+      ...withMaxDay,
+      activeId: BASE_DEMAND_ADJUSTMENT_ID,
+    });
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(demandAdjustmentsOf(store, "scenario-1")).toEqual({
+      adjustments: [MAX_DAY],
+      activeId: BASE_DEMAND_ADJUSTMENT_ID,
+    });
+    expect(demandAdjustmentsOf(store, "main")).toEqual(withMaxDay);
+  });
+
+  it("leaves a scenario on main's demand adjustments when it changed none", async () => {
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    setDemandAdjustments(store, withMaxDay);
+    switchToScenario(store);
+    addJunction(store);
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(demandAdjustmentsOf(store, "scenario-1")).toEqual(withMaxDay);
+  });
+
+  it("starts a new scenario on main's active demand adjustment", async () => {
+    const { store: branchStore, recordedActiveDemandAdjustments } =
+      aRecordingStore();
+    registerBranchStore(branchStore);
+    registerBranchingRules({
+      ...testBranchingRules,
+      createBranch: (worktree) => {
+        const created = aScenarioBranch("scenario-new", 1);
+        return {
+          worktree: {
+            ...worktree,
+            branches: new Map(worktree.branches).set(created.id, created),
+            scenarios: [...worktree.scenarios, created.id],
+            highestScenarioNumber: 1,
+          },
+          created,
+        };
+      },
+    });
+    const store = await aSavedProject();
+    setDemandAdjustments(store, withMaxDay);
+    const { result } = renderHook(
+      () => useScenarioOperations(),
+      withStore(store),
+    );
+
+    act(() => {
+      result.current.createNewScenario();
+    });
+    await writeQueue.whenIdle();
+    registerBranchingRules(nullBranchingRules);
+
+    expect(recordedActiveDemandAdjustments.get("scenario-new")).toEqual(
+      MAX_DAY.id,
+    );
+    expect(demandAdjustmentsOf(store, "scenario-new")).toEqual(withMaxDay);
+  });
+
+  describe("converting a scenario's multiplier", () => {
+    afterEach(() => {
+      stubFeatureOff("FLAG_DEMAND_SCALING");
+    });
+
+    const labelsOf = (demandAdjustments: DemandAdjustments | undefined) =>
+      demandAdjustments?.adjustments.map(({ label }) => label);
+
+    const reopenWithScenarioMultiplier = async (
+      mainMultiplier: number,
+      scenarioMultiplier: number,
+    ) => {
+      const recording = aRecordingStore();
+      registerBranchStore(recording.store);
+      const store = await aSavedProject();
+      setDemandMultiplier(store, mainMultiplier);
+      switchToScenario(store);
+      setDemandMultiplier(store, scenarioMultiplier);
+      await writeQueue.whenIdle();
+      stubFeatureOn("FLAG_DEMAND_SCALING");
+
+      await reopen(store);
+      return { store, recording };
+    };
+
+    it("gives a scenario with its own multiplier only that multiplier", async () => {
+      const { store, recording } = await reopenWithScenarioMultiplier(0.9, 0.8);
+
+      const scenario = demandAdjustmentsOf(store, "scenario-1")!;
+      expect(labelsOf(scenario)).toEqual(["×0.8"]);
+      expect(scenario.activeId).toEqual(scenario.adjustments[0].id);
+      expect(labelsOf(demandAdjustmentsOf(store, "main"))).toEqual(["×0.9"]);
+      expect(recording.recordedDemandAdjustments.has("scenario-1")).toBe(true);
+      expect(
+        store.get(branchStateAtom).get("scenario-1")!.simulationSettings
+          .globalDemandMultiplier,
+      ).toEqual(1);
+      expect(
+        db.buildSimulationSettingsData(
+          recording.recordedSettings.get("scenario-1")!,
+          defaultSimulationSettings,
+        ).globalDemandMultiplier,
+      ).toEqual(1);
+    });
+
+    it("adds the multiplier to a scenario's own adjustments", async () => {
+      const recording = aRecordingStore();
+      registerBranchStore(recording.store);
+      const store = await aSavedProject();
+      switchToScenario(store);
+      setDemandAdjustments(store, withMaxDay);
+      setDemandMultiplier(store, 0.8);
+      await writeQueue.whenIdle();
+      stubFeatureOn("FLAG_DEMAND_SCALING");
+
+      await reopen(store);
+
+      const scenario = demandAdjustmentsOf(store, "scenario-1")!;
+      expect(labelsOf(scenario)).toEqual(["Max day", "×0.8"]);
+      expect(scenario.activeId).toEqual(scenario.adjustments[1].id);
+    });
+
+    it("gives a scenario without a multiplier no adjustments", async () => {
+      const { store } = await reopenWithScenarioMultiplier(0.9, 1);
+
+      expect(demandAdjustmentsOf(store, "scenario-1")).toEqual({
+        adjustments: [],
+        activeId: BASE_DEMAND_ADJUSTMENT_ID,
+      });
+    });
+
+    it("pins a scenario with main's multiplier to main's active adjustment", async () => {
+      const { store, recording } = await reopenWithScenarioMultiplier(0.9, 0.9);
+
+      const main = demandAdjustmentsOf(store, "main")!;
+      expect(demandAdjustmentsOf(store, "scenario-1")).toEqual(main);
+      expect(recording.recordedDemandAdjustments.has("scenario-1")).toBe(false);
+      expect(
+        recording.recordedActiveDemandAdjustments.get("scenario-1"),
+      ).toEqual(main.activeId);
+    });
+
+    it("asks to save the file once a scenario's multiplier is converted", async () => {
+      const { store } = await reopenWithScenarioMultiplier(1, 0.8);
+
+      const { result } = renderHook(
+        () => useHasUnsavedChanges(),
+        withStore(store),
+      );
+      expect(result.current).toBe(true);
+    });
+
+    it("leaves scenarios alone when the flag is off", async () => {
+      const recording = aRecordingStore();
+      registerBranchStore(recording.store);
+      const store = await aSavedProject();
+      switchToScenario(store);
+      setDemandMultiplier(store, 0.8);
+      await writeQueue.whenIdle();
+
+      await reopen(store);
+
+      expect(demandAdjustmentsOf(store, "scenario-1")).toBeUndefined();
+      expect(recording.recordedDemandAdjustments.size).toBe(0);
+    });
   });
 
   it("reopens with no unsaved changes when scenarios are restored", async () => {

@@ -317,18 +317,24 @@ export const useStartNewProject = () => {
         set: Setter,
         input: ProjectLoadInput,
       ): Promise<boolean> => {
-        const demandAdjustments =
-          input.demandAdjustments ??
-          (isDemandScalingOn
+        const multiplierDemandAdjustments =
+          isDemandScalingOn && !input.demandAdjustments
             ? demandAdjustmentsFromMultiplier(
                 input.simulationSettings.globalDemandMultiplier,
               )
-            : undefined);
+            : undefined;
+        const project = multiplierDemandAdjustments
+          ? {
+              ...input,
+              simulationSettings: {
+                ...input.simulationSettings,
+                globalDemandMultiplier: 1,
+              },
+              demandAdjustments: multiplierDemandAdjustments,
+            }
+          : input;
         const started = await withDatabaseBusy(async () => {
-          await replaceProject(set, defaultPanelsFor(), {
-            ...input,
-            demandAdjustments,
-          });
+          await replaceProject(set, defaultPanelsFor(), project);
           return true;
         });
 

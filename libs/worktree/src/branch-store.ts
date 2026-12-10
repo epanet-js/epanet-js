@@ -10,6 +10,8 @@ export type StoredBranches = {
 export type StoredBranch = {
   delta: ChangeSet;
   simulationSettings: string | null;
+  demandAdjustments: string | null;
+  activeDemandAdjustmentId: string | null;
 };
 
 export interface BranchStore {
@@ -25,6 +27,8 @@ export interface BranchStore {
     direction: Direction,
   ): Promise<void>;
   recordSimulationSettings(branchId: string, data: string): Promise<void>;
+  recordDemandAdjustments(branchId: string, data: string): Promise<void>;
+  recordActiveDemandAdjustmentId(branchId: string, id: string): Promise<void>;
   exportBranch(
     branchId: string,
     projectSettings: string,
@@ -42,6 +46,8 @@ export const nullBranchStore: BranchStore = {
   deleteBranch: () => Promise.resolve(),
   recordChange: () => Promise.resolve(),
   recordSimulationSettings: () => Promise.resolve(),
+  recordDemandAdjustments: () => Promise.resolve(),
+  recordActiveDemandAdjustmentId: () => Promise.resolve(),
   exportBranch: (branchId) =>
     Promise.reject(new Error(`No stored branch ${branchId}`)),
 };

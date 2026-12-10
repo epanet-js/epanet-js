@@ -147,6 +147,22 @@ describe("opening a project with demand adjustments", () => {
     );
   });
 
+  it("resets the multiplier once it is an adjustment", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+    const file = await aSavedFileWithMultiplier(0.9);
+    const store = setInitialState({});
+
+    await open(store, file);
+
+    expect(
+      store.get(branchStateAtom).get("main")!.simulationSettings
+        .globalDemandMultiplier,
+    ).toEqual(1);
+    expect(
+      (await db.fetchProject()).simulationSettings.globalDemandMultiplier,
+    ).toEqual(1);
+  });
+
   it("asks to save the file once the multiplier is stored as an adjustment", async () => {
     stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithMultiplier(0.9);

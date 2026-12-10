@@ -1,5 +1,6 @@
 export {
   buildSimulationSettingsData,
+  buildDemandAdjustments,
   serializeDemandAdjustments,
   serializeProjectSettings,
   serializeSimulationSettings,

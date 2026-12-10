@@ -1,7 +1,7 @@
 import { useSetAtom } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { useCallback } from "react";
-import type { Worktree } from "@epanet-js/worktree";
+import type { Branch, Worktree } from "@epanet-js/worktree";
 import { useInitializeBranch } from "src/hooks/persistence/use-initialize-branch";
 import { useSwitchBranch } from "src/hooks/persistence/use-switch-branch";
 import { useDeleteBranch } from "src/hooks/persistence/use-delete-branch";
@@ -15,7 +15,12 @@ import { getBranchingRules, getBranchStore } from "src/lib/branching";
 import { writeQueue } from "src/lib/persistence/write-queue";
 import { useWriteFailureHandler } from "src/hooks/persistence/use-write-failure-handler";
 import { branchSwitchInFlightAtom, worktreeAtom } from "src/state/scenarios";
-import { branchStateAtom, isBranchLoaded } from "src/state/branch-state";
+import {
+  type BranchState,
+  type UnloadedBranchState,
+  branchStateAtom,
+  isBranchLoaded,
+} from "src/state/branch-state";
 import { dialogAtom } from "src/state/dialog";
 import { modeAtom, Mode } from "src/state/mode";
 
@@ -29,6 +34,21 @@ const DRAWING_MODES: Mode[] = [
   Mode.CONNECT_CUSTOMER_POINTS,
   Mode.REDRAW_LINK,
 ];
+
+const storeNewScenario = async (
+  worktree: Worktree,
+  scenario: Branch,
+  main: BranchState | UnloadedBranchState | undefined,
+): Promise<void> => {
+  const branchStore = getBranchStore();
+  await branchStore.createBranch(worktree, scenario);
+  if (main?.demandAdjustments) {
+    await branchStore.recordActiveDemandAdjustmentId(
+      scenario.id,
+      main.demandAdjustments.activeId,
+    );
+  }
+};
 
 export const useScenarioOperations = () => {
   const { initializeBranch } = useInitializeBranch();
@@ -126,8 +146,9 @@ export const useScenarioOperations = () => {
           getBranchingRules().createBranch(worktree);
         if (!scenario) return null;
 
+        const main = get(branchStateAtom).get(worktree.mainId);
         writeQueue.enqueue(
-          () => getBranchStore().createBranch(withScenario, scenario),
+          () => storeNewScenario(withScenario, scenario, main),
           onWriteFailure,
         );
 

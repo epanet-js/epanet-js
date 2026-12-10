@@ -2,12 +2,19 @@ import { useCallback } from "react";
 import { useAtomCallback } from "jotai/utils";
 import type { Getter, Setter } from "jotai";
 import { nanoid } from "nanoid";
-import type { ModelFactories } from "@epanet-js/hydraulic-model";
+import {
+  type DemandAdjustments,
+  type ModelFactories,
+  withActiveDemandAdjustment,
+} from "@epanet-js/hydraulic-model";
 import type { ChangeSet } from "@epanet-js/change-set";
 import { observeIdentifiers } from "src/lib/persistence/observe-identifiers";
 import { copyModel } from "src/hydraulic-model";
 import { applyChangeSet } from "@epanet-js/hydraulic-model-operations";
-import { buildSimulationSettingsData } from "src/lib/db";
+import {
+  buildDemandAdjustments,
+  buildSimulationSettingsData,
+} from "src/lib/db";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
 import { SessionHistory } from "src/lib/persistence/session-history";
 import { settleAppliedModel } from "src/lib/persistence/transaction-helpers";
@@ -56,6 +63,19 @@ const branchFromMain = (
   };
 };
 
+const storedDemandAdjustments = (
+  { demandAdjustments, activeDemandAdjustmentId }: StoredBranch,
+  main: DemandAdjustments | undefined,
+): DemandAdjustments | undefined => {
+  if (demandAdjustments === null && activeDemandAdjustmentId === null) {
+    return main;
+  }
+  return withActiveDemandAdjustment(
+    buildDemandAdjustments(demandAdjustments) ?? main?.adjustments ?? [],
+    activeDemandAdjustmentId ?? main?.activeId ?? null,
+  );
+};
+
 export const buildUnloadedBranchStates = async (
   mainState: BranchState,
   factories: ModelFactories,
@@ -66,10 +86,10 @@ export const buildUnloadedBranchStates = async (
   const branchStates = new Map<string, UnloadedBranchState>();
 
   for (const branchId of worktree.scenarios) {
-    const { delta, simulationSettings } = await trace.measureAsync(
-      `${branchId}:read-branch`,
-      () => loadBranch(branchId),
+    const stored = await trace.measureAsync(`${branchId}:read-branch`, () =>
+      loadBranch(branchId),
     );
+    const { delta, simulationSettings } = stored;
     let version = mainState.version;
     if (delta.size > 0) {
       trace.measure(
@@ -92,6 +112,10 @@ export const buildUnloadedBranchStates = async (
               defaultSimulationSettings,
             )
           : mainState.simulationSettings,
+      demandAdjustments: storedDemandAdjustments(
+        stored,
+        mainState.demandAdjustments,
+      ),
     });
   }
 

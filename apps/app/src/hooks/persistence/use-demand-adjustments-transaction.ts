@@ -18,6 +18,7 @@ import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
 import { dialogAtom } from "src/state/dialog";
 import { projectDataVersionAtom } from "src/state/project-revision";
 import { worktreeAtom } from "src/state/scenarios";
+import { getBranchStore } from "src/lib/branching";
 import { useWriteFailureHandler } from "src/hooks/persistence/use-write-failure-handler";
 
 export const useDemandAdjustmentsTransaction = () => {
@@ -52,18 +53,32 @@ export const useDemandAdjustmentsTransaction = () => {
         set(projectDataVersionAtom, nanoid());
 
         const worktree = get(worktreeAtom);
-        if (worktree.activeBranchId !== worktree.mainId) return true;
+        const branchId = worktree.activeBranchId;
+        const isMain = branchId === worktree.mainId;
 
         if (data !== undefined) {
           const definitions = data;
           writeQueue.enqueue(
-            () => setDemandAdjustments(definitions),
+            () =>
+              isMain
+                ? setDemandAdjustments(definitions)
+                : getBranchStore().recordDemandAdjustments(
+                    branchId,
+                    definitions,
+                  ),
             onWriteFailure,
           );
         }
         if (activeChanged) {
+          const activeId = next.activeId;
           writeQueue.enqueue(
-            () => setActiveDemandAdjustmentId(next.activeId),
+            () =>
+              isMain
+                ? setActiveDemandAdjustmentId(activeId)
+                : getBranchStore().recordActiveDemandAdjustmentId(
+                    branchId,
+                    activeId,
+                  ),
             onWriteFailure,
           );
         }

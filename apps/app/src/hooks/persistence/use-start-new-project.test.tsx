@@ -226,6 +226,16 @@ describe("useStartNewProject", () => {
     expect((await fetchProject()).demandAdjustments).toEqual(demandAdjustments);
   });
 
+  it("resets the multiplier once it is an adjustment", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+
+    await startWithMultiplier(0.9);
+
+    expect(
+      (await fetchProject()).simulationSettings.globalDemandMultiplier,
+    ).toEqual(1);
+  });
+
   it("stores no demand adjustment for a multiplier of 1", async () => {
     stubFeatureOn("FLAG_DEMAND_SCALING");
 

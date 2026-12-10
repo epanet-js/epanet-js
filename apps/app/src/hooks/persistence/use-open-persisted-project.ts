@@ -19,7 +19,7 @@ import {
   buildUnloadedBranchStates,
   commitStoredBranches,
 } from "./use-initialize-branch";
-import type { Worktree } from "@epanet-js/worktree";
+import type { StoredBranch, Worktree } from "@epanet-js/worktree";
 import type { BranchState, UnloadedBranchState } from "src/state/branch-state";
 import { startTrace, type Trace } from "src/infra/trace";
 import { isTraceProjectOpenOn } from "src/infra/debug-mode";
@@ -27,15 +27,13 @@ import {
   markProjectSavedAtom,
   markProjectUnsavedAtom,
 } from "src/state/project-revision";
-import { handleError } from "src/infra/errors";
-import { opfsUnavailableErrors } from "src/infra/storage";
 import type { FileIntegrity } from "@epanet-js/ejsdb-tag";
 import { applyMapThemeSymbologyAtom } from "src/state/map-themes";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import {
-  type DemandAdjustments,
-  demandAdjustmentsFromMultiplier,
-} from "@epanet-js/hydraulic-model";
+  convertDemandMultipliers,
+  withoutDemandMultiplierConversion,
+} from "./convert-demand-multipliers";
 
 type RestoredBranches = {
   worktree: Worktree;
@@ -45,10 +43,10 @@ type RestoredBranches = {
 const restoreBranches = async (
   loadInput: ProjectLoadInput,
   trace: Trace,
+  loadBranch: (branchId: string) => Promise<StoredBranch>,
 ): Promise<RestoredBranches> => {
-  const branchStore = getBranchStore();
   const storedBranches = await trace.measureAsync("load-scenarios", () =>
-    branchStore.load(),
+    getBranchStore().load(),
   );
   const mainState = trace.measure("build-main-state", () =>
     buildMainBranchState(loadInput),
@@ -59,7 +57,7 @@ const restoreBranches = async (
       mainState,
       loadInput.factories,
       storedBranches,
-      (branchId) => branchStore.loadBranch(branchId),
+      loadBranch,
       trace,
     ),
   };
@@ -93,23 +91,6 @@ export type OpenPersistedProjectResult =
       fileVersion: number;
       appVersion: number;
     };
-
-const storeDemandAdjustments = async (
-  demandAdjustments: DemandAdjustments,
-): Promise<void> => {
-  try {
-    await db.setDemandAdjustments(
-      db.serializeDemandAdjustments(demandAdjustments.adjustments),
-    );
-    await db.setActiveDemandAdjustmentId(demandAdjustments.activeId);
-  } catch (error) {
-    handleError(error, {
-      as: "Open project: storing the multiplier demand adjustment failed",
-      warn: opfsUnavailableErrors,
-      onUnexpected: "capture",
-    });
-  }
-};
 
 export const useOpenPersistedProject = () => {
   const defaultPanelsFor = useDefaultPanels();
@@ -155,22 +136,22 @@ export const useOpenPersistedProject = () => {
           activeMapThemeId,
           hydraulicModel,
           factories,
-          simulationSettings,
+          simulationSettings: storedSimulationSettings,
           demandAdjustments: storedDemandAdjustments,
         } = await trace.measureAsync("fetch-project", () =>
           fetchProject({ onProgress }),
         );
-        const multiplierDemandAdjustments =
-          storedDemandAdjustments === undefined && isDemandScalingOn
-            ? demandAdjustmentsFromMultiplier(
-                simulationSettings.globalDemandMultiplier,
-              )
-            : undefined;
-        if (multiplierDemandAdjustments) {
-          await storeDemandAdjustments(multiplierDemandAdjustments);
-        }
-        const demandAdjustments =
-          storedDemandAdjustments ?? multiplierDemandAdjustments;
+        const storedProject = {
+          simulationSettings: storedSimulationSettings,
+          demandAdjustments: storedDemandAdjustments,
+        };
+        const demandMultiplierConversion = isDemandScalingOn
+          ? await trace.measureAsync("convert-demand-multipliers", () =>
+              convertDemandMultipliers(storedProject),
+            )
+          : withoutDemandMultiplierConversion(storedProject);
+        const { simulationSettings, demandAdjustments } =
+          demandMultiplierConversion;
         onProgress?.("reading-scenarios");
 
         const loadInput: ProjectLoadInput = {
@@ -190,7 +171,11 @@ export const useOpenPersistedProject = () => {
 
         let restored: RestoredBranches;
         try {
-          restored = await restoreBranches(loadInput, trace);
+          restored = await restoreBranches(
+            loadInput,
+            trace,
+            demandMultiplierConversion.loadBranch,
+          );
         } catch (error) {
           trace.end();
           captureError(error as Error);
@@ -217,7 +202,9 @@ export const useOpenPersistedProject = () => {
           mapThemes.find((theme) => theme.id === activeMapThemeId) ?? null,
         );
         set(markProjectSavedAtom);
-        if (multiplierDemandAdjustments) set(markProjectUnsavedAtom);
+        if (demandMultiplierConversion.hasConverted()) {
+          set(markProjectUnsavedAtom);
+        }
         trace.end();
         return {
           status: "ok",

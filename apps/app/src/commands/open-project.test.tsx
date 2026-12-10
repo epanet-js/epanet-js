@@ -92,7 +92,12 @@ describe("openProjectFile", () => {
           },
         }),
       loadBranch: () =>
-        Promise.resolve({ delta: ChangeSet.empty(), simulationSettings: null }),
+        Promise.resolve({
+          delta: ChangeSet.empty(),
+          simulationSettings: null,
+          demandAdjustments: null,
+          activeDemandAdjustmentId: null,
+        }),
     });
     const hydraulicModel = HydraulicModelBuilder.with().aJunction(1).build();
     await seedDb(hydraulicModel);
