@@ -42,6 +42,7 @@ declare module "@tanstack/react-table" {
     onClipboardCopy?: (info: ClipboardCopyInfo) => void;
     onClipboardPaste?: (info: ClipboardPasteInfo) => void;
     onCopyPermissionDenied?: () => void;
+    onCopyFocusLost?: () => void;
     onPastePermissionDenied?: () => void;
     onPasteUnsupported?: () => void;
     onDataChange?: (data: TData[]) => void | Promise<void>;
@@ -312,6 +313,11 @@ export const ClipboardFeature: TableFeature = {
       try {
         await writeSelectionToClipboard(includeHeaders);
       } catch (error) {
+        if (errorName(error) === "NotAllowedError" && !document.hasFocus()) {
+          captureWarning("Data grid: clipboard write after focus lost", error);
+          table.options.onCopyFocusLost?.();
+          return;
+        }
         if (errorName(error) === "NotAllowedError") {
           captureWarning("Data grid: clipboard write denied", error);
           table.options.onCopyPermissionDenied?.();

@@ -181,7 +181,15 @@ export const DataGrid = forwardRef(function DataGrid<
         variant: "warning",
         size: "md",
         title: translate("clipboardPermissionDeniedTitle"),
-        description: translate("clipboardPermissionDenied"),
+        description: translate("clipboardCopyFailed"),
+        Icon: WarningIcon,
+      }),
+    onCopyFocusLost: () =>
+      notify({
+        variant: "warning",
+        size: "md",
+        title: translate("clipboardPermissionDeniedTitle"),
+        description: translate("clipboardCopyFocusLost"),
         Icon: WarningIcon,
       }),
     onPastePermissionDenied: () =>

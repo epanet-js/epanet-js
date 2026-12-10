@@ -841,6 +841,8 @@
   "clipboardPermissionDeniedTitle": "Could not copy to clipboard",
   "clipboardPasteDeniedTitle": "Could not paste from clipboard",
   "clipboardPermissionDenied": "Clipboard access is blocked. Enable it in your browser's site settings, then try again.",
+  "clipboardCopyFailed": "The browser didn't allow the copy. Try again.",
+  "clipboardCopyFocusLost": "You switched away from the app before the copy finished, so the browser didn't allow it. Copy again and stay on this tab until it completes.",
   "clipboardPasteUnsupported": "This browser doesn't let the app read the clipboard. Press Ctrl+V (⌘V on Mac) to paste instead.",
   "savePermissionDenied": "Permission to write the file was denied. The project was not saved.",
   "onlyOneInp": "Multiple INPs",

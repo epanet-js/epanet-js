@@ -36,6 +36,8 @@ type TableOptions = {
   onClipboardCopy?: (info: unknown) => void;
   onClipboardPaste?: (info: unknown) => void;
   onPasteUnsupported?: () => void;
+  onCopyFocusLost?: () => void;
+  onCopyPermissionDenied?: () => void;
   sortable?: boolean;
   maxClipboardRows?: number;
 };
@@ -66,6 +68,8 @@ const useClipboardTable = (options: TableOptions) =>
     onClipboardCopy: options.onClipboardCopy as never,
     onClipboardPaste: options.onClipboardPaste as never,
     onPasteUnsupported: options.onPasteUnsupported,
+    onCopyFocusLost: options.onCopyFocusLost,
+    onCopyPermissionDenied: options.onCopyPermissionDenied,
     maxClipboardRows: options.maxClipboardRows,
   });
 
@@ -114,6 +118,54 @@ describe("ClipboardFeature", () => {
       });
 
       expect(clip.writeText).toHaveBeenCalledWith("Alice");
+    });
+
+    describe("when the browser refuses the write", () => {
+      const rejectWrites = () => {
+        Object.assign(navigator, {
+          clipboard: {
+            writeText: vi.fn(() =>
+              Promise.reject(new DOMException("refused", "NotAllowedError")),
+            ),
+          },
+        });
+      };
+
+      const copyWithFocus = async (hasFocus: boolean) => {
+        rejectWrites();
+        const focusSpy = vi
+          .spyOn(document, "hasFocus")
+          .mockReturnValue(hasFocus);
+        const onCopyFocusLost = vi.fn();
+        const onCopyPermissionDenied = vi.fn();
+        const data: TestRow[] = [{ id: "1", name: "Alice", value: "100" }];
+        const { result } = renderHook(() =>
+          useClipboardTable({ data, onCopyFocusLost, onCopyPermissionDenied }),
+        );
+        act(() => result.current.selectRange(single(1, 0)));
+
+        await act(async () => {
+          await result.current.copySelection();
+        });
+        focusSpy.mockRestore();
+        return { onCopyFocusLost, onCopyPermissionDenied };
+      };
+
+      it("reports a lost focus when the document is no longer focused", async () => {
+        const { onCopyFocusLost, onCopyPermissionDenied } =
+          await copyWithFocus(false);
+
+        expect(onCopyFocusLost).toHaveBeenCalledOnce();
+        expect(onCopyPermissionDenied).not.toHaveBeenCalled();
+      });
+
+      it("reports a denied write when the document is still focused", async () => {
+        const { onCopyFocusLost, onCopyPermissionDenied } =
+          await copyWithFocus(true);
+
+        expect(onCopyPermissionDenied).toHaveBeenCalledOnce();
+        expect(onCopyFocusLost).not.toHaveBeenCalled();
+      });
     });
 
     it("writes a tab-separated row for a multi-column selection", async () => {
