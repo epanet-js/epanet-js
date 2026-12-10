@@ -468,7 +468,7 @@ export const DataGrid = forwardRef(function DataGrid<
       e.preventDefault();
       // A big selection builds a large clipboard payload across frames, so show
       // the busy overlay through it (instant for small tables).
-      busyApi.runBusyAsync(() => table.copySelection());
+      busyApi.trackBusy(table.copySelection());
     },
     [table, busyApi],
   );

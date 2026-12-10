@@ -2256,6 +2256,37 @@ describe("DataGrid", () => {
     });
   });
 
+  describe("copy", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("starts the clipboard write while the copy event is being handled", async () => {
+      const user = setupUser();
+      vi.stubGlobal("ClipboardItem", class {});
+      const write = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", {
+        value: { write, writeText: vi.fn() },
+        configurable: true,
+        writable: true,
+      });
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={vi.fn()}
+          createRow={createRow}
+        />,
+      );
+
+      await user.click(screen.getByDisplayValue("10.5"));
+      fireEvent.copy(screen.getByRole("grid"));
+
+      expect(write).toHaveBeenCalledOnce();
+    });
+  });
+
   describe("copy while editing a cell", () => {
     it("leaves the copy to the browser so the editor's text selection is copied", async () => {
       const user = setupUser();

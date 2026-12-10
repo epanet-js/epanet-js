@@ -168,6 +168,48 @@ describe("ClipboardFeature", () => {
       });
     });
 
+    describe("when the browser can write clipboard items", () => {
+      const stubClipboardItems = () => {
+        const items: Record<string, Promise<Blob>>[] = [];
+        vi.stubGlobal(
+          "ClipboardItem",
+          class {
+            constructor(data: Record<string, Promise<Blob>>) {
+              items.push(data);
+            }
+          },
+        );
+        const write = vi.fn(() => Promise.resolve());
+        const writeText = vi.fn(() => Promise.resolve());
+        Object.assign(navigator, { clipboard: { write, writeText } });
+        return { items, write, writeText };
+      };
+
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it("starts the write before the copied text is built", async () => {
+        const { items, write, writeText } = stubClipboardItems();
+        const data: TestRow[] = [{ id: "1", name: "Alice", value: "100" }];
+        const { result } = renderHook(() => useClipboardTable({ data }));
+        act(() => result.current.selectRange(single(1, 0)));
+
+        let copied: Promise<void> = Promise.resolve();
+        act(() => {
+          copied = result.current.copySelection();
+        });
+
+        expect(write).toHaveBeenCalledOnce();
+        await act(async () => {
+          await copied;
+        });
+        const blob = await items[0]["text/plain"];
+        expect(await blob.text()).toBe("Alice");
+        expect(writeText).not.toHaveBeenCalled();
+      });
+    });
+
     it("writes a tab-separated row for a multi-column selection", async () => {
       const clip = stubClipboard();
       const data: TestRow[] = [{ id: "1", name: "Alice", value: "100" }];

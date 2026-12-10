@@ -33,9 +33,15 @@ export function useGridBusyState(): GridBusyState {
     });
   }, []);
 
+  const trackBusy = useCallback((operation: Promise<void>) => {
+    setIsManualBusy(true);
+    const clearBusy = () => setIsManualBusy(false);
+    void operation.then(clearBusy, clearBusy);
+  }, []);
+
   const busyApi = useMemo<GridBusyApi>(
-    () => ({ runBusy, runBusyAsync }),
-    [runBusy, runBusyAsync],
+    () => ({ runBusy, runBusyAsync, trackBusy }),
+    [runBusy, runBusyAsync, trackBusy],
   );
 
   return { isBusy, busyApi };

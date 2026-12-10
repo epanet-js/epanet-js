@@ -34,13 +34,13 @@ export function CellContextMenuContent<TData extends Record<string, unknown>>({
   colIndex,
 }: CellContextMenuContentProps<TData>) {
   const translate = useTranslate();
-  const { runBusyAsync } = useGridBusy();
+  const { runBusyAsync, trackBusy } = useGridBusy();
   const selection = table.getSelection();
   if (!selection) return null;
   const sortedRows = orderedOriginals(table);
 
   const runCopy = () => {
-    runBusyAsync(() => table.copySelection());
+    trackBusy(table.copySelection());
   };
 
   const runPaste = () => {

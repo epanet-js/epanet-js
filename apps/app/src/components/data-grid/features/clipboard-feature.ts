@@ -6,7 +6,7 @@ import type {
 } from "@tanstack/react-table";
 import { defaultPatchRow, type PatchRowFn } from "../utils/patch-row";
 import type { GridSelection } from "../types";
-import { createTimeSlicer } from "src/infra/yield-to-main";
+import { createTimeSlicer, waitForPaint } from "src/infra/yield-to-main";
 import { enrichError, errorName } from "src/infra/errors";
 import { captureError, captureWarning } from "src/infra/error-tracking";
 
@@ -190,6 +190,24 @@ const collectRowPatches = <TData extends RowData>(
   return patches;
 };
 
+const canWriteDeferredClipboard = (): boolean =>
+  typeof ClipboardItem === "function" &&
+  typeof navigator.clipboard?.write === "function";
+
+const writeTextToClipboard = (text: Promise<string>): Promise<void> => {
+  if (!canWriteDeferredClipboard()) {
+    return text.then((value) => navigator.clipboard.writeText(value));
+  }
+  const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+  return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+};
+
+const settledError = (promise: Promise<unknown>): Promise<unknown> =>
+  promise.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
 export const ClipboardFeature: TableFeature = {
   createTable: <TData extends RowData>(table: Table<TData>): void => {
     const getData = (): TData[] => table.options.data;
@@ -200,9 +218,11 @@ export const ClipboardFeature: TableFeature = {
       bodyLength: number;
     } | null = null;
 
-    const writeSelectionToClipboard = async (includeHeaders: boolean) => {
-      const selection = table.getSelection?.();
-      if (!selection) return;
+    const buildSelectionText = async (
+      selection: GridSelection,
+      includeHeaders: boolean,
+    ): Promise<string> => {
+      await waitForPaint();
 
       // When re-copying the same selection with headers and clipboard read is
       // already granted, prepend headers to the clipboard body instead of
@@ -218,10 +238,7 @@ export const ClipboardFeature: TableFeature = {
         try {
           const body = await navigator.clipboard.readText();
           if (body.length === cached.bodyLength) {
-            await navigator.clipboard.writeText(
-              `${cached.headerLine}\n${body}`,
-            );
-            return;
+            return `${cached.headerLine}\n${body}`;
           }
         } catch {
           // Read failed unexpectedly — fall through to rebuild.
@@ -271,9 +288,7 @@ export const ClipboardFeature: TableFeature = {
       lastHeaderlessCopy = includeHeaders
         ? null
         : { selection, headerLine, bodyLength: dataText.length };
-      await navigator.clipboard.writeText(
-        includeHeaders ? `${headerLine}\n${dataText}` : dataText,
-      );
+      return includeHeaders ? `${headerLine}\n${dataText}` : dataText;
     };
 
     const resolveIncludeHeaders = (explicit: boolean | undefined): boolean => {
@@ -309,10 +324,18 @@ export const ClipboardFeature: TableFeature = {
       const selection = table.getSelection?.();
       if (!selection) return;
       const includeHeaders = resolveIncludeHeaders(options?.includeHeaders);
+      const text = buildSelectionText(selection, includeHeaders);
 
       try {
-        await writeSelectionToClipboard(includeHeaders);
+        await writeTextToClipboard(text);
       } catch (error) {
+        const buildError = await settledError(text);
+        if (buildError !== undefined) {
+          captureError(
+            enrichError("Data grid: clipboard write failed", buildError),
+          );
+          return;
+        }
         if (errorName(error) === "NotAllowedError" && !document.hasFocus()) {
           captureWarning("Data grid: clipboard write after focus lost", error);
           table.options.onCopyFocusLost?.();

@@ -38,7 +38,7 @@ The selection is stored as **visual** positions. Anything that reports it outsid
 A loop over the whole dataset (building a paste, building edit moments, serializing a copy) blocks the main thread for its full run. Slice it:
 
 - Wrap the loop with `createTimeSlicer()` from `src/infra/yield-to-main.ts` and `await` the returned guard once per iteration — it yields roughly every frame (50ms budget) so the tab stays responsive and overlays keep painting. The paste/copy loops and both data-table panels' `onChange` use this.
-- Make the operation `async` and show the busy overlay through it: `useGridBusyState()` exposes `runBusyAsync` (paint busy → run blocking/async work → clear) for handler-heavy ops (copy/paste), and `runBusy` (a React transition) for render-heavy ops (sort). Route all copy/paste entry points through it for a consistent indicator. `onDataChange` may return a `Promise` so the grid awaits a sliced commit.
+- Make the operation `async` and show the busy overlay through it: `useGridBusyState()` exposes `runBusyAsync` (paint busy → run blocking/async work → clear) for paste, `trackBusy` (busy now → clear when the promise settles) for copy, and `runBusy` (a React transition) for render-heavy ops (sort). Route all copy/paste entry points through them for a consistent indicator. Copy must not be deferred: the clipboard write has to start inside the user's gesture, so `copySelection` starts it immediately and waits for paint itself — putting copy behind `runBusyAsync` makes Safari refuse the write. `onDataChange` may return a `Promise` so the grid awaits a sliced commit.
 
 ### Avoid accidental O(n²) and per-element re-work
 
@@ -79,7 +79,7 @@ Anything backed by a feature method is **read from `table`** at the consumer (`t
 
 ### Don't wrap stable `table` methods just to forward them
 
-Feature methods (`table.startEditing`, `table.clearSelection`, …) are stable references — pass them directly, including in `useImperativeHandle` and context-menu actions. Wrap only to add behaviour: copy/paste are wrapped on purpose so they run through `runBusyAsync`.
+Feature methods (`table.startEditing`, `table.clearSelection`, …) are stable references — pass them directly, including in `useImperativeHandle` and context-menu actions. Wrap only to add behaviour: copy/paste are wrapped on purpose so they run through the busy overlay (`trackBusy` for copy, `runBusyAsync` for paste).
 
 ### Context-menu actions config
 
