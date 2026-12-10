@@ -1,16 +1,13 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import {
-  CONSTANT_PATTERN,
   type DemandAdjustment,
   type DemandDistribution,
   type DemandPatternKey,
   type PatternAverages,
-  type Patterns,
   adjustedAverageDemand,
+  demandAdjustmentDefaultFactor,
   factorForAverageDemand,
-  ownPatternFactor,
-  patternFactor,
   totalAdjustedAverageDemand,
   totalBaseDemand,
   weightedPatternFactor,
@@ -18,53 +15,62 @@ import {
   withPatternFactor,
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
+import {
+  DataGrid,
+  type DataGridRef,
+  type ExtraRow,
+  type GridColumn,
+  type RowAction,
+  floatColumn,
+  textColumn,
+} from "src/components/data-grid";
 import { NumericField } from "src/components/form/numeric-field";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
+import { CloseIcon } from "src/icons";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
+import { AddPatternRuleButton } from "./add-pattern-rule-button";
+import {
+  type AdjustmentRow,
+  applyRowEdits,
+  buildAdjustmentRows,
+  constantLastSortingFn,
+  fixedWidth,
+  patternLabel,
+  ruleKeys,
+  sortPatternKeys,
+  unadjustedKeys,
+} from "./adjustment-rows";
 
 const DECIMALS = 3;
 
-type PatternRow = { key: DemandPatternKey; label: string; base: number };
-
-const buildPatternRows = (
-  distribution: DemandDistribution,
-  patterns: Patterns,
-  constantLabel: string,
-): PatternRow[] => {
-  const rows: PatternRow[] = [];
-  for (const [key, base] of distribution) {
-    if (key === CONSTANT_PATTERN) continue;
-    const label = patterns.get(key)?.label ?? String(key);
-    rows.push({ key, label, base });
-  }
-  rows.sort((a, b) => a.label.localeCompare(b.label));
-  const constantBase = distribution.get(CONSTANT_PATTERN);
-  if (constantBase !== undefined) {
-    rows.push({
-      key: CONSTANT_PATTERN,
-      label: constantLabel,
-      base: constantBase,
-    });
-  }
-  return rows;
-};
+const placeholderRow = (): AdjustmentRow => ({
+  key: -1,
+  label: "",
+  base: 0,
+  factor: null,
+  average: null,
+});
 
 type DemandAdjustmentEditorProps = {
   distribution: DemandDistribution;
   averages: PatternAverages;
   adjustment: DemandAdjustment;
+  rowKeys: DemandPatternKey[] | undefined;
   readOnly: boolean;
   onChange: (adjustment: DemandAdjustment) => void;
+  onRowKeysChange: (keys: DemandPatternKey[]) => void;
 };
 
 export const DemandAdjustmentEditor = ({
   distribution,
   averages,
   adjustment,
+  rowKeys: storedRowKeys,
   readOnly,
   onChange,
+  onRowKeysChange,
 }: DemandAdjustmentEditorProps) => {
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
@@ -72,146 +78,268 @@ export const DemandAdjustmentEditor = ({
   const { patterns } = useAtomValue(stagingModelDerivedAtom);
   const flowUnit = translateUnit(projectSettings.units.flow);
   const constantLabel = translate("constant");
+  const gridRef = useRef<DataGridRef>(null);
+  const [focusNewRow, setFocusNewRow] = useState(false);
+
+  const labelOf = useCallback(
+    (key: DemandPatternKey) => patternLabel(key, patterns, constantLabel),
+    [patterns, constantLabel],
+  );
+
+  const rowKeys = useMemo(
+    () => storedRowKeys ?? sortPatternKeys(ruleKeys(adjustment), labelOf),
+    [storedRowKeys, adjustment, labelOf],
+  );
 
   const rows = useMemo(
-    () => buildPatternRows(distribution, patterns, constantLabel),
-    [distribution, patterns, constantLabel],
+    () => buildAdjustmentRows(rowKeys, adjustment, distribution, labelOf),
+    [rowKeys, adjustment, distribution, labelOf],
   );
 
-  const totalBase = totalBaseDemand(distribution);
-  const totalAverage = totalAdjustedAverageDemand(
-    distribution,
-    adjustment,
-    averages,
+  const otherKeys = useMemo(
+    () => unadjustedKeys(distribution, rowKeys),
+    [distribution, rowKeys],
   );
-  const totalFactor = weightedPatternFactor(distribution, adjustment);
 
-  const format = (value: number) =>
-    localizeDecimal(value, { decimals: DECIMALS });
+  const format = useCallback(
+    (value: number) => localizeDecimal(value, { decimals: DECIMALS }),
+    [],
+  );
 
-  const setPatternFactor = (key: DemandPatternKey, factor?: number) =>
-    onChange(withPatternFactor(adjustment, key, factor));
+  const changeAdjustment = useCallback(
+    (next: DemandAdjustment, keys: DemandPatternKey[] = rowKeys) => {
+      onChange(next);
+      if (storedRowKeys === undefined || keys !== rowKeys)
+        onRowKeysChange(keys);
+    },
+    [onChange, onRowKeysChange, rowKeys, storedRowKeys],
+  );
 
-  const headerCell =
-    "px-3 py-2 text-left text-size-small font-medium text-subtle";
-  const numericHeaderCell = `${headerCell} text-right w-32`;
-  const cell = "px-3 py-1 text-size-base";
-  const numericCell = `${cell} text-right tabular-nums`;
-  const inputStyle = { padding: "sm", textSize: "sm" } as const;
+  const removeRows = useCallback(
+    (keys: DemandPatternKey[]) => {
+      const removed = new Set(keys);
+      const next = keys.reduce(
+        (result, key) => withPatternFactor(result, key, undefined),
+        adjustment,
+      );
+      changeAdjustment(
+        next,
+        rowKeys.filter((key) => !removed.has(key)),
+      );
+    },
+    [adjustment, changeAdjustment, rowKeys],
+  );
+
+  const addRow = useCallback(
+    (key: DemandPatternKey) => {
+      changeAdjustment(adjustment, [...rowKeys, key]);
+      setFocusNewRow(true);
+    },
+    [adjustment, changeAdjustment, rowKeys],
+  );
+
+  useEffect(
+    function focusAddedRow() {
+      if (!focusNewRow) return;
+      setFocusNewRow(false);
+      gridRef.current?.focusRow(rows.length - 1);
+    },
+    [focusNewRow, rows.length],
+  );
+
+  const handleRowsChange = useCallback(
+    (next: AdjustmentRow[]) =>
+      changeAdjustment(applyRowEdits(adjustment, rows, next, averages)),
+    [adjustment, rows, averages, changeAdjustment],
+  );
+
+  const fallbackFactor = demandAdjustmentDefaultFactor(adjustment);
+
+  const columns: GridColumn<AdjustmentRow>[] = useMemo(
+    () => [
+      textColumn("label", {
+        header: translate("demandAdjustments.patternColumn"),
+        size: 136,
+        isReadOnly: true,
+      }),
+      fixedWidth(
+        floatColumn("base", {
+          header: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
+          size: 128,
+          isReadOnly: true,
+          decimals: DECIMALS,
+        }),
+      ),
+      fixedWidth(
+        floatColumn("factor", {
+          header: translate("demandAdjustments.factorColumn"),
+          size: 96,
+          emptyValue: null,
+          decimals: DECIMALS,
+          defaultValue: fallbackFactor,
+          isReadOnly: readOnly,
+          validate: (value) => value >= 0,
+        }),
+      ),
+      fixedWidth(
+        floatColumn("average", {
+          header: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
+          size: 128,
+          emptyValue: null,
+          decimals: DECIMALS,
+          isReadOnly: readOnly,
+          defaultValue: (rowIndex) =>
+            adjustedAverageDemand(
+              rows[rowIndex].base,
+              adjustment,
+              rows[rowIndex].key,
+              averages,
+            ),
+          validate: (value, rowIndex) =>
+            factorForAverageDemand(
+              value,
+              rows[rowIndex].base,
+              rows[rowIndex].key,
+              averages,
+            ) !== undefined,
+        }),
+      ),
+    ],
+    [translate, flowUnit, fallbackFactor, readOnly, rows, adjustment, averages],
+  );
+
+  const sortableColumns = useMemo(() => {
+    const sortingFn = constantLastSortingFn(rows);
+    return columns.map((column) => ({ ...column, sortingFn }));
+  }, [columns, rows]);
+
+  const rowActions: RowAction[] = useMemo(
+    () => [
+      {
+        label: translate("demandAdjustments.removePatternRule"),
+        icon: <CloseIcon size="md" />,
+        showAsButton: true,
+        onSelect: (rowIndex) => removeRows([rows[rowIndex].key]),
+      },
+    ],
+    [translate, removeRows, rows],
+  );
+
+  const headerRows: ExtraRow[] = [
+    {
+      id: "fallback",
+      className: "bg-panel border-t border-base",
+      cells: {
+        label: translate("demandAdjustments.fallbackFactor"),
+        factor: {
+          fill: (
+            <NumericField
+              label={translate("demandAdjustments.fallbackFactor")}
+              displayValue={
+                adjustment.defaultFactor === undefined
+                  ? ""
+                  : format(adjustment.defaultFactor)
+              }
+              placeholder={format(1)}
+              disabled={readOnly}
+              styleOptions={{ padding: "sm", textSize: "sm" }}
+              validate={(value) => value >= 0}
+              onChangeValue={(value, isEmpty) =>
+                changeAdjustment(
+                  withDefaultFactor(adjustment, isEmpty ? undefined : value),
+                )
+              }
+            />
+          ),
+        },
+      },
+    },
+  ];
+
+  const otherBase = otherKeys.reduce<number>(
+    (total, key) => total + (distribution.get(key) ?? 0),
+    0,
+  );
+  const footerRows: ExtraRow[] = [
+    {
+      id: "other",
+      className: "bg-panel text-subtle border-t border-base",
+      cells: {
+        label: (
+          <>
+            <span className="min-w-0 truncate text-default">
+              {translate(
+                rowKeys.length
+                  ? "demandAdjustments.otherPatterns"
+                  : "demandAdjustments.allPatterns",
+              )}
+            </span>
+            <span className="shrink-0">&nbsp;({otherKeys.length})</span>
+          </>
+        ),
+        base: format(otherBase),
+        factor: `×${format(weightedPatternFactor(distribution, adjustment, otherKeys))}`,
+        average: format(
+          totalAdjustedAverageDemand(
+            distribution,
+            adjustment,
+            averages,
+            otherKeys,
+          ),
+        ),
+      },
+    },
+    {
+      id: "total",
+      className: "bg-base font-semibold border-t border-base",
+      cells: {
+        label: translate("demandAdjustments.total"),
+        base: format(totalBaseDemand(distribution)),
+        factor: `×${format(weightedPatternFactor(distribution, adjustment))}`,
+        average: format(
+          totalAdjustedAverageDemand(distribution, adjustment, averages),
+        ),
+      },
+    },
+  ];
+
+  const scrollFooter = readOnly ? undefined : (
+    <AddPatternRuleButton
+      label={translate("demandAdjustments.addPatternRule")}
+      searchPlaceholder={translate("demandAdjustments.searchPatterns")}
+      options={otherKeys.map((key) => ({
+        value: key,
+        label: labelOf(key),
+        description: `${format(
+          adjustedAverageDemand(
+            distribution.get(key) ?? 0,
+            adjustment,
+            key,
+            averages,
+          ),
+        )} ${flowUnit}`,
+      }))}
+      onSelect={addRow}
+    />
+  );
 
   return (
-    <div className="bg-base border rounded-base overflow-auto">
-      <table className="w-full">
-        <thead className="bg-panel">
-          <tr className="border-b">
-            <th className={headerCell}>
-              {translate("demandAdjustments.patternColumn")}
-            </th>
-            <th className={numericHeaderCell}>
-              {translate("demandAdjustments.baseColumn")} ({flowUnit})
-            </th>
-            <th className={numericHeaderCell}>
-              {translate("demandAdjustments.factorColumn")}
-            </th>
-            <th className={numericHeaderCell}>
-              {translate("demandAdjustments.averageDemandColumn")} ({flowUnit})
-            </th>
-          </tr>
-          <tr className="border-b">
-            <td className={`${cell} whitespace-nowrap`}>
-              {translate("demandAdjustments.fallbackFactor")}
-            </td>
-            <td />
-            <td className={numericCell}>
-              <NumericField
-                label={translate("demandAdjustments.fallbackFactor")}
-                displayValue={
-                  adjustment.defaultFactor === undefined
-                    ? ""
-                    : format(adjustment.defaultFactor)
-                }
-                placeholder={format(1)}
-                disabled={readOnly}
-                styleOptions={inputStyle}
-                onChangeValue={(value, isEmpty) =>
-                  onChange(
-                    withDefaultFactor(adjustment, isEmpty ? undefined : value),
-                  )
-                }
-              />
-            </td>
-            <td />
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {rows.length === 0 && (
-            <tr>
-              <td
-                colSpan={4}
-                className={`${cell} py-4 text-center text-subtle`}
-              >
-                {translate("demandAdjustments.noDemands")}
-              </td>
-            </tr>
-          )}
-          {rows.map((row) => {
-            const own = ownPatternFactor(adjustment, row.key);
-            const factor = patternFactor(adjustment, row.key);
-            const average = adjustedAverageDemand(
-              row.base,
-              adjustment,
-              row.key,
-              averages,
-            );
-            const averageFactor = (value: number) =>
-              factorForAverageDemand(value, row.base, row.key, averages);
-            return (
-              <tr key={row.key}>
-                <td className={cell}>{row.label}</td>
-                <td className={numericCell}>{format(row.base)}</td>
-                <td className={numericCell}>
-                  <NumericField
-                    label={`${row.label} ${translate("demandAdjustments.factorColumn")}`}
-                    displayValue={own === undefined ? "" : format(own)}
-                    placeholder={format(factor)}
-                    disabled={readOnly}
-                    styleOptions={inputStyle}
-                    onChangeValue={(value, isEmpty) =>
-                      setPatternFactor(row.key, isEmpty ? undefined : value)
-                    }
-                  />
-                </td>
-                <td className={numericCell}>
-                  <NumericField
-                    label={`${row.label} ${translate("demandAdjustments.averageDemandColumn")}`}
-                    displayValue={own === undefined ? "" : format(average)}
-                    placeholder={format(average)}
-                    validate={(value) => averageFactor(value) !== undefined}
-                    disabled={readOnly}
-                    styleOptions={inputStyle}
-                    onChangeValue={(value, isEmpty) =>
-                      setPatternFactor(
-                        row.key,
-                        isEmpty ? undefined : averageFactor(value),
-                      )
-                    }
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot className="bg-panel border-t font-semibold">
-          <tr>
-            <td className={`${cell} py-2`}>
-              {translate("demandAdjustments.total")}
-            </td>
-            <td className={numericCell}>{format(totalBase)}</td>
-            <td className={`${numericCell} pr-5`}>×{format(totalFactor)}</td>
-            <td className={`${numericCell} pr-5`}>{format(totalAverage)}</td>
-          </tr>
-        </tfoot>
-      </table>
+    <div className="flex-1 min-h-0 flex flex-col">
+      <DataGrid
+        ref={gridRef}
+        variant="form"
+        data={rows}
+        columns={sortableColumns}
+        onChange={handleRowsChange}
+        createRow={placeholderRow}
+        getRowId={(row) => String(row.key)}
+        sortable
+        readOnly={readOnly}
+        rowActions={rowActions}
+        headerRows={headerRows}
+        footerRows={footerRows}
+        scrollFooter={scrollFooter}
+      />
     </div>
   );
 };

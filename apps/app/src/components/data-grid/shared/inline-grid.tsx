@@ -92,6 +92,7 @@ export const InlineGrid = forwardRef(function InlineGrid<
     clearSelection,
     blurGrid,
     visibleRowCount: rows.length,
+    skipReadOnly: variant === "form",
   });
 
   const {

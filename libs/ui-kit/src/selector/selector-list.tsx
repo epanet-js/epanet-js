@@ -55,10 +55,11 @@ export type SelectorListProps<T extends string | number | boolean> = {
    */
   onActiveOptionChange?: (value: T | null) => void;
   /**
-   * Where option descriptions go: beside the label, or on their own line
-   * under it. "below" grows each row to fit and is never virtualized.
+   * Where option descriptions go: beside the label, at the end of the row,
+   * or on their own line under it. "below" grows each row to fit and is
+   * never virtualized.
    */
-  descriptionPlacement?: "inline" | "below";
+  descriptionPlacement?: "inline" | "end" | "below";
 };
 
 const VIRTUALIZATION_THRESHOLD = 100;
@@ -70,6 +71,9 @@ const TYPE_AHEAD_RESET_MS = 500;
 const ROW_REM = 2;
 const LIST_TOP_PAD_REM = 0.25;
 const ROW_PX = 32;
+const DESCRIPTION_GAP_PX = 4;
+const DESCRIPTION_END_GAP_PX = 16;
+const VIRTUAL_ROW_CHROME_PX = 64;
 const LIST_PAD_PX = 4;
 const VIRTUAL_OVERSCAN = 8;
 
@@ -114,6 +118,7 @@ export function BaseSelectorList<T extends string | number | boolean>({
 }: SelectorListProps<T>) {
   const ui = useUIConfig();
   const isStacked = descriptionPlacement === "below";
+  const isDescriptionAtEnd = descriptionPlacement === "end";
   const isGrouped = useMemo(
     () => options.some((o) => o.group !== undefined),
     [options],
@@ -130,6 +135,34 @@ export function BaseSelectorList<T extends string | number | boolean>({
   const listContainerRef = useRef<HTMLDivElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,
+  );
+  const [virtualMinWidth, setVirtualMinWidth] = useState<number | undefined>(
+    undefined,
+  );
+
+  useLayoutEffect(
+    function measureVirtualizedWidth() {
+      if (!virtualized) return;
+      const container = listContainerRef.current;
+      const context = document.createElement("canvas").getContext("2d");
+      if (!container || !context) return;
+      const style = getComputedStyle(container);
+      context.font = `${style.fontSize} ${style.fontFamily}`;
+      let widest = 0;
+      for (const option of options) {
+        const width =
+          context.measureText(option.label).width +
+          (option.description
+            ? (isDescriptionAtEnd
+                ? DESCRIPTION_END_GAP_PX
+                : DESCRIPTION_GAP_PX) +
+              context.measureText(option.description).width
+            : 0);
+        if (width > widest) widest = width;
+      }
+      setVirtualMinWidth(Math.ceil(widest) + VIRTUAL_ROW_CHROME_PX);
+    },
+    [virtualized, options, isDescriptionAtEnd],
   );
 
   const showSearch = allowNew || options.length >= minOptionsForSearch;
@@ -549,16 +582,23 @@ export function BaseSelectorList<T extends string | number | boolean>({
             )}
           </span>
         ) : (
-          <span className="flex items-baseline gap-1 min-w-0">
+          <span
+            className={clsx(
+              "flex items-baseline gap-1 min-w-0",
+              isDescriptionAtEnd && "flex-1",
+            )}
+          >
             {option.icon && (
               <span className="self-center flex shrink-0">{option.icon}</span>
             )}
-            <span className={clsx(virtualStyle && "truncate")}>
-              {option.label}
-            </span>
+            <span className="truncate">{option.label}</span>
             {option.description && (
               <span
-                className={isOptionDisabled ? "text-disabled" : "text-subtle"}
+                className={clsx(
+                  "shrink-0 whitespace-nowrap",
+                  isDescriptionAtEnd && "ml-auto pl-3",
+                  isOptionDisabled ? "text-disabled" : "text-subtle",
+                )}
               >
                 {option.description}
               </span>
@@ -652,7 +692,11 @@ export function BaseSelectorList<T extends string | number | boolean>({
       {showList && (
         <div
           ref={setScrollElement}
-          style={isStacked ? undefined : { maxHeight: maxListHeight }}
+          style={
+            isStacked
+              ? undefined
+              : { maxHeight: maxListHeight, minWidth: virtualMinWidth }
+          }
           className="outline-hidden min-h-0 overflow-auto scroll-shadows [scrollbar-width:thin]"
         >
           {virtualized ? (

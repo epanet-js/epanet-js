@@ -6,6 +6,7 @@ import {
   type DemandAdjustment,
   type DemandAdjustmentId,
   type DemandDistribution,
+  type DemandPatternKey,
   type PatternAverages,
   areDemandAdjustmentListsEqual,
   computePatternAverages,
@@ -31,6 +32,7 @@ import { VerticalResizer } from "../vertical-resizer";
 import { DialogActions, DialogActionsHandle } from "../dialog-actions-row";
 import { DemandAdjustmentSidebar } from "./demand-adjustment-sidebar";
 import { DemandAdjustmentEditor } from "./demand-adjustment-editor";
+import { BaseDemandTable } from "./base-demand-table";
 
 export const DemandAdjustmentsDialog = () => {
   const translate = useTranslate();
@@ -46,6 +48,14 @@ export const DemandAdjustmentsDialog = () => {
   );
   const [selectedId, setSelectedId] = useState<DemandAdjustmentId | null>(
     demandAdjustments.activeId,
+  );
+  const [rowKeysById, setRowKeysById] = useState<
+    Record<DemandAdjustmentId, DemandPatternKey[]>
+  >({});
+  const handleRowKeysChange = useCallback(
+    (id: DemandAdjustmentId, keys: DemandPatternKey[]) =>
+      setRowKeysById((prev) => ({ ...prev, [id]: keys })),
+    [],
   );
 
   const [demandStats, setDemandStats] = useState<{
@@ -142,8 +152,8 @@ export const DemandAdjustmentsDialog = () => {
   return (
     <BaseDialog
       title={translate("demandAdjustments.title")}
-      size="lg"
-      height="xxl"
+      size="xl"
+      height="xl"
       isOpen={true}
       onClose={() => dialogActions.current?.closeDialog()}
       footer={
@@ -185,13 +195,22 @@ export const DemandAdjustmentsDialog = () => {
                   {translate("demandAdjustments.baseDescription")}
                 </p>
               )}
-              {demandStats ? (
+              {demandStats && isBaseSelected ? (
+                <BaseDemandTable
+                  distribution={demandStats.distribution}
+                  averages={demandStats.averages}
+                />
+              ) : demandStats ? (
                 <DemandAdjustmentEditor
                   key={selected.id}
                   distribution={demandStats.distribution}
                   averages={demandStats.averages}
                   adjustment={selected}
-                  readOnly={isBaseSelected || isEditionBlocked}
+                  rowKeys={rowKeysById[selected.id]}
+                  onRowKeysChange={(keys) =>
+                    handleRowKeysChange(selected.id, keys)
+                  }
+                  readOnly={isEditionBlocked}
                   onChange={handleChange}
                 />
               ) : (

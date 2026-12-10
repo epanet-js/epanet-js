@@ -32,12 +32,12 @@ export function RowActionsCell({
       className={clsx(
         "sticky right-0 shrink-0 w-8 bg-base z-10",
         "border-r-0",
-        variant === "form" ? "h-10 flex items-center" : "h-8",
+        variant === "form" ? "h-10 py-1 flex items-center" : "h-8",
         variant === "spreadsheet" ? "border-l" : "border-l-0",
-        variant === "inline" && rowIndex === 0 ? "border-t" : "border-t-0",
-        variant === "inline" ||
-          variant === "form" ||
-          (variant === "spreadsheet" && !isLastRow)
+        (variant === "inline" && rowIndex === 0) || variant === "form"
+          ? "border-t"
+          : "border-t-0",
+        variant === "inline" || (variant === "spreadsheet" && !isLastRow)
           ? "border-b"
           : "border-b-0",
       )}

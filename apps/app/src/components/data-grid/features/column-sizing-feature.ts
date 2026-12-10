@@ -12,12 +12,14 @@ declare module "@tanstack/react-table" {
   interface ColumnMeta<TData extends RowData, TValue> {
     autoSizeExtraWidth?: number;
     placeholder?: string;
+    grow?: boolean;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface Column<TData extends RowData, TValue> {
     getAutoSizeExtraWidth: () => number;
     getPlaceholder: () => string | undefined;
+    getCanGrow: () => boolean;
     fitWidthToContent: (container?: HTMLElement | null) => void;
   }
 }
@@ -87,6 +89,9 @@ export const ColumnSizingFeature: TableFeature = {
       DEFAULT_AUTO_SIZE_EXTRA_WIDTH;
 
     column.getPlaceholder = () => column.columnDef.meta?.placeholder;
+
+    column.getCanGrow = () =>
+      !column.getCanResize() && (column.columnDef.meta?.grow ?? true);
 
     column.fitWidthToContent = (container?: HTMLElement | null) => {
       const canvas = document.createElement("canvas");

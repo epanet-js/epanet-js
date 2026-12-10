@@ -98,11 +98,18 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const headerScrollRef = useRef<HTMLDivElement>(null);
-  const footerScrollRef = useRef<HTMLDivElement>(null);
-  const [scrollFooterElement, setScrollFooterElement] =
-    useState<HTMLDivElement | null>(null);
-  const scrollFooterHeight = useElementHeight(scrollFooterElement) ?? 0;
+  const headerScrollRef = useRef<HTMLDivElement | null>(null);
+  const footerScrollRef = useRef<HTMLDivElement | null>(null);
+  const [headerElement, setHeaderElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const [belowElement, setBelowElement] = useState<HTMLDivElement | null>(null);
+  const headerHeight = useElementHeight(headerElement, "border");
+  const belowHeight = useElementHeight(belowElement, "border") ?? 0;
+  const attachHeader = useCallback((element: HTMLDivElement | null) => {
+    headerScrollRef.current = element;
+    setHeaderElement(element);
+  }, []);
 
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,
@@ -140,11 +147,10 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     table,
     gutterColumn,
     rowHeight,
-    bottomInset: scrollFooterHeight,
   });
 
   const visibleRowCount = viewportHeight
-    ? Math.max(1, Math.floor((viewportHeight - scrollFooterHeight) / rowHeight))
+    ? Math.max(1, Math.floor(viewportHeight / rowHeight))
     : 10;
 
   useGridKeyboard({
@@ -154,6 +160,7 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     clearSelection,
     blurGrid,
     visibleRowCount,
+    skipReadOnly: isForm,
   });
 
   const {
@@ -186,10 +193,10 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
       style={{ visibility: isReady ? "visible" : "hidden" }}
     >
       <div
-        ref={headerScrollRef}
+        ref={attachHeader}
         className={clsx(
           "shrink-0 overflow-hidden",
-          isForm ? "border-b border-base" : "border-t border-x border-base",
+          !isForm && "border-t border-x border-base",
         )}
       >
         <GridHeader
@@ -230,8 +237,8 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
           }}
           onScroll={onScroll}
           className={clsx(
-            "outline-hidden overflow-auto overscroll-none flex-1 datagrid-scroll-area",
-            !isForm && "border border-base",
+            "outline-hidden overflow-auto overscroll-none datagrid-scroll-area",
+            isForm ? "flex-initial min-h-0" : "flex-1 border border-base",
           )}
         >
           <VirtualRows
@@ -252,34 +259,40 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
             variant={variant}
             cellHasWarning={cellHasWarning}
           />
+        </div>
+      </GridContextMenuWrapper>
+
+      {(scrollFooter || footerRows.length > 0) && (
+        <div
+          ref={setBelowElement}
+          className={clsx("flex flex-col", isForm ? "flex-1" : "shrink-0")}
+        >
           {scrollFooter && (
             <div
-              ref={setScrollFooterElement}
               {...isolatedFromGrid}
-              className="sticky bottom-0 left-0 z-10 bg-base"
+              className={clsx("shrink-0", isForm && "border-t border-base")}
             >
               {scrollFooter}
             </div>
           )}
-        </div>
-      </GridContextMenuWrapper>
-
-      {footerRows.length > 0 && (
-        <div
-          ref={footerScrollRef}
-          className={clsx(
-            "shrink-0 overflow-hidden",
-            !isForm && "border-x border-b border-base",
+          {footerRows.length > 0 && (
+            <div
+              ref={footerScrollRef}
+              className={clsx(
+                "shrink-0 overflow-hidden mt-auto",
+                !isForm && "border-x border-b border-base",
+              )}
+            >
+              <ExtraRows
+                table={table}
+                rows={footerRows}
+                variant={variant}
+                showGutterColumn={gutterColumn}
+                showActionsColumn={!readOnly && !!rowActions}
+                scrollbarGap={scrollState.scrollbarWidth}
+              />
+            </div>
           )}
-        >
-          <ExtraRows
-            table={table}
-            rows={footerRows}
-            variant={variant}
-            showGutterColumn={gutterColumn}
-            showActionsColumn={!readOnly && !!rowActions}
-            scrollbarGap={scrollState.scrollbarWidth}
-          />
         </div>
       )}
 
@@ -287,8 +300,8 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
         scrollState={scrollState}
         gutterWidth={gutterWidth}
         actionsWidth={actionsWidth}
-        topInset={ROW_HEIGHT + headerRows.length * rowHeight}
-        bottomInset={footerRows.length * rowHeight}
+        topInset={headerHeight ?? ROW_HEIGHT + headerRows.length * rowHeight}
+        bottomInset={belowHeight}
         pinnedLeftWidth={pinnedLeftWidth}
       />
     </div>

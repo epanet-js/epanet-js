@@ -12,7 +12,11 @@ type UseRowsNavigationOptions = {
   clearSelection: () => void;
   blurGrid: () => void;
   visibleRowCount: number;
+  navigableCols?: (row: number) => number[];
 };
+
+const allColumns = (colCount: number) =>
+  Array.from({ length: colCount }, (_, col) => col);
 
 export function useRowsNavigation({
   activeCell,
@@ -23,6 +27,7 @@ export function useRowsNavigation({
   clearSelection,
   blurGrid,
   visibleRowCount,
+  navigableCols,
 }: UseRowsNavigationOptions) {
   // Held arrow/page keys auto-repeat faster than React can commit on a slow
   // client, storming selection updates until React throws "Maximum update depth
@@ -64,8 +69,18 @@ export function useRowsNavigation({
       }
 
       const isMod = e.ctrlKey || e.metaKey;
-      const atLeftEdge = activeCell?.col === 0;
-      const atRightEdge = activeCell?.col === colCount - 1;
+      const colsFor = (row: number) =>
+        navigableCols ? navigableCols(row) : allColumns(colCount);
+      const activeCols = activeCell ? colsFor(activeCell.row) : [];
+      const firstCol = activeCols[0] ?? 0;
+      const lastCol = activeCols[activeCols.length - 1] ?? colCount - 1;
+      const colBefore = (col: number) =>
+        [...activeCols].reverse().find((c) => c < col);
+      const colAfter = (col: number) => activeCols.find((c) => c > col);
+      const atLeftEdge =
+        !!activeCell && colBefore(activeCell.col) === undefined;
+      const atRightEdge =
+        !!activeCell && colAfter(activeCell.col) === undefined;
 
       // In quick edit mode, handle arrow keys but don't preventDefault
       // This lets the event bubble to use-grid-editing for commit handling
@@ -97,9 +112,9 @@ export function useRowsNavigation({
           break;
 
         case "ArrowLeft":
-          if (activeCell) {
+          if (activeCell && activeCols.length > 0) {
             if (shouldPreventDefault) e.preventDefault();
-            const newCol = Math.max(0, activeCell.col - 1);
+            const newCol = colBefore(activeCell.col) ?? firstCol;
             navigate({
               colIndex: newCol,
               rowIndex: activeCell.row,
@@ -109,9 +124,9 @@ export function useRowsNavigation({
           break;
 
         case "ArrowRight":
-          if (activeCell) {
+          if (activeCell && activeCols.length > 0) {
             if (shouldPreventDefault) e.preventDefault();
-            const newCol = Math.min(colCount - 1, activeCell.col + 1);
+            const newCol = colAfter(activeCell.col) ?? lastCol;
             navigate({
               colIndex: newCol,
               rowIndex: activeCell.row,
@@ -124,11 +139,17 @@ export function useRowsNavigation({
           e.preventDefault();
           if (isMod) {
             // Move to grid start
-            selectCells({ colIndex: 0, rowIndex: 0, extend: e.shiftKey });
-          } else if (activeCell) {
+            const firstRowCols = colsFor(0);
+            if (firstRowCols.length === 0) break;
+            selectCells({
+              colIndex: firstRowCols[0],
+              rowIndex: 0,
+              extend: e.shiftKey,
+            });
+          } else if (activeCell && activeCols.length > 0) {
             // Move to row start
             selectCells({
-              colIndex: 0,
+              colIndex: firstCol,
               rowIndex: activeCell.row,
               extend: e.shiftKey,
             });
@@ -139,15 +160,17 @@ export function useRowsNavigation({
           e.preventDefault();
           if (isMod) {
             // Move to grid end
+            const lastRowCols = colsFor(rowCount - 1);
+            if (lastRowCols.length === 0) break;
             selectCells({
-              colIndex: colCount - 1,
+              colIndex: lastRowCols[lastRowCols.length - 1],
               rowIndex: rowCount - 1,
               extend: e.shiftKey,
             });
-          } else if (activeCell) {
+          } else if (activeCell && activeCols.length > 0) {
             // Move to row end
             selectCells({
-              colIndex: colCount - 1,
+              colIndex: lastCol,
               rowIndex: activeCell.row,
               extend: e.shiftKey,
             });
@@ -195,8 +218,8 @@ export function useRowsNavigation({
 
           e.preventDefault();
           const newCol = e.shiftKey
-            ? Math.max(0, activeCell.col - 1)
-            : Math.min(colCount - 1, activeCell.col + 1);
+            ? (colBefore(activeCell.col) ?? firstCol)
+            : (colAfter(activeCell.col) ?? lastCol);
           selectCells({ colIndex: newCol, rowIndex: activeCell.row });
           break;
         }
@@ -228,6 +251,7 @@ export function useRowsNavigation({
       rowCount,
       colCount,
       visibleRowCount,
+      navigableCols,
       navigate,
       selectCells,
       clearSelection,

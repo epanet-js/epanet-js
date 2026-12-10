@@ -55,6 +55,7 @@ export type DataGridRef = {
     extend?: boolean;
   }) => void;
   clearSelection: () => void;
+  focusRow: (rowIndex: number) => void;
   copySelection: (options?: CopySelectionOptions) => Promise<void>;
   captureState: () => DataGridState;
   selection: GridSelection | null;
@@ -245,7 +246,11 @@ export const DataGrid = forwardRef(function DataGrid<
 
   const selectCells = useCallback(
     (options?: { colIndex?: number; rowIndex?: number; extend?: boolean }) => {
-      const { colIndex, rowIndex, extend = false } = options ?? {};
+      const singleCell = variant === "form";
+      const { colIndex, rowIndex } = options ?? {};
+      if (singleCell && (colIndex === undefined || rowIndex === undefined))
+        return;
+      const extend = singleCell ? false : (options?.extend ?? false);
       const result = table.updateSelection({
         col: colIndex,
         row: rowIndex,
@@ -272,7 +277,7 @@ export const DataGrid = forwardRef(function DataGrid<
 
       table.setActiveCell(nextActiveCell);
     },
-    [table],
+    [table, variant],
   );
 
   const clearSelection = useCallback(() => {
@@ -297,9 +302,19 @@ export const DataGrid = forwardRef(function DataGrid<
     [selection, rowOrder, data.length, onSelectionChange],
   );
 
+  const canSelectEditableCell = useCallback(
+    (col: number, row: number) =>
+      !table
+        .getVisibleLeafColumns()
+        [col]?.isReadOnly(resolveDataIndex(table, row)),
+    [table],
+  );
+
   const { handleCellMouseDown, handleCellMouseEnter } = useMouseSelection({
     editMode,
     selectCells,
+    allowDrag: variant !== "form",
+    canSelectCell: variant === "form" ? canSelectEditableCell : undefined,
   });
 
   const blurGrid = useCallback(() => {
@@ -314,11 +329,12 @@ export const DataGrid = forwardRef(function DataGrid<
       const firstEditableCol = leafColumns.findIndex(
         (col) => !col.isReadOnly(dataIndex),
       );
-      const colIndex = firstEditableCol !== -1 ? firstEditableCol : 0;
       gridRef.current?.focus();
+      if (firstEditableCol === -1 && variant === "form") return;
+      const colIndex = firstEditableCol !== -1 ? firstEditableCol : 0;
       selectCells({ colIndex, rowIndex });
     },
-    [table, selectCells],
+    [table, selectCells, variant],
   );
 
   const handleAddRow = useCallback(() => {
@@ -375,11 +391,12 @@ export const DataGrid = forwardRef(function DataGrid<
     () => ({
       selectCells,
       clearSelection,
+      focusRow,
       copySelection: table.copySelection,
       captureState: () => captureGridState(table, scrollOffsetRef.current),
       selection,
     }),
-    [selectCells, clearSelection, table, selection],
+    [selectCells, clearSelection, focusRow, table, selection],
   );
 
   const handleCellDoubleClick = useCallback(

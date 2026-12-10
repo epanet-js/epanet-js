@@ -23,11 +23,24 @@ export function useScrollState(ref: RefObject<HTMLElement | null>) {
       if (!el) return;
 
       const update = () => {
+        const style = getComputedStyle(el);
+        const borderX =
+          (parseFloat(style.borderLeftWidth) || 0) +
+          (parseFloat(style.borderRightWidth) || 0);
+        const borderY =
+          (parseFloat(style.borderTopWidth) || 0) +
+          (parseFloat(style.borderBottomWidth) || 0);
         const next: ScrollState = {
           hasVerticalScroll: el.scrollHeight > el.clientHeight,
           hasHorizontalScroll: el.scrollWidth > el.clientWidth,
-          scrollbarWidth: el.offsetWidth - el.clientWidth - 2,
-          scrollbarHeight: el.offsetHeight - el.clientHeight - 2,
+          scrollbarWidth: Math.max(
+            0,
+            el.offsetWidth - el.clientWidth - borderX,
+          ),
+          scrollbarHeight: Math.max(
+            0,
+            el.offsetHeight - el.clientHeight - borderY,
+          ),
         };
         // Avoid re-render loop by bailing out when nothing changed
         setState((prev) =>

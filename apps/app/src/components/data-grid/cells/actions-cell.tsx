@@ -24,7 +24,7 @@ export function ActionsCell({
             key={index}
             variant="quiet"
             size="sm"
-            className="w-full h-full justify-center"
+            className="w-8 h-full max-h-8 shrink-0 justify-center"
             aria-label={action.label}
             title={action.label}
             tabIndex={-1}

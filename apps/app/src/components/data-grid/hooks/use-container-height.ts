@@ -1,13 +1,23 @@
 import { RefObject, useLayoutEffect, useState } from "react";
 
-export function useElementHeight(element: HTMLElement | null) {
+export function useElementHeight(
+  element: HTMLElement | null,
+  box: "content" | "border" = "content",
+) {
   const [height, setHeight] = useState<number | undefined>(undefined);
 
   useLayoutEffect(
     function captureElementHeight() {
       if (!element) return;
       const observer = new ResizeObserver((entries) => {
-        setHeight(entries[0]?.contentRect.height);
+        const entry = entries[0];
+        if (!entry) return;
+        setHeight(
+          box === "border"
+            ? (entry.borderBoxSize?.[0]?.blockSize ??
+                element.getBoundingClientRect().height)
+            : entry.contentRect.height,
+        );
       });
       observer.observe(element);
       return () => {
@@ -15,7 +25,7 @@ export function useElementHeight(element: HTMLElement | null) {
         setHeight(undefined);
       };
     },
-    [element],
+    [element, box],
   );
 
   return height;

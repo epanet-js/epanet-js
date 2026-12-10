@@ -2378,7 +2378,7 @@ describe("DataGrid", () => {
           headerRows={[
             {
               id: "fallback",
-              cells: { value: <input aria-label="Header value" /> },
+              cells: { value: { fill: <input aria-label="Header value" /> } },
             },
           ]}
         />,
@@ -2390,6 +2390,55 @@ describe("DataGrid", () => {
 
       expect(screen.getByLabelText("Header value")).toHaveValue("7");
       expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("form variant", () => {
+    it("does not select a read-only cell when it is clicked", async () => {
+      const user = setupUser();
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={vi.fn()}
+          createRow={createRow}
+          variant="form"
+        />,
+      );
+
+      await user.click(screen.getByText("Row 2"));
+
+      expect(
+        screen.getByText("Row 2").closest('[role="gridcell"]'),
+      ).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("selects one cell at a time, even with shift-click", async () => {
+      const user = setupUser();
+
+      const { container } = render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={vi.fn()}
+          createRow={createRow}
+          variant="form"
+        />,
+      );
+
+      const valueCells = () => [
+        ...container.querySelectorAll('[role="gridcell"][aria-colindex="2"]'),
+      ];
+      await user.click(valueCells()[0]);
+      await user.keyboard("{Shift>}");
+      await user.click(valueCells()[2]);
+      await user.keyboard("{/Shift}");
+
+      expect(
+        container.querySelectorAll('[role="gridcell"][aria-selected="true"]'),
+      ).toHaveLength(1);
+      expect(valueCells()[2]).toHaveAttribute("aria-selected", "true");
     });
   });
 });

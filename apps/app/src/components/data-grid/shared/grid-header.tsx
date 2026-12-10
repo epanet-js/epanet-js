@@ -160,7 +160,7 @@ function HeaderCell<T>({
       role="columnheader"
       className={clsx(
         "group relative flex items-center px-2 font-semibold text-size-base cursor-pointer select-none h-8 border border-transparent overflow-visible",
-        { grow: !header.column.getCanResize() },
+        { grow: header.column.getCanGrow() },
         isPinnedLeft && "sticky z-5",
         !isSelected && (variant === "form" ? "bg-base" : "bg-panel"),
         isSelected ? "bg-accent text-white" : "text-subtle",

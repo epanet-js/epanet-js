@@ -1,9 +1,16 @@
 import clsx from "clsx";
 import { Table } from "@tanstack/react-table";
-import { DataGridVariant, ExtraRow } from "../types";
+import { isValidElement } from "react";
+import { DataGridVariant, ExtraRow, ExtraRowCell } from "../types";
 import { FIXED_COLUMN_SIZE } from "./dimensions";
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+const isFillCell = (cell: ExtraRowCell): cell is { fill: React.ReactNode } =>
+  typeof cell === "object" &&
+  cell !== null &&
+  !isValidElement(cell) &&
+  "fill" in cell;
 
 export const isolatedFromGrid = {
   onKeyDown: stop,
@@ -44,8 +51,7 @@ export function ExtraRows<TData>({
             role="presentation"
             className={clsx(
               "flex shrink-0 min-w-full w-max",
-              isForm ? "bg-base" : "bg-panel",
-              row.className,
+              row.className ?? (isForm ? "bg-base" : "bg-panel"),
             )}
           >
             {showGutterColumn && (
@@ -68,7 +74,7 @@ export function ExtraRows<TData>({
                   className={clsx(
                     "shrink-0 text-size-base",
                     isForm ? "h-10 p-1" : "h-8",
-                    { grow: !column.getCanResize() },
+                    { grow: column.getCanGrow() },
                     isPinnedLeft && "sticky z-5 bg-inherit",
                   )}
                   style={{
@@ -77,13 +83,12 @@ export function ExtraRows<TData>({
                     ...(isPinnedLeft ? { left } : undefined),
                   }}
                 >
-                  {typeof content === "string" ||
-                  typeof content === "number" ? (
+                  {content === undefined ? null : isFillCell(content) ? (
+                    content.fill
+                  ) : (
                     <div className="h-full flex items-center px-2 border border-transparent tabular-nums truncate">
                       {content}
                     </div>
-                  ) : (
-                    content
                   )}
                 </div>
               );

@@ -2045,8 +2045,12 @@
     "factorColumn": "Factor",
     "averageDemandColumn": "Average",
     "fallbackFactor": "Fallback factor",
-    "total": "Total",
-    "noDemands": "This model has no demands to scale."
+    "addPatternRule": "Add pattern rule",
+    "searchPatterns": "Search patterns",
+    "otherPatterns": "Other patterns",
+    "allPatterns": "All patterns",
+    "removePatternRule": "Remove pattern rule",
+    "total": "Total"
   },
   "curves": {
     "title": "Curves",

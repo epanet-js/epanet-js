@@ -521,4 +521,89 @@ describe("useRowsNavigation", () => {
       expect(event.preventDefault).not.toHaveBeenCalled();
     });
   });
+
+  describe("navigable columns", () => {
+    const editableOnly = {
+      ...defaultOptions,
+      colCount: 4,
+      navigableCols: () => [2, 3],
+    };
+
+    it("stops at the first navigable column instead of moving into the others", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({ ...editableOnly, activeCell: { col: 2, row: 2 } }),
+      );
+
+      result.current(createKeyboardEvent("ArrowLeft"));
+
+      expect(defaultOptions.selectCells).toHaveBeenCalledWith({
+        colIndex: 2,
+        rowIndex: 2,
+        extend: false,
+      });
+    });
+
+    it("moves from a non-navigable cell to the nearest navigable one", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({ ...editableOnly, activeCell: { col: 0, row: 2 } }),
+      );
+
+      result.current(createKeyboardEvent("ArrowRight"));
+
+      expect(defaultOptions.selectCells).toHaveBeenCalledWith({
+        colIndex: 2,
+        rowIndex: 2,
+        extend: false,
+      });
+    });
+
+    it("tabs out of the grid from the last navigable column", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({ ...editableOnly, activeCell: { col: 3, row: 2 } }),
+      );
+
+      result.current(createKeyboardEvent("Tab"));
+
+      expect(defaultOptions.blurGrid).toHaveBeenCalled();
+    });
+
+    it("tabs out backwards from the first navigable column", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({ ...editableOnly, activeCell: { col: 2, row: 2 } }),
+      );
+
+      result.current(createKeyboardEvent("Tab", { shiftKey: true }));
+
+      expect(defaultOptions.blurGrid).toHaveBeenCalled();
+    });
+
+    it("does not move sideways when no column can be navigated to", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({
+          ...editableOnly,
+          navigableCols: () => [],
+          activeCell: { col: 0, row: 2 },
+        }),
+      );
+
+      result.current(createKeyboardEvent("ArrowRight"));
+      result.current(createKeyboardEvent("Home"));
+
+      expect(defaultOptions.selectCells).not.toHaveBeenCalled();
+    });
+
+    it("goes to the first navigable column with Home", () => {
+      const { result } = renderHook(() =>
+        useRowsNavigation({ ...editableOnly, activeCell: { col: 3, row: 2 } }),
+      );
+
+      result.current(createKeyboardEvent("Home"));
+
+      expect(defaultOptions.selectCells).toHaveBeenCalledWith({
+        colIndex: 2,
+        rowIndex: 2,
+        extend: false,
+      });
+    });
+  });
 });
