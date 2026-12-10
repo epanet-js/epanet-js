@@ -126,6 +126,11 @@ export function useEditableTextInput<T>({
     commit();
   }, [commit]);
 
+  const handlePaste = useCallback(() => {
+    if (!editMode) return;
+    shouldCommitOnBlurRef.current = false;
+  }, [editMode]);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // The input keeps focus when the cell isn't in edit mode (it's just
@@ -157,5 +162,6 @@ export function useEditableTextInput<T>({
     committedDisplay,
     handleBlur,
     handleKeyDown,
+    handlePaste,
   };
 }

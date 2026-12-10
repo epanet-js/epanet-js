@@ -69,6 +69,7 @@ export function IntegerCell({
     committedDisplay,
     handleBlur,
     handleKeyDown,
+    handlePaste,
   } = useEditableTextInput<number | null>({
     value,
     editMode,
@@ -131,6 +132,7 @@ export function IntegerCell({
         onChange={handleChange}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         readOnly={!editMode}
         className={clsx(
           "w-full px-2 text-size-base tabular-nums outline-hidden border-none ring-0 focus:outline-hidden focus:ring-0 bg-transparent truncate placeholder:italic placeholder:text-subtle",

@@ -2256,6 +2256,82 @@ describe("DataGrid", () => {
     });
   });
 
+  describe("copy while editing a cell", () => {
+    it("leaves the copy to the browser so the editor's text selection is copied", async () => {
+      const user = setupUser();
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+        writable: true,
+      });
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={vi.fn()}
+          createRow={createRow}
+        />,
+      );
+
+      await user.dblClick(screen.getByDisplayValue("10.5"));
+      await waitFor(() => {
+        expect(screen.getByDisplayValue("10.5")).not.toHaveAttribute(
+          "readonly",
+        );
+      });
+
+      const notPrevented = fireEvent.copy(screen.getByDisplayValue("10.5"));
+
+      expect(notPrevented).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(writeText).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("paste while editing a cell", () => {
+    it("discards the edit in progress and keeps the pasted value", async () => {
+      const user = setupUser();
+      const onChange = vi.fn();
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={onChange}
+          createRow={createRow}
+        />,
+      );
+
+      await user.dblClick(screen.getByDisplayValue("10.5"));
+      await waitFor(() => {
+        expect(screen.getByDisplayValue("10.5")).not.toHaveAttribute(
+          "readonly",
+        );
+      });
+      const input = screen.getByDisplayValue("10.5");
+      await user.clear(input);
+      await user.type(input, "77");
+
+      fireEvent.paste(input, { clipboardData: { getData: () => "42" } });
+      await waitFor(() => {
+        expect(onChange).toHaveBeenCalledWith([
+          { ...defaultData[0], value: 42 },
+          defaultData[1],
+          defaultData[2],
+        ]);
+      });
+
+      await user.click(screen.getByDisplayValue("20.5"));
+
+      const committedValues = onChange.mock.calls.map(
+        (call: TestRow[][]) => call[0][0].value,
+      );
+      expect(committedValues).not.toContain(77);
+    });
+  });
+
   describe("header and footer rows", () => {
     it("keeps keys typed in a header row away from the grid", async () => {
       const user = setupUser();

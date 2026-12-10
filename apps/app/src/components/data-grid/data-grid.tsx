@@ -464,7 +464,7 @@ export const DataGrid = forwardRef(function DataGrid<
 
   const handleCopy = useCallback(
     (e: React.ClipboardEvent) => {
-      if (!table.getSelection()) return;
+      if (!table.getSelection() || table.getEditMode()) return;
       e.preventDefault();
       // A big selection builds a large clipboard payload across frames, so show
       // the busy overlay through it (instant for small tables).
@@ -478,6 +478,7 @@ export const DataGrid = forwardRef(function DataGrid<
       if (!table.getSelection()) return;
       e.preventDefault();
       const text = e.clipboardData.getData("text/plain");
+      table.stopEditing();
       busyApi.runBusyAsync(() => table.applyPaste(text));
     },
     [table, busyApi],
