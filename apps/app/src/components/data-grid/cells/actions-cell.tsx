@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import * as DD from "@radix-ui/react-dropdown-menu";
+import { Tooltip } from "@epanet-js/ui-kit";
 import { Button, DDContent } from "src/components/elements";
 import { MoreActionsIcon } from "src/icons";
 import { addToErrorLog } from "src/infra/error-tracking";
@@ -20,19 +21,19 @@ export function ActionsCell({
     return (
       <>
         {actions.map((action, index) => (
-          <Button
-            key={index}
-            variant="quiet"
-            size="sm"
-            className="w-8 h-full max-h-8 shrink-0 justify-center"
-            aria-label={action.label}
-            title={action.label}
-            tabIndex={-1}
-            disabled={disabled || (action.disabled?.(rowIndex) ?? false)}
-            onClick={() => action.onSelect(rowIndex)}
-          >
-            {action.icon}
-          </Button>
+          <Tooltip key={index} content={action.label} side="top" zIndex={50}>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="w-8 h-full max-h-8 shrink-0 justify-center"
+              aria-label={action.label}
+              tabIndex={-1}
+              disabled={disabled || (action.disabled?.(rowIndex) ?? false)}
+              onClick={() => action.onSelect(rowIndex)}
+            >
+              {action.icon}
+            </Button>
+          </Tooltip>
         ))}
       </>
     );
