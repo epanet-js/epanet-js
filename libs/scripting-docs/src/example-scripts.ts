@@ -75,14 +75,13 @@ if (pipes.length === 0) throw new Error("The selected pipes are already closed")
 ${CURRENT_OR_NEW_RESULTS}
 const lowestBefore = before.minValues("pressure");
 
-// Closes the pipes for one run, then puts their status back: the network is
-// left as it was, and the app keeps its own results.
-const statuses = pipes.map((pipe) => [pipe, pipe.status]);
+// Closes the pipes and runs the simulation again: the table shows the impact,
+// and the app shows these results when the script ends. Run it in a scenario
+// to keep the pipes open in Main.
 for (const pipe of pipes) pipe.set({ status: "closed" });
 const after = await network.simulate();
 if (after.stepCount === 0) throw new Error(after.report);
 const lowestAfter = after.minValues("pressure");
-for (const [pipe, status] of statuses) pipe.set({ status });
 
 const round = (value) => Math.round(value * 100) / 100;
 const affected = [...lowestAfter]
