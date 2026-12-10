@@ -14,3 +14,4 @@ export type {
 } from "./registry";
 export { blockingIssues, groupIssues, issueCodes } from "./issues";
 export type { IssueGroup, IssueRef } from "./issues";
+export { generateGeoJsonPreview } from "./preview-geojson";

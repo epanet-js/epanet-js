@@ -9,6 +9,7 @@ export const stubConverter = (
   const converter: Converter = {
     name: "Stub",
     extensions: [".stub"],
+    requiredPostProcessingSteps: [],
     parseNetworkData: () => Promise.resolve(result),
     listModels: () =>
       Promise.resolve([{ ref: "model", label: "Model", isDefault: true }]),

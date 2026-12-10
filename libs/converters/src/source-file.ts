@@ -12,4 +12,5 @@ export type SourceFile = {
 
 export type ParserInput = {
   files: SourceFile[];
+  modelRef?: string;
 };

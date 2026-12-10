@@ -1,1 +1,4 @@
-export { NetworkProjectionDialog } from "./network-projection-dialog";
+export {
+  NetworkProjectionDialog,
+  ProjectionPicker,
+} from "./network-projection-dialog";

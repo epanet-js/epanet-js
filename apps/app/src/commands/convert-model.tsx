@@ -6,7 +6,10 @@ import {
   type BuildModelResult,
   type Converter,
   type NetworkData,
+  type ParserResult,
+  type SourceModelOption,
 } from "@epanet-js/converters";
+import type { Projection } from "@epanet-js/projections";
 import { LngLatBoundsLike } from "mapbox-gl";
 import { defaultProjectSettings } from "@epanet-js/project-settings";
 import { useUnsavedChangesCheck } from "./check-unsaved-changes";
@@ -47,13 +50,7 @@ import {
 import { USelection } from "src/selection";
 import { MapContext } from "src/map";
 
-export const useConvertFile = () => {
-  const userTracking = useUserTracking();
-  const { projections } = useProjections();
-  const labelMaxLength = useLabelMaxLength();
-  const { startNewProject } = useStartNewProject();
-  const startBlankProject = useStartBlankProject();
-  const canImportModel = useCanImportModel();
+export const useParseSourceFile = () => {
   const floatValves = useFeatureFlag("FLAG_SYNERGI_FLOAT_VALVE");
   const remoteSetpointPrv = useFeatureFlag("FLAG_SYNERGI_REMOTE_SETPOINT_PRV");
   const variableSpeedPumps = useFeatureFlag(
@@ -62,18 +59,53 @@ export const useConvertFile = () => {
   const flowModulatingValves = useFeatureFlag(
     "FLAG_SYNERGI_FLOW_MODULATING_VALVES",
   );
+
+  return useCallback(
+    (
+      converter: Converter,
+      file: FileWithHandle,
+      modelRef?: string,
+    ): Promise<ParserResult> => {
+      applyConverterSettings({
+        floatValves,
+        remoteSetpointPrv,
+        variableSpeedPumps,
+        flowModulatingValves,
+      });
+      return converter.parseNetworkData({
+        files: [file],
+        ...(modelRef === undefined ? {} : { modelRef }),
+      });
+    },
+    [floatValves, remoteSetpointPrv, variableSpeedPumps, flowModulatingValves],
+  );
+};
+
+type ConvertTarget = {
+  vendor: ConverterVendor;
+  file: FileWithHandle;
+  source: string;
+  sourceProjection?: Projection;
+  isUnsavedCheckDone?: boolean;
+};
+
+const useConvertParserResult = () => {
+  const userTracking = useUserTracking();
+  const { projections } = useProjections();
+  const labelMaxLength = useLabelMaxLength();
+  const { startNewProject } = useStartNewProject();
+  const startBlankProject = useStartBlankProject();
+  const canImportModel = useCanImportModel();
   const setDialogState = useSetAtom(dialogAtom);
   const setInpFileInfo = useSetAtom(inpFileInfoAtom);
   const setProjectFileInfo = useSetAtom(projectFileInfoAtom);
   const markProjectUnsaved = useSetAtom(markProjectUnsavedAtom);
   const map = useContext(MapContext);
 
-  const convertFile = useCallback(
+  return useCallback(
     async (
-      converter: Converter,
-      vendor: ConverterVendor,
-      file: FileWithHandle,
-      source: string,
+      loadParserResult: () => Promise<ParserResult>,
+      { vendor, file, source, sourceProjection }: ConvertTarget,
     ) => {
       if (!canImportModel(vendor)) {
         setDialogState({ type: "featurePaywall", feature: "convertModel" });
@@ -95,15 +127,7 @@ export const useConvertFile = () => {
           return;
         }
 
-        applyConverterSettings({
-          floatValves,
-          remoteSetpointPrv,
-          variableSpeedPumps,
-          flowModulatingValves,
-        });
-        const { network, issues } = await converter.parseNetworkData({
-          files: [file],
-        });
+        const { network, issues } = await loadParserResult();
 
         const blocking = blockingIssues(issues);
         if (blocking.length > 0) {
@@ -128,6 +152,7 @@ export const useConvertFile = () => {
         } = buildModel(network, {
           projections,
           labelMaxLength,
+          ...(sourceProjection === undefined ? {} : { sourceProjection }),
         });
         const allIssues = [...issues, ...builderIssues];
 
@@ -201,10 +226,6 @@ export const useConvertFile = () => {
     },
     [
       canImportModel,
-      floatValves,
-      remoteSetpointPrv,
-      variableSpeedPumps,
-      flowModulatingValves,
       projections,
       labelMaxLength,
       startNewProject,
@@ -217,8 +238,79 @@ export const useConvertFile = () => {
       userTracking,
     ],
   );
+};
 
-  return convertFile;
+export const useConvertFile = () => {
+  const parseSourceFile = useParseSourceFile();
+  const convertParserResult = useConvertParserResult();
+  const canImportModel = useCanImportModel();
+  const setDialogState = useSetAtom(dialogAtom);
+
+  return useCallback(
+    async (
+      converter: Converter,
+      vendor: ConverterVendor,
+      file: FileWithHandle,
+      source: string,
+    ) => {
+      const steps = converter.requiredPostProcessingSteps;
+      if (steps.length === 0) {
+        return convertParserResult(() => parseSourceFile(converter, file), {
+          vendor,
+          file,
+          source,
+        });
+      }
+
+      if (!canImportModel(vendor)) {
+        setDialogState({ type: "featurePaywall", feature: "convertModel" });
+        return;
+      }
+
+      setDialogState({
+        type: "convertModelWizard",
+        picked: {
+          vendor,
+          converter,
+          file,
+          source,
+          models: steps.includes("select-network")
+            ? await listSourceModels(converter, file)
+            : [],
+          isUnsavedCheckDone: true,
+        },
+      });
+    },
+    [parseSourceFile, convertParserResult, canImportModel, setDialogState],
+  );
+};
+
+const listSourceModels = async (
+  converter: Converter,
+  file: FileWithHandle,
+): Promise<SourceModelOption[]> => {
+  try {
+    return await converter.listModels({ files: [file] });
+  } catch (error) {
+    captureError(error as Error);
+    return [];
+  }
+};
+
+export const useConvertParsedModel = () => {
+  const checkUnsavedChanges = useUnsavedChangesCheck();
+  const convertParserResult = useConvertParserResult();
+
+  return useCallback(
+    (parsed: ParserResult, target: ConvertTarget) => {
+      const convert = () =>
+        convertParserResult(() => Promise.resolve(parsed), target);
+
+      if (target.isUnsavedCheckDone) void convert();
+      else checkUnsavedChanges(convert);
+    },
+    [checkUnsavedChanges, convertParserResult],
+  );
 };
 
 export const useConvertModel = () => {

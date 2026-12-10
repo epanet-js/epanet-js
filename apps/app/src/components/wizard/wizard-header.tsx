@@ -3,8 +3,8 @@ import { WizardStepIndicator, type Step } from "./wizard-step-indicator";
 import { CloseIcon } from "src/icons";
 interface WizardHeaderProps {
   title: string;
-  steps: Step[];
-  currentStep: number;
+  steps?: Step[];
+  currentStep?: number;
   onClose?: () => void;
   badge?: React.ReactNode;
 }
@@ -36,10 +36,12 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
         )}
       </div>
 
-      <WizardStepIndicator
-        steps={steps.map((step) => ({ ...step, ariaLabel: step.ariaLabel }))}
-        currentStep={currentStep}
-      />
+      {steps !== undefined && currentStep !== undefined && (
+        <WizardStepIndicator
+          steps={steps.map((step) => ({ ...step, ariaLabel: step.ariaLabel }))}
+          currentStep={currentStep}
+        />
+      )}
     </div>
   );
 };

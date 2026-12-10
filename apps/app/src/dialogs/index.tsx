@@ -24,6 +24,7 @@ import {
   ConvertModelFailedDialog,
   ConvertModelIssuesDialog,
 } from "src/dialogs/convert-model-issues";
+import { ConvertModelWizardDialog } from "src/dialogs/convert-model";
 import { NetworkProjectionDialog } from "src/dialogs/network-projection";
 import { CreateNew as CreateNewDialog } from "src/dialogs/create-new";
 import { SimulationReportDialog } from "src/dialogs/simulation-report";
@@ -501,6 +502,9 @@ export const Dialogs = memo(function Dialogs() {
     ))
     .with({ type: "convertModelFailed" }, ({ issues }) => (
       <ConvertModelFailedDialog issues={issues} onClose={onClose} />
+    ))
+    .with({ type: "convertModelWizard" }, ({ picked }) => (
+      <ConvertModelWizardDialog picked={picked} onClose={onClose} />
     ))
     .with({ type: "convertModelIssues" }, ({ issues }) => (
       <ConvertModelIssuesDialog issues={issues} onClose={onClose} />

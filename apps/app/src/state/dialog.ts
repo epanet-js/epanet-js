@@ -1,6 +1,12 @@
 import { atomWithReset } from "jotai/utils";
 import { ParserIssues } from "src/import/inp";
-import type { Issue } from "@epanet-js/converters";
+import type {
+  Converter,
+  Issue,
+  SourceModelOption,
+} from "@epanet-js/converters";
+import type { FileWithHandle } from "browser-fs-access";
+import type { ConverterVendor } from "src/lib/converters";
 import type { QualitySimulationType } from "src/simulation/simulation-settings";
 import { CurveId } from "@epanet-js/hydraulic-model";
 import type { CustomAttributeAssetType } from "@epanet-js/hydraulic-model";
@@ -80,6 +86,20 @@ export type InpIssuesDialogState = {
 export type ConvertModelFailedDialogState = {
   type: "convertModelFailed";
   issues: Issue[];
+};
+
+export type PickedConvertSource = {
+  vendor: ConverterVendor;
+  converter: Converter;
+  file: FileWithHandle;
+  models: SourceModelOption[];
+  source: string;
+  isUnsavedCheckDone?: boolean;
+};
+
+export type ConvertModelWizardDialogState = {
+  type: "convertModelWizard";
+  picked: PickedConvertSource;
 };
 
 export type ConvertModelIssuesDialogState = {
@@ -407,6 +427,7 @@ export type DialogState =
   | InpIssuesDialogState
   | ConvertModelFailedDialogState
   | ConvertModelIssuesDialogState
+  | ConvertModelWizardDialogState
   | { type: "loading" }
   | AlertInpOutputState
   | AlertExportInpState

@@ -3,6 +3,7 @@ export type {
   Converter,
   ListSourceModels,
   SourceModelOption,
+  PostProcessingStep,
 } from "./converter";
 export type { ParserInput, SourceFile, SourceFileSlice } from "./source-file";
 export type {

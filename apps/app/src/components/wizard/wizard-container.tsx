@@ -1,9 +1,11 @@
-import React from "react";
+import React, { type ComponentProps } from "react";
 import { BaseDialog, useDialogState } from "src/components/dialog";
 
 interface WizardContainerProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
+  size?: ComponentProps<typeof BaseDialog>["size"];
+  height?: ComponentProps<typeof BaseDialog>["height"];
   onDragOver?: (e: React.DragEvent) => void;
   onDrop?: (e: React.DragEvent) => void;
 }
@@ -11,6 +13,8 @@ interface WizardContainerProps {
 export const WizardContainer: React.FC<WizardContainerProps> = ({
   children,
   footer,
+  size = "lg",
+  height = "xl",
   onDragOver,
   onDrop,
 }) => {
@@ -18,8 +22,8 @@ export const WizardContainer: React.FC<WizardContainerProps> = ({
 
   return (
     <BaseDialog
-      size="lg"
-      height="xl"
+      size={size}
+      height={height}
       isOpen={true}
       onClose={closeDialog}
       preventClose={true}

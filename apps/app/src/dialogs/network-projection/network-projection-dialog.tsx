@@ -28,15 +28,7 @@ import { useTranslate } from "src/hooks/use-translate";
 
 const DEBOUNCE_MS = 200;
 
-export const NetworkProjectionDialog = ({
-  source,
-  previewGeoJson,
-  onImportWithProjection,
-  filename,
-  flowUnits,
-  initialProjection,
-  suggestedXyScale,
-}: {
+type ProjectionPickerProps = {
   source: "import" | "map-panel";
   previewGeoJson: FeatureCollection;
   onImportWithProjection: (projection: Projection, extent?: BBox) => void;
@@ -44,6 +36,62 @@ export const NetworkProjectionDialog = ({
   flowUnits: string;
   initialProjection?: Proj4Projection;
   suggestedXyScale?: number;
+};
+
+type ProjectionPickerControls = {
+  body: React.ReactNode;
+  canApply: boolean;
+  apply: () => void;
+  skip: () => void;
+  close: () => void;
+};
+
+export const NetworkProjectionDialog = (props: ProjectionPickerProps) => {
+  const t = useTranslate();
+  const { source, initialProjection } = props;
+
+  return (
+    <ProjectionPicker {...props}>
+      {({ body, canApply, apply, skip, close }) => (
+        <BaseDialog
+          title={t("networkProjection.title")}
+          size="xxl"
+          height="xxl"
+          isOpen={true}
+          onClose={close}
+          footer={
+            <SimpleDialogActions
+              action={t("networkProjection.applyBasemap")}
+              onAction={apply}
+              isDisabled={!canApply}
+              secondary={{
+                action:
+                  source === "map-panel" && initialProjection
+                    ? t("networkProjection.removeBasemap")
+                    : t("networkProjection.loadWithoutBasemap"),
+                onClick: skip,
+              }}
+            />
+          }
+        >
+          {body}
+        </BaseDialog>
+      )}
+    </ProjectionPicker>
+  );
+};
+
+export const ProjectionPicker = ({
+  source,
+  previewGeoJson,
+  onImportWithProjection,
+  filename,
+  flowUnits,
+  initialProjection,
+  suggestedXyScale,
+  children,
+}: ProjectionPickerProps & {
+  children: (controls: ProjectionPickerControls) => React.ReactNode;
 }) => {
   const { closeDialog } = useDialogState();
   const { projectionsArray: projections } = useProjections();
@@ -374,83 +422,69 @@ export const NetworkProjectionDialog = ({
   const isLoading = isBuilding || isProjecting;
   const candidateProjections = visibleCandidates.map((c) => c.projection);
 
-  return (
-    <BaseDialog
-      title={t("networkProjection.title")}
-      size="xxl"
-      height="xxl"
-      isOpen={true}
-      onClose={handleClose}
-      footer={
-        <SimpleDialogActions
-          action={t("networkProjection.applyBasemap")}
-          onAction={handleApplyBasemap}
-          isDisabled={!selectedProjection || !!projectionError}
-          secondary={{
-            action:
-              source === "map-panel" && initialProjection
-                ? t("networkProjection.removeBasemap")
-                : t("networkProjection.loadWithoutBasemap"),
-            onClick: handleLoadWithoutBasemap,
-          }}
+  const hasSelection = !!selectedLocation || !!selectedProjection;
+
+  const body = (
+    <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="shrink-0 w-75 border-r pt-4 px-4 flex flex-col min-h-0">
+        <ProjectionSearch
+          projections={projections}
+          onLocationSelect={handleLocationSelect}
+          onProjectionSelect={handleProjectionSelectFromSearch}
+          onSearched={handleSearched}
+          onSearchError={setIsSearchUnavailable}
         />
-      }
-    >
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <div className="shrink-0 w-75 border-r pt-4 px-4 flex flex-col min-h-0">
-          <ProjectionSearch
-            projections={projections}
-            onLocationSelect={handleLocationSelect}
-            onProjectionSelect={handleProjectionSelectFromSearch}
-            onSearched={handleSearched}
-            onSearchError={setIsSearchUnavailable}
-          />
 
-          {isSearchUnavailable && (
-            <p className="mt-2 flex items-start gap-2 text-size-base p-3 border text-default border-warning-line rounded-base bg-warning-subtle shrink-0">
-              <WarningIcon className="mt-0.5 text-warning" />
-              {t("networkProjection.searchUnavailable")}
-            </p>
-          )}
+        {isSearchUnavailable && (
+          <p className="mt-2 flex items-start gap-2 text-size-base p-3 border text-default border-warning-line rounded-base bg-warning-subtle shrink-0">
+            <WarningIcon className="mt-0.5 text-warning" />
+            {t("networkProjection.searchUnavailable")}
+          </p>
+        )}
 
-          {selectedLocation || selectedProjection ? (
-            <div className="flex-1 min-h-0 flex flex-col">
-              <ProjectionResults
-                projections={
-                  selectedLocation || initialProjection
-                    ? candidateProjections
-                    : []
-                }
-                selectedProjection={selectedProjection}
-                onSelect={handleProjectionSelectFromResults}
-                isLoading={isBuilding}
-                showEmptyState={!!selectedLocation || !!initialProjection}
-              />
-              {projectionError && (
-                <p className="mt-2 flex items-start gap-2 text-size-base text-default p-3 border border-error-line dark:border-red-800 rounded-base bg-error-subtle dark:bg-red-950 shrink-0">
-                  <ErrorIcon className="mt-0.5 text-error" />
-                  {projectionError}
-                </p>
-              )}
-            </div>
-          ) : (
-            <ProjectionEmptyState />
-          )}
-        </div>
+        {hasSelection ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <ProjectionResults
+              projections={
+                selectedLocation || initialProjection
+                  ? candidateProjections
+                  : []
+              }
+              selectedProjection={selectedProjection}
+              onSelect={handleProjectionSelectFromResults}
+              isLoading={isBuilding}
+              showEmptyState={!!selectedLocation || !!initialProjection}
+            />
+            {projectionError && (
+              <p className="mt-2 flex items-start gap-2 text-size-base text-default p-3 border border-error-line dark:border-red-800 rounded-base bg-error-subtle dark:bg-red-950 shrink-0">
+                <ErrorIcon className="mt-0.5 text-error" />
+                {projectionError}
+              </p>
+            )}
+          </div>
+        ) : (
+          <ProjectionEmptyState />
+        )}
+      </div>
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
         <MapPreview
           setHandle={setHandle}
           geoJSON={displayGeoJSON}
           showBasemap={showBasemap}
-          onBoundsChange={
-            selectedLocation || selectedProjection
-              ? handleBoundsChange
-              : undefined
-          }
+          onBoundsChange={hasSelection ? handleBoundsChange : undefined}
           isLoading={isLoading}
         />
       </div>
-    </BaseDialog>
+    </div>
   );
+
+  return children({
+    body,
+    canApply: !!selectedProjection && !projectionError,
+    apply: handleApplyBasemap,
+    skip: handleLoadWithoutBasemap,
+    close: handleClose,
+  });
 };
 
 const computeBounds = (geoJson: FeatureCollection): string => {

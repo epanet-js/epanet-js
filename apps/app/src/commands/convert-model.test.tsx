@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { emptyNetworkData, type NetworkData } from "@epanet-js/converters";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
@@ -38,6 +38,41 @@ describe("convertModel", () => {
 
   beforeEach(() => {
     stubProjectionsReady();
+  });
+
+  it("opens the wizard with the networks of the file when the converter requires selecting one", async () => {
+    stubFileOpen();
+    const networks = [
+      { ref: "1", label: "First" },
+      { ref: "2", label: "Second", isDefault: true },
+    ];
+    const converter = stubConverter(
+      "synergi",
+      { network: aNetwork(), issues: [] },
+      {
+        listModels: () => Promise.resolve(networks),
+        requiredPostProcessingSteps: ["select-network", "project"],
+      },
+    );
+    const store = setInitialState({
+      hydraulicModel: HydraulicModelBuilder.empty(),
+    });
+
+    renderComponent({ store });
+    await triggerCommand();
+    await doFileSelection(aTestFile({ filename: "my-network.stub" }));
+
+    await waitFor(() =>
+      expect(store.get(dialogAtom)).toEqual({
+        type: "convertModelWizard",
+        picked: expect.objectContaining({
+          vendor: "synergi",
+          converter,
+          models: networks,
+          source: "toolbar",
+        }),
+      }),
+    );
   });
 
   it("builds the model the converter parsed", async () => {
@@ -511,6 +546,8 @@ describe("convertModel", () => {
       name: "Synergi",
       extensions: [".mdb"],
       parseNetworkData: () => Promise.reject(new Error("cannot read")),
+      listModels: () => Promise.resolve([]),
+      requiredPostProcessingSteps: [],
     });
     const previousModel = HydraulicModelBuilder.with().aJunction(1).build();
     const store = setInitialState({ hydraulicModel: previousModel });

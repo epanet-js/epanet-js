@@ -21,6 +21,7 @@ import {
 import {
   createProjectionMapper,
   type Proj4Projection,
+  type Projection,
 } from "@epanet-js/projections";
 import type { BBox } from "geojson";
 import type { Maybe } from "purify-ts/Maybe";
@@ -49,6 +50,7 @@ export type BuildModelOptions = {
   projections: Map<string, Proj4Projection>;
   labelMaxLength?: number;
   originalProjection?: Proj4Projection;
+  sourceProjection?: Projection;
 };
 
 export type BuildModelResult = {
@@ -67,7 +69,12 @@ export type BuildModelResult = {
 
 export const buildModel = (
   network: NetworkData,
-  { projections, labelMaxLength, originalProjection }: BuildModelOptions,
+  {
+    projections,
+    labelMaxLength,
+    originalProjection,
+    sourceProjection: chosenProjection,
+  }: BuildModelOptions,
 ): BuildModelResult => {
   const headlossFormula: HeadlossFormula = network.headlossFormula ?? "H-W";
   const baseSpec = presets[chooseUnitSystem(network.units.flow)];
@@ -99,7 +106,8 @@ export const buildModel = (
   });
 
   const issues = new IssueCollector();
-  const sourceProjection = resolveProjection(network, projections);
+  const sourceProjection =
+    chosenProjection ?? resolveProjection(network, projections);
   const { toWgs84 } = createProjectionMapper(sourceProjection);
 
   const patternIdByRef = addPatterns(hydraulicModel, network, {
