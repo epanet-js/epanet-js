@@ -118,7 +118,7 @@ describe("AssetDataTable", () => {
 
     // Trigger copy by dispatching a copy event on the grid container —
     // jsdom doesn't synthesise the clipboard event from Ctrl+C keydown.
-    // The clipboard feature's handleCopyEvent → copySelection →
+    // The grid's onCopy → copySelection →
     // onClipboardCopy → AssetDataTable's handleCopy → notify.
     fireEvent.copy(screen.getByRole("grid"));
 

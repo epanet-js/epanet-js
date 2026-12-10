@@ -43,6 +43,7 @@ declare module "@tanstack/react-table" {
     onClipboardPaste?: (info: ClipboardPasteInfo) => void;
     onCopyPermissionDenied?: () => void;
     onPastePermissionDenied?: () => void;
+    onPasteUnsupported?: () => void;
     onDataChange?: (data: TData[]) => void | Promise<void>;
     patchRow?: PatchRowFn;
   }
@@ -62,8 +63,6 @@ declare module "@tanstack/react-table" {
   interface Table<TData extends RowData> {
     copySelection: (options?: CopySelectionOptions) => Promise<void>;
     pasteSelection: () => Promise<void>;
-    handleCopyEvent: (e: React.ClipboardEvent) => void;
-    handlePasteEvent: (e: React.ClipboardEvent) => void;
     applyPaste: (text: string) => Promise<void>;
   }
 
@@ -326,7 +325,7 @@ export const ClipboardFeature: TableFeature = {
       if (info) table.options.onClipboardCopy?.(info);
     };
 
-    table.applyPaste = async (text: string) => {
+    const pasteText = async (text: string) => {
       const selection = table.getSelection?.();
       if (!selection) return;
       if (table.options.readOnly) return;
@@ -403,39 +402,34 @@ export const ClipboardFeature: TableFeature = {
       });
     };
 
+    table.applyPaste = async (text: string) => {
+      try {
+        await pasteText(text);
+      } catch (error) {
+        captureError(enrichError("Data grid: paste failed", error));
+      }
+    };
+
     table.pasteSelection = async () => {
       const selection = table.getSelection?.();
       if (!selection || table.options.readOnly) return;
+      if (typeof navigator.clipboard?.readText !== "function") {
+        table.options.onPasteUnsupported?.();
+        return;
+      }
+      let text: string;
       try {
-        const text = await navigator.clipboard.readText();
-        await table.applyPaste(text);
+        text = await navigator.clipboard.readText();
       } catch (error) {
         if (errorName(error) === "NotAllowedError") {
           captureWarning("Data grid: clipboard read denied", error);
           table.options.onPastePermissionDenied?.();
           return;
         }
-        captureError(enrichError("Data grid: paste failed", error));
+        captureError(enrichError("Data grid: clipboard read failed", error));
+        return;
       }
-    };
-
-    table.handleCopyEvent = (e: React.ClipboardEvent) => {
-      const selection = table.getSelection?.();
-      if (!selection) return;
-      e.preventDefault();
-      void table.copySelection();
-    };
-
-    table.handlePasteEvent = (e: React.ClipboardEvent) => {
-      const selection = table.getSelection?.();
-      if (!selection) return;
-      e.preventDefault();
-      // Read synchronously from the ClipboardEvent. Going through
-      // navigator.clipboard.readText() can trigger an async permission
-      // check that steals window focus and breaks document-level
-      // keyboard shortcuts (undo/redo) until the grid is re-focused.
-      const text = e.clipboardData.getData("text/plain");
-      void table.applyPaste(text);
+      await table.applyPaste(text);
     };
   },
 

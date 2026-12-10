@@ -841,6 +841,7 @@
   "clipboardPermissionDeniedTitle": "Could not copy to clipboard",
   "clipboardPasteDeniedTitle": "Could not paste from clipboard",
   "clipboardPermissionDenied": "Clipboard access is blocked. Enable it in your browser's site settings, then try again.",
+  "clipboardPasteUnsupported": "This browser doesn't let the app read the clipboard. Press Ctrl+V (⌘V on Mac) to paste instead.",
   "savePermissionDenied": "Permission to write the file was denied. The project was not saved.",
   "onlyOneInp": "Multiple INPs",
   "onlyOneInpExplain": "Only one INP file is allowed at a time.\nThe first one will be used.",

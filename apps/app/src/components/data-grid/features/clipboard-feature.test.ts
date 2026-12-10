@@ -35,6 +35,7 @@ type TableOptions = {
   autoExtendOnPaste?: boolean;
   onClipboardCopy?: (info: unknown) => void;
   onClipboardPaste?: (info: unknown) => void;
+  onPasteUnsupported?: () => void;
   sortable?: boolean;
   maxClipboardRows?: number;
 };
@@ -64,6 +65,7 @@ const useClipboardTable = (options: TableOptions) =>
     autoExtendOnPaste: options.autoExtendOnPaste,
     onClipboardCopy: options.onClipboardCopy as never,
     onClipboardPaste: options.onClipboardPaste as never,
+    onPasteUnsupported: options.onPasteUnsupported,
     maxClipboardRows: options.maxClipboardRows,
   });
 
@@ -996,6 +998,25 @@ describe("ClipboardFeature", () => {
       expect(onChange).toHaveBeenCalledWith([
         { id: "1", name: "ALICE", value: "100" },
       ]);
+    });
+
+    it("reports the paste as unsupported when the browser cannot read the clipboard", async () => {
+      Object.assign(navigator, { clipboard: { writeText: vi.fn() } });
+      const onChange = vi.fn();
+      const onPasteUnsupported = vi.fn();
+      const data: TestRow[] = [{ id: "1", name: "Alice", value: "100" }];
+
+      const { result } = renderHook(() =>
+        useClipboardTable({ data, onChange, onPasteUnsupported }),
+      );
+      act(() => result.current.selectRange(single(1, 0)));
+
+      await act(async () => {
+        await result.current.pasteSelection();
+      });
+
+      expect(onPasteUnsupported).toHaveBeenCalledOnce();
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it("does nothing when readOnly is set", async () => {

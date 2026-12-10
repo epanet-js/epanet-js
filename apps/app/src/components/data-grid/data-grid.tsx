@@ -192,6 +192,14 @@ export const DataGrid = forwardRef(function DataGrid<
         description: translate("clipboardPermissionDenied"),
         Icon: WarningIcon,
       }),
+    onPasteUnsupported: () =>
+      notify({
+        variant: "warning",
+        size: "md",
+        title: translate("clipboardPasteDeniedTitle"),
+        description: translate("clipboardPasteUnsupported"),
+        Icon: WarningIcon,
+      }),
     maxClipboardRows,
     patchRow: patchRowFn,
     // Column sizing options
@@ -461,7 +469,8 @@ export const DataGrid = forwardRef(function DataGrid<
     (e: React.ClipboardEvent) => {
       if (!table.getSelection()) return;
       e.preventDefault();
-      busyApi.runBusyAsync(() => table.pasteSelection());
+      const text = e.clipboardData.getData("text/plain");
+      busyApi.runBusyAsync(() => table.applyPaste(text));
     },
     [table, busyApi],
   );

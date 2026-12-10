@@ -2222,6 +2222,40 @@ describe("DataGrid", () => {
     });
   });
 
+  describe("paste", () => {
+    it("pastes from the paste event without reading the clipboard API", async () => {
+      const user = setupUser();
+      const onChange = vi.fn();
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: vi.fn() },
+        configurable: true,
+        writable: true,
+      });
+
+      render(
+        <DataGrid
+          data={defaultData}
+          columns={columns}
+          onChange={onChange}
+          createRow={createRow}
+        />,
+      );
+
+      await user.click(screen.getByDisplayValue("10.5"));
+      fireEvent.paste(screen.getByRole("grid"), {
+        clipboardData: { getData: () => "42" },
+      });
+
+      await waitFor(() => {
+        expect(onChange).toHaveBeenCalledWith([
+          { ...defaultData[0], value: 42 },
+          defaultData[1],
+          defaultData[2],
+        ]);
+      });
+    });
+  });
+
   describe("header and footer rows", () => {
     it("keeps keys typed in a header row away from the grid", async () => {
       const user = setupUser();
