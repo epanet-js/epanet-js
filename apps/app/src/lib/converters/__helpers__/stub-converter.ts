@@ -10,6 +10,8 @@ export const stubConverter = (
     name: "Stub",
     extensions: [".stub"],
     parseNetworkData: () => Promise.resolve(result),
+    listModels: () =>
+      Promise.resolve([{ ref: "model", label: "Model", isDefault: true }]),
     ...overrides,
   };
   registerConverter(vendor, converter);

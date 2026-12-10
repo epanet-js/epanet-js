@@ -1,5 +1,9 @@
 export type { ParseNetworkData, ParserResult } from "./parser";
-export type { Converter } from "./converter";
+export type {
+  Converter,
+  ListSourceModels,
+  SourceModelOption,
+} from "./converter";
 export type { ParserInput, SourceFile, SourceFileSlice } from "./source-file";
 export type {
   ControlData,
