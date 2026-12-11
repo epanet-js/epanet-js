@@ -113,7 +113,8 @@ export type UpgradeOrigin =
   | "upgrade"
   | "priorityAccess"
   | "menu"
-  | "panel";
+  | "panel"
+  | "dialog";
 
 export type UpgradeDialogState = {
   type: "upgrade";
@@ -278,7 +279,8 @@ export type PaywallFeature =
   | "runScripts"
   | "editScripts"
   | "scriptAssistant"
-  | "sensorData";
+  | "sensorData"
+  | "demandPatternRules";
 
 export type FeaturePaywallDialogState = {
   type: "featurePaywall";

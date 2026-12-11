@@ -16,6 +16,7 @@ const defaultPermissions: Permissions = {
   canImportSynergi: false,
   canImportInfoworks: false,
   canImportSensorData: false,
+  canUseDemandPatternRules: false,
   canRunScripts: false,
   canEditScripts: false,
   canUseScriptAssistant: false,

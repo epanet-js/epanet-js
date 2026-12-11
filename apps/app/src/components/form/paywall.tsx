@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useSetAtom } from "jotai";
 import { Tooltip } from "@epanet-js/ui-kit";
-import { type PaywallFeature } from "src/state/dialog";
+import { type PaywallFeature, type UpgradeOrigin } from "src/state/dialog";
 import { usePaywall, useStartUpgrade } from "src/hooks/use-paywall";
 import { useTranslate } from "src/hooks/use-translate";
 import {
@@ -141,17 +141,16 @@ export const UpgradeCard = ({
   </div>
 );
 
-// Bordered CTA card explaining a paid feature, with an Upgrade button that opens
-// the paywall. Useful for list-shaped paywalls where a per-field lock icon
-// wouldn't convey that the whole list is gated.
-export const PaywallUpgradeBox = ({
+export const PaywallUpgradeButton = ({
   feature,
-  title,
-  description,
+  source,
+  size,
+  className,
 }: {
   feature: PaywallFeature;
-  title: string;
-  description: string;
+  source: UpgradeOrigin;
+  size?: "sm";
+  className?: string;
 }) => {
   const translate = useTranslate();
   const { openPaywall } = useFeatureLock(feature);
@@ -163,11 +162,7 @@ export const PaywallUpgradeBox = ({
   const canStartTrial = isTrialAvailable(user) && !isTrialEmailRefused;
 
   const captureStart = () =>
-    userTracking.capture({
-      name: "trial.clickedStart",
-      source: "panel",
-      feature,
-    });
+    userTracking.capture({ name: "trial.clickedStart", source, feature });
 
   const startTrial = async () => {
     captureStart();
@@ -179,34 +174,64 @@ export const PaywallUpgradeBox = ({
     setTrialAfterSignIn(true);
   };
 
+  if (!canStartTrial)
+    return (
+      <Button
+        variant="primary"
+        size={size}
+        className={className}
+        onClick={openPaywall}
+      >
+        {translate("upgrade")}
+      </Button>
+    );
+
+  if (isSignedIn)
+    return (
+      <Button
+        variant="primary"
+        size={size}
+        className={`relative ${className ?? ""}`}
+        onClick={() => void startTrial()}
+        disabled={isLoading}
+      >
+        <span className={isLoading ? "invisible" : undefined}>
+          {translate("trial.startFree")}
+        </span>
+        {isLoading && <RefreshIcon className="animate-spin absolute" />}
+      </Button>
+    );
+
   return (
-    <UpgradeCard title={title} description={description} className="mx-3 mb-3">
-      {!canStartTrial ? (
-        <Button variant="primary" onClick={openPaywall}>
-          {translate("upgrade")}
-        </Button>
-      ) : isSignedIn ? (
-        <Button
-          variant="primary"
-          className="relative"
-          onClick={() => void startTrial()}
-          disabled={isLoading}
-        >
-          <span className={isLoading ? "invisible" : undefined}>
-            {translate("trial.startFree")}
-          </span>
-          {isLoading && <RefreshIcon className="animate-spin absolute" />}
-        </Button>
-      ) : (
-        <SignInButton
-          forceRedirectUrl={buildAfterSignupUrl("activatingTrial")}
-          signUpForceRedirectUrl={buildAfterSignupUrl("activatingTrial")}
-        >
-          <Button variant="primary" onClick={signInToStartTrial}>
-            {translate("trial.startFree")}
-          </Button>
-        </SignInButton>
-      )}
-    </UpgradeCard>
+    <SignInButton
+      forceRedirectUrl={buildAfterSignupUrl("activatingTrial")}
+      signUpForceRedirectUrl={buildAfterSignupUrl("activatingTrial")}
+    >
+      <Button
+        variant="primary"
+        size={size}
+        className={className}
+        onClick={signInToStartTrial}
+      >
+        {translate("trial.startFree")}
+      </Button>
+    </SignInButton>
   );
 };
+
+// Bordered CTA card explaining a paid feature, with an Upgrade button that opens
+// the paywall. Useful for list-shaped paywalls where a per-field lock icon
+// wouldn't convey that the whole list is gated.
+export const PaywallUpgradeBox = ({
+  feature,
+  title,
+  description,
+}: {
+  feature: PaywallFeature;
+  title: string;
+  description: string;
+}) => (
+  <UpgradeCard title={title} description={description} className="mx-3 mb-3">
+    <PaywallUpgradeButton feature={feature} source="panel" />
+  </UpgradeCard>
+);

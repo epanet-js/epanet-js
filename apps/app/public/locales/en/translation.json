@@ -2050,7 +2050,15 @@
     "otherPatterns": "Other patterns",
     "allPatterns": "All patterns",
     "removePatternRule": "Remove pattern rule",
-    "total": "Total"
+    "total": "Total",
+    "patternRulesLocked": "Pattern rules are a paid feature.",
+    "paywall": {
+      "title": "Upgrade to scale demands by pattern",
+      "description1": "Scale each demand pattern by its own factor, so residential, industrial and leakage demands can grow independently.",
+      "description2": "Set a factor or a target average demand per pattern and see the totals update as you type.",
+      "plans": "Pattern rules are available on paid plans.",
+      "trial": "Pattern rules are a paid feature. Activate your free trial to get full access for 14 days—no credit card required."
+    }
   },
   "curves": {
     "title": "Curves",

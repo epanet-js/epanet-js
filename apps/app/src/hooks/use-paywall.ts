@@ -78,6 +78,10 @@ const FEATURE_CONFIG: Record<PaywallFeature, FeatureConfig> = {
     permission: "canImportSensorData",
     dialog: { type: "featurePaywall", feature: "sensorData" },
   },
+  demandPatternRules: {
+    permission: "canUseDemandPatternRules",
+    dialog: { type: "featurePaywall", feature: "demandPatternRules" },
+  },
 };
 
 // Pure routing: the dialog that starts the upgrade flow for a feature,

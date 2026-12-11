@@ -15,6 +15,7 @@ import {
   withPatternFactor,
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
+import { Callout } from "@epanet-js/ui-kit";
 import {
   DataGrid,
   type DataGridRef,
@@ -25,9 +26,13 @@ import {
   textColumn,
 } from "src/components/data-grid";
 import { NumericField } from "src/components/form/numeric-field";
+import {
+  PaywallUpgradeButton,
+  useFeatureLock,
+} from "src/components/form/paywall";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { CloseIcon } from "src/icons";
+import { CloseIcon, PaywallLockIcon } from "src/icons";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { AddPatternRuleButton } from "./add-pattern-rule-button";
@@ -72,6 +77,9 @@ export const DemandAdjustmentEditor = ({
   onChange,
   onRowKeysChange,
 }: DemandAdjustmentEditorProps) => {
+  const { isLocked: rulesLocked, openPaywall } =
+    useFeatureLock("demandPatternRules");
+  const rulesReadOnly = readOnly || rulesLocked;
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
   const projectSettings = useAtomValue(projectSettingsAtom);
@@ -177,7 +185,7 @@ export const DemandAdjustmentEditor = ({
           emptyValue: null,
           decimals: DECIMALS,
           defaultValue: fallbackFactor,
-          isReadOnly: readOnly,
+          isReadOnly: rulesReadOnly,
           validate: (value) => value >= 0,
         }),
       ),
@@ -187,7 +195,7 @@ export const DemandAdjustmentEditor = ({
           size: 128,
           emptyValue: null,
           decimals: DECIMALS,
-          isReadOnly: readOnly,
+          isReadOnly: rulesReadOnly,
           defaultValue: (rowIndex) =>
             adjustedAverageDemand(
               rows[rowIndex].base,
@@ -205,7 +213,15 @@ export const DemandAdjustmentEditor = ({
         }),
       ),
     ],
-    [translate, flowUnit, fallbackFactor, readOnly, rows, adjustment, averages],
+    [
+      translate,
+      flowUnit,
+      fallbackFactor,
+      rulesReadOnly,
+      rows,
+      adjustment,
+      averages,
+    ],
   );
 
   const sortableColumns = useMemo(() => {
@@ -320,11 +336,31 @@ export const DemandAdjustmentEditor = ({
         )} ${flowUnit}`,
       }))}
       onSelect={addRow}
+      locked={
+        rulesLocked
+          ? { label: translate("paywall.tooltip"), onClick: openPaywall }
+          : undefined
+      }
     />
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div className="flex-1 min-h-0 flex flex-col gap-2">
+      {rulesLocked && !readOnly && rowKeys.length > 0 && (
+        <Callout variant="default" Icon={PaywallLockIcon}>
+          <div className="flex items-center gap-2">
+            <span className="grow min-w-0 font-semibold">
+              {translate("demandAdjustments.patternRulesLocked")}
+            </span>
+            <PaywallUpgradeButton
+              feature="demandPatternRules"
+              source="dialog"
+              size="sm"
+              className="shrink-0 -my-1.5"
+            />
+          </div>
+        </Callout>
+      )}
       <DataGrid
         ref={gridRef}
         variant="form"
@@ -334,7 +370,7 @@ export const DemandAdjustmentEditor = ({
         createRow={placeholderRow}
         getRowId={(row) => String(row.key)}
         sortable
-        readOnly={readOnly}
+        readOnly={rulesReadOnly}
         rowActions={rowActions}
         headerRows={headerRows}
         footerRows={footerRows}

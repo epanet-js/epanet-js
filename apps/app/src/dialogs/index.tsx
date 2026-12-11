@@ -75,6 +75,7 @@ import { ConvertModelPaywallConnector } from "src/dialogs/paywall/convert-model-
 import { ModelBuilderPaywallConnector } from "src/dialogs/paywall/model-builder-connector";
 import { ScriptingPaywallConnector } from "src/dialogs/paywall/scripting-connector";
 import { SensorDataPaywallConnector } from "src/dialogs/paywall/sensor-data-connector";
+import { DemandPatternRulesPaywallConnector } from "src/dialogs/paywall/demand-pattern-rules-connector";
 import { ElevationTileErrorsDialog } from "src/dialogs/elevation-tile-errors";
 import { GisImportErrorsDialog } from "src/dialogs/gis-import-errors";
 import { ActivatingTrialDialog } from "src/dialogs/activating-trial";
@@ -348,6 +349,9 @@ export const Dialogs = memo(function Dialogs() {
     }
     if (dialog.feature === "sensorData") {
       return <SensorDataPaywallConnector onClose={onClose} />;
+    }
+    if (dialog.feature === "demandPatternRules") {
+      return <DemandPatternRulesPaywallConnector onClose={onClose} />;
     }
     return <ElevationsPaywallConnector onClose={onClose} />;
   }

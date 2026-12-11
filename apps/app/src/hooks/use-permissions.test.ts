@@ -15,6 +15,7 @@ describe("resolvePermissions", () => {
     expect(p.canImportSynergi).toBe(false);
     expect(p.canImportInfoworks).toBe(false);
     expect(p.canImportSensorData).toBe(false);
+    expect(p.canUseDemandPatternRules).toBe(false);
     expect(p.canUpgrade).toBe(true);
     expect(p.canManageOrganization).toBe(false);
   });
@@ -33,6 +34,7 @@ describe("resolvePermissions", () => {
       expect(p.canImportSynergi).toBe(true);
       expect(p.canImportInfoworks).toBe(true);
       expect(p.canImportSensorData).toBe(true);
+      expect(p.canUseDemandPatternRules).toBe(true);
       expect(p.canUpgrade).toBe(false);
       expect(p.canManageOrganization).toBe(false);
     },
@@ -42,6 +44,7 @@ describe("resolvePermissions", () => {
     const p = resolvePermissions("education", false, false, false);
     expect(p.canAddCustomLayers).toBe(true);
     expect(p.canImportSensorData).toBe(true);
+    expect(p.canUseDemandPatternRules).toBe(true);
     expect(p.canUseScenarios).toBe(true);
     expect(p.canUseElevations).toBe(true);
     expect(p.canUsePipeAttributes).toBe(true);
@@ -62,6 +65,7 @@ describe("resolvePermissions", () => {
     expect(p.canImportSynergi).toBe(true);
     expect(p.canImportInfoworks).toBe(true);
     expect(p.canImportSensorData).toBe(true);
+    expect(p.canUseDemandPatternRules).toBe(true);
     expect(p.canUpgrade).toBe(true);
     expect(p.canManageOrganization).toBe(false);
   });
@@ -73,6 +77,7 @@ describe("resolvePermissions", () => {
     expect(p.canUseCustomAttributes).toBe(true);
     expect(p.canUseScenarios).toBe(true);
     expect(p.canImportSensorData).toBe(true);
+    expect(p.canUseDemandPatternRules).toBe(true);
     expect(p.canAddCustomLayers).toBe(false);
     expect(p.canUseElevations).toBe(false);
     expect(p.canValidateModelAttributes).toBe(false);

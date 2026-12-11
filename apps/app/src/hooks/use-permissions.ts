@@ -20,6 +20,7 @@ export type Permissions = {
   canImportSynergi: boolean;
   canImportInfoworks: boolean;
   canImportSensorData: boolean;
+  canUseDemandPatternRules: boolean;
   canRunScripts: boolean;
   canEditScripts: boolean;
   canUseScriptAssistant: boolean;
@@ -50,6 +51,7 @@ export const resolvePermissions = (
     canImportSynergi: hasPaidAccess,
     canImportInfoworks: hasPaidAccess,
     canImportSensorData: hasPaidAccess || isDemoNetwork,
+    canUseDemandPatternRules: hasPaidAccess || isDemoNetwork,
     canRunScripts: hasPaidAccess || isDemoNetwork,
     canEditScripts: hasPaidAccess || isDemoNetwork,
     canUseScriptAssistant: (plan === "pro" && !trialActive) || plan === "teams",
