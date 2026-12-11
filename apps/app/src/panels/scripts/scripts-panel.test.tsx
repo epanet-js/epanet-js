@@ -1528,9 +1528,11 @@ describe("ScriptsPanel", () => {
     it("shows a field for each parameter, filled with its default", async () => {
       await openScript(SOURCE);
 
-      expect(screen.getByLabelText("Minimum diameter")).toHaveValue("100");
-      expect(screen.getByLabelText("Tag")).toHaveValue("renewal");
-      expect(screen.getByLabelText("Zone")).toHaveValue("");
+      expect(screen.getByLabelText("Value for: Minimum diameter")).toHaveValue(
+        "100",
+      );
+      expect(screen.getByLabelText("Value for: Tag")).toHaveValue("renewal");
+      expect(screen.getByLabelText("Value for: Zone")).toHaveValue("");
       expect(screen.getByLabelText("Dry run")).toBeChecked();
       expect(
         screen.getByRole("button", {
@@ -1542,10 +1544,13 @@ describe("ScriptsPanel", () => {
     it("hands the run the values entered, null for a cleared optional one", async () => {
       const user = await openScript(SOURCE);
 
-      await user.clear(screen.getByLabelText("Minimum diameter"));
-      await user.type(screen.getByLabelText("Minimum diameter"), "150.5");
-      await user.clear(screen.getByLabelText("Tag"));
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.clear(screen.getByLabelText("Value for: Minimum diameter"));
+      await user.type(
+        screen.getByLabelText("Value for: Minimum diameter"),
+        "150.5",
+      );
+      await user.clear(screen.getByLabelText("Value for: Tag"));
+      await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
       await user.click(screen.getByLabelText("Dry run"));
       await user.click(runButton());
 
@@ -1564,7 +1569,7 @@ describe("ScriptsPanel", () => {
     it("leaves untouched parameters out, so the script takes their defaults", async () => {
       const user = await openScript(SOURCE);
 
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
       await user.click(runButton());
 
       expect(startScriptRun).toHaveBeenCalledWith(
@@ -1575,54 +1580,76 @@ describe("ScriptsPanel", () => {
     it("shows the default as a placeholder when a required value is cleared", async () => {
       const user = await openScript(SOURCE);
 
-      await user.clear(screen.getByLabelText("Minimum diameter"));
+      await user.clear(screen.getByLabelText("Value for: Minimum diameter"));
 
-      expect(screen.getByLabelText("Minimum diameter")).toHaveAttribute(
-        "placeholder",
-        "100",
-      );
+      expect(
+        screen.getByLabelText("Value for: Minimum diameter"),
+      ).toHaveAttribute("placeholder", "100");
     });
 
-    it("blocks the run until a required value without a default is filled in", async () => {
+    it("marks a required value without a default", async () => {
+      await openScript(SOURCE);
+
+      expect(
+        screen.getByLabelText("Value for: Zone"),
+      ).toHaveAccessibleDescription("Required");
+      expect(runButton()).toBeEnabled();
+    });
+
+    it("focuses the missing value instead of running", async () => {
       const user = await openScript(SOURCE);
 
-      expect(screen.getByLabelText("Zone")).toHaveAccessibleDescription(
-        "Required",
+      await user.click(runButton());
+
+      expect(startScriptRun).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Value for: Zone")).toHaveFocus();
+    });
+
+    it("runs once the missing value is filled in", async () => {
+      const user = await openScript(SOURCE);
+
+      await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
+      await user.click(runButton());
+
+      expect(startScriptRun).toHaveBeenCalledWith(
+        expect.objectContaining({ parameterValues: { zone: "NORTH" } }),
       );
-      expect(runButton()).toBeDisabled();
-
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
-
-      expect(runButton()).toBeEnabled();
     });
 
     it("ignores characters that cannot be part of a number", async () => {
       const user = await openScript(SOURCE);
 
-      await user.type(screen.getByLabelText("Minimum diameter"), "x");
+      await user.type(
+        screen.getByLabelText("Value for: Minimum diameter"),
+        "x",
+      );
 
-      expect(screen.getByLabelText("Minimum diameter")).toHaveValue("100");
+      expect(screen.getByLabelText("Value for: Minimum diameter")).toHaveValue(
+        "100",
+      );
     });
 
-    it("blocks the run while a number cannot be read", async () => {
+    it("puts back the last number when what was typed cannot be read", async () => {
       const user = await openScript(SOURCE);
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
 
-      await user.type(screen.getByLabelText("Minimum diameter"), "-");
+      await user.type(
+        screen.getByLabelText("Value for: Minimum diameter"),
+        "1-2",
+      );
+      await user.tab();
 
-      expect(
-        screen.getByLabelText("Minimum diameter"),
-      ).toHaveAccessibleDescription("Enter a number");
-      expect(runButton()).toBeDisabled();
+      expect(screen.getByLabelText("Value for: Minimum diameter")).toHaveValue(
+        "100",
+      );
     });
 
     it("resets the values entered when the declaration changes", async () => {
       const user = await openEditor(SOURCE);
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
 
       await user.type(screen.getByRole("textbox", { name: "Source" }), "!");
 
-      expect(screen.getByLabelText("Zone")).toHaveValue("SOUTH");
+      expect(screen.getByLabelText("Value for: Zone")).toHaveValue("SOUTH");
     });
 
     it("shows a declaration it cannot read, and blocks the run", async () => {
@@ -1648,7 +1675,9 @@ describe("ScriptsPanel", () => {
 
       await openScript(SOURCE);
 
-      expect(screen.queryByLabelText("Zone")).not.toBeInTheDocument();
+      expect(
+        screen.queryByLabelText("Value for: Zone"),
+      ).not.toBeInTheDocument();
       expect(runButton()).toBeEnabled();
     });
 
@@ -1667,7 +1696,7 @@ describe("ScriptsPanel", () => {
         expect(
           screen.queryByRole("textbox", { name: "Describe a change" }),
         ).not.toBeInTheDocument();
-        expect(screen.getByLabelText("Zone")).toBeVisible();
+        expect(screen.getByLabelText("Value for: Zone")).toBeVisible();
       });
 
       it("keeps the assistant as it was for a script without parameters", async () => {
@@ -1678,11 +1707,27 @@ describe("ScriptsPanel", () => {
         ).toBeVisible();
       });
 
-      it("blocks the footer's run like the editor's", async () => {
-        await openEditor(SOURCE);
+      it("focuses the missing value from the footer's run", async () => {
+        const user = await openEditor(SOURCE);
 
-        expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+        await user.click(runButton());
+
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(screen.getByLabelText("Value for: Zone")).toHaveFocus();
       });
+    });
+
+    it("opens a collapsed parameters section to focus the missing value", async () => {
+      const user = await openEditor(SOURCE);
+      await user.click(screen.getByRole("button", { name: "Parameters" }));
+      expect(
+        screen.queryByLabelText("Value for: Zone"),
+      ).not.toBeInTheDocument();
+
+      await user.click(runButton());
+
+      expect(startScriptRun).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Value for: Zone")).toHaveFocus();
     });
 
     describe("opening a script from the list", () => {
@@ -1741,7 +1786,7 @@ describe("ScriptsPanel", () => {
 
         expect(isInParametersView()).toBe(true);
         expect(screen.getByRole("heading", { name: "Renew" })).toBeVisible();
-        expect(screen.getByLabelText("Zone")).toBeVisible();
+        expect(screen.getByLabelText("Value for: Zone")).toBeVisible();
         expect(
           screen.queryByRole("button", { name: "Scripting API" }),
         ).not.toBeInTheDocument();
@@ -1805,7 +1850,7 @@ describe("ScriptsPanel", () => {
         renderPanel(aStoreWithScripts());
         await user.click(screen.getByRole("button", { name: "Run Renew" }));
 
-        await user.type(screen.getByLabelText("Zone"), "NORTH");
+        await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
         await user.click(runButton());
 
         expect(startScriptRun).toHaveBeenCalledWith(
@@ -1820,17 +1865,17 @@ describe("ScriptsPanel", () => {
         const user = userEvent.setup();
         renderPanel(aStoreWithScripts());
         await user.click(screen.getByRole("button", { name: "Renew" }));
-        await user.type(screen.getByLabelText("Zone"), "NORTH");
+        await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
 
         await user.click(screen.getByRole("button", { name: "Edit" }));
 
         expect(screen.getByRole("textbox", { name: "Source" })).toBeVisible();
-        expect(screen.getByLabelText("Zone")).toHaveValue("NORTH");
+        expect(screen.getByLabelText("Value for: Zone")).toHaveValue("NORTH");
 
         await user.click(screen.getByRole("button", { name: "Back" }));
 
         expect(isInParametersView()).toBe(true);
-        expect(screen.getByLabelText("Zone")).toHaveValue("NORTH");
+        expect(screen.getByLabelText("Value for: Zone")).toHaveValue("NORTH");
       });
 
       it("returns to the saved script's parameters after discarding changes in the editor", async () => {
@@ -1846,7 +1891,9 @@ describe("ScriptsPanel", () => {
         );
 
         expect(isInParametersView()).toBe(true);
-        expect(screen.getByLabelText("Minimum diameter")).toBeVisible();
+        expect(
+          screen.getByLabelText("Value for: Minimum diameter"),
+        ).toBeVisible();
       });
 
       it("returns to the list when the saved script no longer has parameters", async () => {
@@ -1892,12 +1939,12 @@ describe("ScriptsPanel", () => {
 
     it("forgets the values entered once the script is closed", async () => {
       const user = await openScript(SOURCE);
-      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
 
       await user.click(screen.getByRole("button", { name: "Back" }));
       await user.click(screen.getByRole("button", { name: "Renew" }));
 
-      expect(screen.getByLabelText("Zone")).toHaveValue("");
+      expect(screen.getByLabelText("Value for: Zone")).toHaveValue("");
     });
   });
 

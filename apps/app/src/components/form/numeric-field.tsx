@@ -34,6 +34,7 @@ export const NumericField = ({
   styleOptions = {},
   tabIndex = 0,
   validate,
+  describedBy,
 }: {
   label: string;
   displayValue: string;
@@ -46,6 +47,7 @@ export const NumericField = ({
   styleOptions?: Partial<StyleOptions>;
   tabIndex?: number;
   validate?: (value: number) => boolean;
+  describedBy?: string;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState(displayValue);
@@ -180,6 +182,7 @@ export const NumericField = ({
       type="text"
       aria-label={`Value for: ${label}`}
       aria-invalid={hasError || undefined}
+      aria-describedby={describedBy}
       readOnly={readOnly}
       disabled={disabled}
       placeholder={placeholder}

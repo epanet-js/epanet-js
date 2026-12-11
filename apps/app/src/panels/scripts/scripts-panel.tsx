@@ -2,6 +2,7 @@ import * as DD from "@radix-ui/react-dropdown-menu";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import clsx from "clsx";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button, DDContent, StyledItem } from "src/components/elements";
 import { EditableTextField } from "src/components/form/editable-text-field";
 import { CollapsibleSection } from "src/components/form/fields";
@@ -77,6 +78,7 @@ import {
   useScriptParameters,
 } from "./use-script-parameters";
 import {
+  focusFirstProblem,
   ScriptParametersForm,
   ScriptParametersView,
 } from "./script-parameters";
@@ -649,6 +651,7 @@ const ScriptEditor = ({
   const hasParameters =
     parameters.reading.status === "invalid" || parameters.fields.length > 0;
   const [isParametersOpen, setIsParametersOpen] = useState(true);
+  const parametersSectionRef = useRef<HTMLElement>(null);
   const [wasAssistantOpen, rememberAssistantOpen] = useAtom(
     isScriptAssistantOpenAtom,
   );
@@ -678,7 +681,12 @@ const ScriptEditor = ({
 
   const handleRun = useCallback(
     (trigger: "editor" | "shortcut") => {
-      if (parametersRef.current.isRunBlocked) return;
+      if (parametersRef.current.isDeclarationInvalid) return;
+      if (parametersRef.current.hasProblems) {
+        flushSync(() => setIsParametersOpen(true));
+        focusFirstProblem(parametersSectionRef.current);
+        return;
+      }
       runScript(
         {
           name: nameOf(draftRef.current),
@@ -839,7 +847,7 @@ const ScriptEditor = ({
               title={translate("scripting.run")}
               className="h-8"
               onClick={() => handleRun("editor")}
-              disabled={isRunning || parameters.isRunBlocked}
+              disabled={isRunning || parameters.isDeclarationInvalid}
             >
               <PlayIcon />
             </Button>
@@ -995,6 +1003,7 @@ const ScriptEditor = ({
       )}
       {hasParameters && (
         <section
+          ref={parametersSectionRef}
           aria-label="Parameters"
           className="px-3 py-1 border-t bg-panel"
         >
@@ -1013,7 +1022,9 @@ const ScriptEditor = ({
       {assistant && (
         <AssistantFooter
           onRun={() => handleRun("editor")}
-          isRunDisabled={isRunning || isGenerating || parameters.isRunBlocked}
+          isRunDisabled={
+            isRunning || isGenerating || parameters.isDeclarationInvalid
+          }
         />
       )}
     </div>

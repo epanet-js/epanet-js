@@ -1,16 +1,19 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useAtomValue } from "jotai";
-import clsx from "clsx";
+import { localizeDecimal } from "@epanet-js/i18n";
 import { Tooltip } from "@epanet-js/ui-kit";
 import { useRunScript } from "src/commands/run-script";
 import { Checkbox } from "src/components/form/Checkbox";
-import { Button, Input } from "src/components/elements";
+import { EditableTextField } from "src/components/form/editable-text-field";
+import { VerticalField } from "src/components/form/fields";
+import { NumericField } from "src/components/form/numeric-field";
+import { Button } from "src/components/elements";
+import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
+import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
+import type { ScriptParameter } from "src/lib/scripting";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
 import { AssistantFooter } from "./script-assistant";
-import { InlineError } from "src/components/inline-error";
-import { normalizeNumericInput } from "src/components/form/numeric-input-utils";
-import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
 import {
   useScriptParameters,
   type ParameterField,
@@ -20,8 +23,12 @@ import {
 
 const PROBLEMS: Record<ParameterProblem, string> = {
   required: "Required",
-  notANumber: "Enter a number",
 };
+
+export const focusFirstProblem = (container: HTMLElement | null) =>
+  container
+    ?.querySelector<HTMLInputElement>("[data-parameter-problem] input")
+    ?.focus();
 
 export const ScriptParametersView = ({
   draft,
@@ -36,10 +43,12 @@ export const ScriptParametersView = ({
   const runScript = useRunScript();
   const isRunning = useAtomValue(scriptRunAtom)?.status === "running";
   const parameters = useScriptParameters(draft.source, true);
+  const formRef = useRef<HTMLElement>(null);
   const isExample = draft.scriptId === null && draft.savedAs !== null;
 
   const handleRun = () => {
-    if (parameters.isRunBlocked) return;
+    if (parameters.isDeclarationInvalid) return;
+    if (parameters.hasProblems) return focusFirstProblem(formRef.current);
     runScript(
       {
         name: draft.name,
@@ -84,6 +93,7 @@ export const ScriptParametersView = ({
         </div>
       </div>
       <section
+        ref={formRef}
         aria-label="Parameters"
         className="flex-auto min-h-0 overflow-y-auto px-3 py-3"
       >
@@ -91,7 +101,7 @@ export const ScriptParametersView = ({
       </section>
       <AssistantFooter
         onRun={handleRun}
-        isRunDisabled={isRunning || parameters.isRunBlocked}
+        isRunDisabled={isRunning || parameters.isDeclarationInvalid}
       />
     </div>
   );
@@ -102,7 +112,7 @@ export const ScriptParametersForm = ({
 }: {
   parameters: ScriptParameters;
 }) => {
-  const { reading, fields, setInput } = parameters;
+  const { reading, fields, setValue } = parameters;
 
   if (reading.status === "invalid") {
     return (
@@ -113,10 +123,13 @@ export const ScriptParametersForm = ({
   return (
     <ul className="flex flex-col gap-2">
       {fields.map((field) => (
-        <li key={field.parameter.key}>
+        <li
+          key={field.parameter.key}
+          data-parameter-problem={field.problem ?? undefined}
+        >
           <ParameterInput
             field={field}
-            onChange={(input) => setInput(field.parameter.key, input)}
+            onChange={(value) => setValue(field.parameter.key, value)}
           />
         </li>
       ))}
@@ -125,23 +138,16 @@ export const ScriptParametersForm = ({
 };
 
 const ParameterInput = ({
-  field: { parameter, input, placeholder, problem },
+  field: { parameter, value, problem },
   onChange,
 }: {
   field: ParameterField;
-  onChange: (input: string | boolean) => void;
+  onChange: (value: boolean | string | number | null) => void;
 }) => {
   const id = useId();
   const problemId = `${id}-problem`;
-  const label = (
-    <span className="flex items-center gap-1 min-w-0">
-      <label htmlFor={id} className="text-size-base min-w-0 break-words">
-        {parameter.label}
-      </label>
-      {parameter.description && (
-        <Description label={parameter.label} text={parameter.description} />
-      )}
-    </span>
+  const description = parameter.description && (
+    <Description label={parameter.label} text={parameter.description} />
   );
 
   if (parameter.type === "boolean") {
@@ -149,42 +155,68 @@ const ParameterInput = ({
       <div className="flex items-center gap-2">
         <Checkbox
           id={id}
-          checked={input === true}
+          checked={value === true}
           onChange={(e) => onChange(e.target.checked)}
         />
-        {label}
+        <label htmlFor={id} className="text-size-base min-w-0 break-words">
+          {parameter.label}
+        </label>
+        {description}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      {label}
-      <Input
-        id={id}
-        type="text"
-        inputMode={parameter.type === "number" ? "decimal" : undefined}
-        spellCheck={false}
-        value={String(input)}
-        placeholder={placeholder ?? undefined}
-        aria-invalid={problem !== null || undefined}
-        aria-describedby={problem ? problemId : undefined}
-        onChange={(e) => {
-          const raw = e.target.value;
-          if (parameter.type === "text") return onChange(raw);
-          const normalized = normalizeNumericInput(raw);
-          if (raw.length > 0 && normalized.length === 0) return;
-          onChange(normalized);
-        }}
-        className={clsx(problem && "border-warning")}
-      />
+    <VerticalField name={parameter.label} labelAction={description}>
+      {parameter.type === "number" ? (
+        <NumericField
+          label={parameter.label}
+          displayValue={typeof value === "number" ? localizeDecimal(value) : ""}
+          placeholder={placeholderOf(parameter)}
+          isRequired={isRequiredWithoutDefault(parameter)}
+          describedBy={problem ? problemId : undefined}
+          onChangeValue={(number, isEmpty) => onChange(isEmpty ? null : number)}
+          styleOptions={{ padding: "md" }}
+        />
+      ) : (
+        <EditableTextField
+          label={parameter.label}
+          value={typeof value === "string" ? value : ""}
+          placeholder={placeholderOf(parameter)}
+          allowEmpty
+          describedBy={problem ? problemId : undefined}
+          onChangeValue={(text) => {
+            onChange(text === "" ? null : text);
+            return false;
+          }}
+          styleOptions={{
+            padding: "md",
+            textSize: "sm",
+            variant: problem ? "warning" : "default",
+          }}
+        />
+      )}
       {problem && (
         <span id={problemId} className="text-size-small text-subtle">
           {PROBLEMS[problem]}
         </span>
       )}
-    </div>
+    </VerticalField>
   );
+};
+
+const isRequiredWithoutDefault = (parameter: ScriptParameter) =>
+  parameter.type !== "boolean" &&
+  !parameter.optional &&
+  parameter.default === null;
+
+const placeholderOf = (parameter: ScriptParameter): string | undefined => {
+  if (parameter.type === "boolean") return undefined;
+  if (parameter.optional) return "Optional";
+  if (parameter.default === null) return undefined;
+  return parameter.type === "number"
+    ? localizeDecimal(parameter.default)
+    : parameter.default;
 };
 
 const Description = ({ label, text }: { label: string; text: string }) => (

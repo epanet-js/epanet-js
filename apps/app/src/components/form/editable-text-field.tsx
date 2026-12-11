@@ -36,6 +36,7 @@ export const EditableTextField = ({
   className,
   title,
   autoFocus = false,
+  describedBy,
 }: {
   label: string;
   value: string;
@@ -53,6 +54,7 @@ export const EditableTextField = ({
   className?: string;
   title?: string;
   autoFocus?: boolean;
+  describedBy?: string;
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState(value);
@@ -155,6 +157,7 @@ export const EditableTextField = ({
       type="text"
       aria-label={`Value for: ${label}`}
       aria-invalid={hasError || undefined}
+      aria-describedby={describedBy}
       readOnly={readOnly}
       disabled={disabled}
       onBlur={handleBlur}

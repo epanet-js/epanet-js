@@ -1,5 +1,9 @@
 import { atom } from "jotai";
-import type { ScriptConsoleLevel, ScriptRunOutcome } from "src/lib/scripting";
+import type {
+  ScriptConsoleLevel,
+  ScriptParameterValue,
+  ScriptRunOutcome,
+} from "src/lib/scripting";
 
 export type ScriptConsoleLine =
   | { type: "text"; level: ScriptConsoleLevel; text: string }
@@ -48,7 +52,7 @@ export const isScriptAssistantOpenAtom = atom(true);
 
 export type ScriptParameterInputs = {
   declaration: string;
-  inputs: Record<string, string | boolean>;
+  inputs: Record<string, ScriptParameterValue>;
 };
 
 export const scriptParameterInputsAtom = atom<ScriptParameterInputs | null>(
