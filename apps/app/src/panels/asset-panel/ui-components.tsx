@@ -22,7 +22,7 @@ import {
   SelectorListOption,
 } from "@epanet-js/ui-kit";
 import { NumericField } from "src/components/form/numeric-field";
-import { formatSecondsToDisplay } from "src/components/form/time-field";
+import { formatClockTime } from "src/lib/clock-time";
 import { Checkbox } from "src/components/form/Checkbox";
 import {
   PipeStatus,
@@ -350,7 +350,7 @@ export const QuantityRow = <
           {displayValue || displayPlaceholder}
           {displayValue && timeSeconds !== undefined && (
             <span className="text-subtle">
-              {` (${formatSecondsToDisplay(timeSeconds)})`}
+              {` (${formatClockTime(timeSeconds)})`}
             </span>
           )}
         </TextField>

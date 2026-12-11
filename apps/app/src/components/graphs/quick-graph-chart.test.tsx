@@ -105,7 +105,7 @@ describe("QuickGraphChart", () => {
         params: unknown,
       ) => string;
       expect(formatter({ name: "Max", value: [1854, 95] })).toEqual(
-        "0:30:54<br/>Max: 95",
+        "00:30:54<br/>Max: 95",
       );
     });
   });

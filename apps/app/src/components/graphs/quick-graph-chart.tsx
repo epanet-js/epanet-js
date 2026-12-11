@@ -4,7 +4,7 @@ import type { EChartsOption } from "echarts";
 import { useTranslate } from "src/hooks/use-translate";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { colors } from "src/lib/constants";
-import { formatSecondsToDisplay } from "src/components/form/time-field";
+import { formatClockTime } from "src/lib/clock-time";
 import { QuickGraphLegend, type LegendItem } from "./quick-graph-legend";
 
 export type QuickGraphSeriesStyle =
@@ -194,14 +194,14 @@ function QuickGraphChartECharts({
           const axisSeconds = params[0]?.value?.[0];
           const timeLabel =
             showTimeLabels && typeof axisSeconds === "number"
-              ? formatTime(axisSeconds)
+              ? formatClockTime(axisSeconds)
               : "";
           const lines = params.map((p: any) => {
             const [seconds, raw] = p.value as Point;
             const value = formatValue(raw);
             const at =
               showTimeLabels && seconds !== axisSeconds
-                ? ` (${formatTime(seconds)})`
+                ? ` (${formatClockTime(seconds)})`
                 : "";
             if (!hasSeriesNames) return `${value}${at}`;
             const colorDot = `<span style="display:inline-block;width:8px;height:8px;background:${p.color};margin-right:4px;border-radius:50%;"></span>`;
@@ -444,7 +444,7 @@ const toMarkerSeries = (
         trigger: "item" as const,
         formatter: ({ name, value }: any) => {
           const [seconds, raw] = value as Point;
-          return `${formatSecondsToDisplay(seconds)}<br/>${name}: ${formatValue(raw)}`;
+          return `${formatClockTime(seconds)}<br/>${name}: ${formatValue(raw)}`;
         },
       },
     },
@@ -484,17 +484,11 @@ const buildXAxis = (
       color: colors.gray500,
       fontSize: 12,
       hideOverlap: true,
-      formatter: (seconds: number) => formatTime(seconds),
+      formatter: (seconds: number) => formatClockTime(seconds),
     },
     axisLine: { show: true, lineStyle: { color: colors.gray300 } },
     axisPointer: { snap: true },
   };
-};
-
-const formatTime = (totalSeconds: number) => {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  return `${hours}:${minutes.toString().padStart(2, "0")}`;
 };
 
 const calculateXAxisStepSeconds = (
