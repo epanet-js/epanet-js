@@ -3,7 +3,7 @@ import {
   objectIndexOf,
   sectionLevel,
   sectionTitle,
-  type DocsCandidate,
+  type ScriptingFeature,
   type ScriptingDocs,
 } from "@epanet-js/scripting-docs";
 import { llmsPathOf } from "src/lib/scripting-docs-links";
@@ -17,12 +17,13 @@ const linkClassName =
 
 export const ScriptingApiPage = ({
   docs,
-  candidate,
+  features,
 }: {
   docs: ScriptingDocs;
-  candidate: DocsCandidate | null;
+  features: ScriptingFeature[];
 }) => {
-  const llmsPath = llmsPathOf(candidate);
+  const llmsPath = llmsPathOf(features);
+  const candidate = features.join(", ");
   const anchors = anchorsOf(docs);
   const { agentNotes, workedExamples, apiIndex } = appendixOf(docs);
   const contents = [...docs.sections, agentNotes, workedExamples];

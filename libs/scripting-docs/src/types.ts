@@ -1,15 +1,10 @@
-import type { DocsCandidate } from "./candidates";
+import type { FeatureScope, ScriptingFeature } from "./features";
 
 export type Markdown = string;
 
 export type Example = { title?: string; code: string };
 
-export type CandidateScope = {
-  candidate?: DocsCandidate;
-  replacedIn?: DocsCandidate;
-};
-
-export type Member = CandidateScope & {
+export type Member = FeatureScope & {
   owner: string;
   name: string;
   signature: string;
@@ -28,14 +23,14 @@ export type InterfaceDef = {
   summary: Markdown;
 };
 
-export type GlobalDef = CandidateScope & {
+export type GlobalDef = FeatureScope & {
   name: string;
   type: string;
   summary: Markdown;
   section: string;
 };
 
-export type TypeDef = CandidateScope & {
+export type TypeDef = FeatureScope & {
   name: string;
   definition: string;
   summary: Markdown;
@@ -52,9 +47,9 @@ export type Section = {
   notes?: Markdown;
 };
 
-export type SectionDef = Omit<Section, "number"> &
-  CandidateScope & {
-    candidateIntros?: Partial<Record<DocsCandidate, Markdown>>;
+export type SectionDef = Omit<Section, "number" | "intro"> &
+  FeatureScope & {
+    intro?: Markdown | ((features: readonly ScriptingFeature[]) => Markdown);
   };
 
 export type Chapter = SectionDef & { subsections?: SectionDef[] };

@@ -3,7 +3,7 @@ import type { SectionDef } from "../types";
 export const SECTION: SectionDef = {
   id: "parameters",
   title: "`parameters` — values the user sets before a run",
-  candidate: "parameters",
+  addedBy: "parameters",
   intro: `Declare the values a user should be able to change between runs with one call to \`parameters\`. The app reads the declaration from the script's text and shows a form for it before the script runs; \`parameters\` returns what the user entered, or the defaults.
 
 \`\`\`js

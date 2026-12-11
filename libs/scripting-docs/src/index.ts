@@ -1,10 +1,11 @@
 export { SCRIPT_API_VERSION } from "./api-version";
-export { scriptingDocs, candidateDocs, docsFor } from "./definition";
+export { scriptingDocs, docsFor } from "./definition";
 export {
-  docsCandidates,
-  isDocsCandidate,
-  type DocsCandidate,
-} from "./candidates";
+  featuresOf,
+  isScriptingFeature,
+  scriptingFeatures,
+  type ScriptingFeature,
+} from "./features";
 export { exampleScripts } from "./example-scripts";
 export { renderLlmsTxt } from "./render/markdown";
 export { renderDeclarations } from "./render/declarations";

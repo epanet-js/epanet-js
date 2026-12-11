@@ -411,7 +411,7 @@ describe("ScriptsPanel", () => {
           prompt: "Select small pipes",
           source: "",
           scope: "script",
-          docsCandidate: null,
+          docsFeatures: [],
           locale: "en",
         });
         expect(writes[0].token).toEqual("session-token");
@@ -449,7 +449,7 @@ describe("ScriptsPanel", () => {
           prompt: "Also export a CSV",
           source: "selectSmallPipes();",
           scope: "script",
-          docsCandidate: null,
+          docsFeatures: [],
           locale: "en",
         });
         expect(screen.getByText("Updating script…")).toBeVisible();

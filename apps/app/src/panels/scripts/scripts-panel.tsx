@@ -83,7 +83,7 @@ export const ScriptsPanel = () => {
   const [isComposing, setIsComposing] = useState(false);
   const isAssistantOn = getScriptAssistant() !== null;
   const { canUseScriptAssistant } = usePermissions();
-  const { llmsPath, candidate: docsCandidate } = useScriptingDocs();
+  const { llmsPath, features: docsFeatures } = useScriptingDocs();
   const translate = useTranslate();
   const { locale } = useLocale();
 
@@ -110,7 +110,7 @@ export const ScriptsPanel = () => {
       prompt,
       source: "",
       scope,
-      docsCandidate,
+      docsFeatures,
       locale,
     });
     if (!generated) return;
@@ -136,7 +136,7 @@ export const ScriptsPanel = () => {
       prompt,
       source,
       scope,
-      docsCandidate,
+      docsFeatures,
       locale,
     });
     if (!generated) return false;
@@ -813,7 +813,7 @@ const ScriptEditor = ({
           key={assistant?.sourceVersion ?? 0}
           initialSource={draft.source}
           locked={isEditLocked || isGenerating}
-          docsCandidate={scriptingDocs.candidate}
+          docsFeatures={scriptingDocs.features}
           autoFocus={!isNewScript}
           onChange={(source) => onChange({ ...draftRef.current, source })}
           onRun={() => {

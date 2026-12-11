@@ -107,7 +107,7 @@ export const useRunScript = () => {
   const { fetchElevations } = useElevations(
     useAtomValue(projectSettingsAtom).units.elevation,
   );
-  const { candidate } = useScriptingDocs();
+  const { features } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
   const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const { transact } = useModelTransaction();
@@ -357,7 +357,7 @@ export const useRunScript = () => {
         lastResults: lastResultsOf(store.get, isDemandScalingOn),
         hasScenarios: store.get(hasScenariosAtom),
         isDeleteZoneOn,
-        candidate,
+        features,
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         pipeDefaults: pipeDefaultsOf(store.get(projectSettingsAtom)),
@@ -455,7 +455,7 @@ export const useRunScript = () => {
       canRunScripts,
       openPaywall,
       isDeleteZoneOn,
-      candidate,
+      features,
       fetchElevations,
       isInpBufferOn,
       isDemandScalingOn,

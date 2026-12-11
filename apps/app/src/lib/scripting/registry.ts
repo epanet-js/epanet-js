@@ -6,7 +6,7 @@ import type {
   ModelFactories,
   PatternId,
 } from "@epanet-js/hydraulic-model";
-import type { DocsCandidate } from "@epanet-js/scripting-docs";
+import type { ScriptingFeature } from "@epanet-js/scripting-docs";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import type { Projection } from "@epanet-js/projections";
 import type { SimulationInp, SimulationSettings } from "@epanet-js/simulation";
@@ -220,7 +220,7 @@ export type Scripting = {
     lastResults: ScriptLastResults | null;
     hasScenarios: boolean;
     isDeleteZoneOn: boolean;
-    candidate: DocsCandidate | null;
+    features: ScriptingFeature[];
     editsBlockedReason: string | null;
     pipeDefaults: { diameter: number | null; roughness: number | null };
     parameterValues: Record<string, ScriptParameterValue>;

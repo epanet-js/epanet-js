@@ -1,5 +1,6 @@
 import { SCRIPT_API_VERSION } from "./api-version";
-import { candidateDocs, scriptingDocs } from "./definition";
+import { docsFor, scriptingDocs } from "./definition";
+import { scriptingFeatures } from "./features";
 import { objectIndexOf } from "./outline";
 import { renderLlmsTxt } from "./render/markdown";
 import { callForm, parseSignature } from "./signature";
@@ -7,12 +8,11 @@ import type { ScriptingDocs } from "./types";
 
 describe.each<[string, ScriptingDocs]>([
   ["scriptingDocs", scriptingDocs],
-  ...Object.entries(candidateDocs).map(
-    ([candidate, docs]): [string, ScriptingDocs] => [
-      `candidateDocs.${candidate}`,
-      docs,
-    ],
-  ),
+  ...scriptingFeatures.map((feature): [string, ScriptingDocs] => [
+    `docsFor(["${feature}"])`,
+    docsFor([feature]),
+  ]),
+  ["docsFor(scriptingFeatures)", docsFor(scriptingFeatures)],
 ])("%s", (_name, docs) => {
   const members = docs.sections.flatMap((section) => section.members ?? []);
   const pathOf = (owner: string) =>

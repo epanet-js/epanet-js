@@ -1,3 +1,5 @@
+import { isShownWith } from "../features";
+import { GLOBALS } from "../interfaces";
 import type { SectionDef } from "../types";
 
 const OUTPUT =
@@ -14,10 +16,7 @@ const INTRO = {
   values: `**Frozen values, changed through methods.** ${ASSIGNING} Change the model with the methods this reference lists, such as \`asset.set(...)\`. A method that changes the model throws when the project cannot be edited right now, for example on Main once the project has scenarios; the message says why.`,
 };
 
-const GLOBALS =
-  "`network`, `zones`, `selection`, `map`, `console`, `ui`, `collections`";
-
-const introOf = (calls: string, globals = GLOBALS): string =>
+const introOf = (calls: string, globals: string): string =>
   `- **Globals:** ${globals}. There is no \`fetch\`, DOM, \`require\`/\`import\`, timers (\`setTimeout\`), \`structuredClone\` or network access.
 - **Standard JavaScript works:** \`Array\`, \`Map\`, \`Set\`, \`JSON\`, \`Math\`, \`Number\`, \`String\`, template strings, destructuring, \`async\`/\`await\` (top-level \`await\` is allowed).
 - **The sandbox is SES (hardened JavaScript).** \`Date.now()\`, \`new Date()\` with no arguments and \`Math.random()\` throw. \`new Date(milliseconds)\` and date arithmetic on given values work. Do not reach for the current time or randomness.
@@ -34,10 +33,13 @@ const CALLS =
 export const SECTION: SectionDef = {
   id: "how-a-script-runs",
   title: "How a script runs",
-  intro: introOf(CALLS),
-  candidateIntros: {
-    parameters: introOf(CALLS, `${GLOBALS}, \`parameters\``),
-  },
+  intro: (features) =>
+    introOf(
+      CALLS,
+      GLOBALS.filter(isShownWith(features))
+        .map(({ name }) => `\`${name}\``)
+        .join(", "),
+    ),
   types: [
     {
       name: "Position",

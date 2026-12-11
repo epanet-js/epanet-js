@@ -1,7 +1,11 @@
-import type { DocsCandidate } from "@epanet-js/scripting-docs";
+import type { ScriptingFeature } from "@epanet-js/scripting-docs";
 
-export const scriptingApiPathOf = (candidate: DocsCandidate | null): string =>
-  candidate ? `/candidates/${candidate}/scripting-api` : "/scripting-api";
+const featuresPrefixOf = (features: readonly ScriptingFeature[]): string =>
+  features.length > 0 ? `/candidates/${features.join(",")}` : "";
 
-export const llmsPathOf = (candidate: DocsCandidate | null): string =>
-  candidate ? `/candidates/${candidate}/llms.txt` : "/llms.txt";
+export const scriptingApiPathOf = (
+  features: readonly ScriptingFeature[],
+): string => `${featuresPrefixOf(features)}/scripting-api`;
+
+export const llmsPathOf = (features: readonly ScriptingFeature[]): string =>
+  `${featuresPrefixOf(features)}/llms.txt`;

@@ -16,7 +16,7 @@ export const numberSections = ({
 }: {
   preface: SectionDef[];
   chapters: Chapter[];
-}): Section[] => [
+}): (SectionDef & Pick<Section, "number">)[] => [
   ...preface,
   ...chapters.flatMap(({ subsections = [], ...chapter }, index) => {
     const number = String(index + 1);

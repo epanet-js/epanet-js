@@ -29,9 +29,8 @@ import { SECTION as SPATIAL } from "./sections/spatial";
 import { SECTION as TOPOLOGY } from "./sections/topology";
 import { SECTION as ZONES } from "./sections/zones";
 import { numberSections } from "./outline";
-import { docsCandidates, type DocsCandidate } from "./candidates";
+import { featuresOf, isShownWith, type ScriptingFeature } from "./features";
 import type {
-  CandidateScope,
   Chapter,
   Markdown,
   ScriptingDocs,
@@ -67,53 +66,43 @@ const AGENT_RULES: Markdown[] = [
   'When the user names a DMA or a zone, look in `zones` (the drawn polygons); `network.trace` is a different, connectivity-based "zone".',
 ];
 
-const isShownIn =
-  (candidate: DocsCandidate | null) =>
-  (entry: CandidateScope): boolean =>
-    (entry.candidate === undefined || entry.candidate === candidate) &&
-    (entry.replacedIn === undefined || entry.replacedIn !== candidate);
-
-const chaptersIn = (
-  candidate: DocsCandidate | null,
+const chaptersWith = (
+  features: readonly ScriptingFeature[],
   chapters: Chapter[],
 ): Chapter[] =>
-  chapters.filter(isShownIn(candidate)).map((chapter) => ({
+  chapters.filter(isShownWith(features)).map((chapter) => ({
     ...chapter,
     ...(chapter.subsections && {
-      subsections: chapter.subsections.filter(isShownIn(candidate)),
+      subsections: chapter.subsections.filter(isShownWith(features)),
     }),
   }));
 
-const sectionIn =
-  (candidate: DocsCandidate | null) =>
-  ({
-    candidateIntros,
-    ...section
-  }: SectionDef & Pick<Section, "number">): Section => {
-    const intro = (candidate && candidateIntros?.[candidate]) ?? section.intro;
-    return {
-      ...section,
-      ...(intro && { intro }),
-      ...(section.types && {
-        types: section.types.filter(isShownIn(candidate)),
-      }),
-      ...(section.members && {
-        members: section.members.filter(isShownIn(candidate)),
-      }),
-    };
-  };
+const sectionWith =
+  (features: readonly ScriptingFeature[]) =>
+  ({ intro, ...section }: SectionDef & Pick<Section, "number">): Section => ({
+    ...section,
+    ...(intro && {
+      intro: typeof intro === "function" ? intro(features) : intro,
+    }),
+    ...(section.types && {
+      types: section.types.filter(isShownWith(features)),
+    }),
+    ...(section.members && {
+      members: section.members.filter(isShownWith(features)),
+    }),
+  });
 
-const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => ({
+const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
   title: "epanet-js scripting API",
   apiVersion: SCRIPT_API_VERSION,
   summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, add, rename and delete custom attributes, activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
   intro:
     "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
-  globals: GLOBALS.filter(isShownIn(candidate)),
+  globals: GLOBALS.filter(isShownWith(features)),
   interfaces: [...INTERFACES, ...RESULTS_INTERFACES],
   sections: numberSections({
     preface: [SCRIPT_RUNS],
-    chapters: chaptersIn(candidate, [
+    chapters: chaptersWith(features, [
       {
         id: "network",
         title: "`network` — the model",
@@ -142,16 +131,23 @@ const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => ({
       PARAMETERS,
       ERRORS_SECTION,
     ]),
-  }).map(sectionIn(candidate)),
+  }).map(sectionWith(features)),
   agentRules: [...AGENT_RULES, SIMULATE_RULE],
   exampleScripts,
 });
 
-export const scriptingDocs = buildDocs(null);
+export const scriptingDocs = buildDocs([]);
 
-export const candidateDocs = Object.fromEntries(
-  docsCandidates.map((candidate) => [candidate, buildDocs(candidate)]),
-) as Record<DocsCandidate, ScriptingDocs>;
+const docsByFeatures = new Map<string, ScriptingDocs>([["", scriptingDocs]]);
 
-export const docsFor = (candidate: DocsCandidate | null): ScriptingDocs =>
-  candidate ? candidateDocs[candidate] : scriptingDocs;
+export const docsFor = (
+  features: readonly ScriptingFeature[],
+): ScriptingDocs => {
+  const enabled = featuresOf(features);
+  const key = enabled.join(",");
+  const existing = docsByFeatures.get(key);
+  if (existing) return existing;
+  const docs = buildDocs(enabled);
+  docsByFeatures.set(key, docs);
+  return docs;
+};

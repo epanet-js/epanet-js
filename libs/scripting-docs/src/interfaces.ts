@@ -51,7 +51,7 @@ export const GLOBALS: GlobalDef[] = [
     summary:
       "declares the values the user sets in a form before the run, and returns them",
     section: "parameters",
-    candidate: "parameters",
+    addedBy: "parameters",
   },
 ];
 

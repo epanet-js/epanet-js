@@ -1,5 +1,5 @@
 import type { Locale } from "@epanet-js/i18n/locale";
-import type { DocsCandidate } from "@epanet-js/scripting-docs";
+import type { ScriptingFeature } from "@epanet-js/scripting-docs";
 
 export type ScriptAssistantScope =
   | "script"
@@ -11,7 +11,7 @@ export type ScriptAssistantRequest = {
   prompt: string;
   source: string;
   scope: ScriptAssistantScope;
-  docsCandidate: DocsCandidate | null;
+  docsFeatures: ScriptingFeature[];
   locale: Locale;
 };
 

@@ -1,26 +1,33 @@
-import { docsCandidates, type DocsCandidate } from "@epanet-js/scripting-docs";
+import { useMemo } from "react";
+import {
+  featuresOf,
+  scriptingFeatures,
+  type ScriptingFeature,
+} from "@epanet-js/scripting-docs";
 import { useEnabledFeatureFlags } from "src/hooks/use-feature-flags";
 import { llmsPathOf, scriptingApiPathOf } from "src/lib/scripting-docs-links";
 
-const CANDIDATE_FLAGS: Record<DocsCandidate, string> = {
+const FEATURE_FLAGS: Record<ScriptingFeature, string> = {
   parameters: "FLAG_SCRIPT_PARAMETERS",
 };
 
 export type ScriptingDocsLinks = {
-  candidate: DocsCandidate | null;
+  features: ScriptingFeature[];
   apiPath: string;
   llmsPath: string;
 };
 
 export const useScriptingDocs = (): ScriptingDocsLinks => {
   const enabledFlags = useEnabledFeatureFlags();
-  const candidate =
-    docsCandidates.find((candidate) =>
-      enabledFlags.includes(CANDIDATE_FLAGS[candidate]),
-    ) ?? null;
-  return {
-    candidate,
-    apiPath: scriptingApiPathOf(candidate),
-    llmsPath: llmsPathOf(candidate),
-  };
+  const key = scriptingFeatures
+    .filter((feature) => enabledFlags.includes(FEATURE_FLAGS[feature]))
+    .join(",");
+  return useMemo(() => {
+    const features = featuresOf(key.split(","));
+    return {
+      features,
+      apiPath: scriptingApiPathOf(features),
+      llmsPath: llmsPathOf(features),
+    };
+  }, [key]);
 };
