@@ -20,6 +20,7 @@ import type {
 } from "src/components/list";
 import { useRunScript } from "src/commands/run-script";
 import { useFeatureLock } from "src/components/form/paywall";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useTranslate } from "src/hooks/use-translate";
 import { useLocale } from "src/hooks/use-locale";
 import { useScriptingDocs } from "src/hooks/use-scripting-docs";
@@ -50,6 +51,7 @@ import {
   hasUnsavedChanges,
   isScriptAssistantOpenAtom,
   scriptDraftAtom,
+  scriptParameterInputsAtom,
   scriptRunAtom,
   userScriptsAtom,
   type ScriptDraft,
@@ -67,6 +69,8 @@ import {
   type ScriptGeneration,
 } from "./use-script-generation";
 import { useGenerationStatus } from "./use-generation-status";
+import { useScriptParameters } from "./use-script-parameters";
+import { ScriptParametersForm } from "./script-parameters";
 
 const newScriptSource = (
   llmsPath: string,
@@ -80,6 +84,7 @@ console.log("Junctions:", network.stats.junctions, "· Pipes:", network.stats.pi
 
 export const ScriptsPanel = () => {
   const [draft, setDraft] = useAtom(scriptDraftAtom);
+  const setParameterInputs = useSetAtom(scriptParameterInputsAtom);
   const [isComposing, setIsComposing] = useState(false);
   const isAssistantOn = getScriptAssistant() !== null;
   const { canUseScriptAssistant } = usePermissions();
@@ -101,6 +106,7 @@ export const ScriptsPanel = () => {
     setIsComposing(false);
     setIsWrittenByAssistant(false);
     setSyntaxError(null);
+    setParameterInputs(null);
     setDraft(next);
   };
 
@@ -159,6 +165,7 @@ export const ScriptsPanel = () => {
         onClose={() => {
           stop();
           setSyntaxError(null);
+          setParameterInputs(null);
           setDraft(null);
         }}
         assistant={
@@ -438,7 +445,12 @@ const ScriptList = ({
           icon: <PlayIcon size="md" />,
           onClick: () =>
             runScript(
-              { ...row.run, draft: row.draft, writtenByAssistant: false },
+              {
+                ...row.run,
+                draft: row.draft,
+                writtenByAssistant: false,
+                parameterValues: {},
+              },
               "list",
             ),
         }}
@@ -561,13 +573,22 @@ const ScriptEditor = ({
   const [isRenaming, setIsRenaming] = useState(false);
   const isGenerating = assistant?.generation != null;
   const generationStatus = useGenerationStatus(assistant?.generation ?? null);
+  const isParametersOn = useFeatureFlag("FLAG_SCRIPT_PARAMETERS");
+  const parameters = useScriptParameters(draft.source, isParametersOn);
+  const parametersRef = useRef(parameters);
+  parametersRef.current = parameters;
+  const hasParameters =
+    parameters.reading.status === "invalid" || parameters.fields.length > 0;
+  const [isParametersOpen, setIsParametersOpen] = useState(true);
   const [wasAssistantOpen, rememberAssistantOpen] = useAtom(
     isScriptAssistantOpenAtom,
   );
   const [isAssistantOpen, setIsAssistantOpen] = useState(() =>
-    isNewDraft(draft)
-      ? (assistant?.isWrittenByAssistant ?? false)
-      : wasAssistantOpen,
+    hasParameters
+      ? false
+      : isNewDraft(draft)
+        ? (assistant?.isWrittenByAssistant ?? false)
+        : wasAssistantOpen,
   );
   const toggleAssistant = (open: boolean) => {
     setIsAssistantOpen(open);
@@ -587,7 +608,8 @@ const ScriptEditor = ({
   );
 
   const handleRun = useCallback(
-    (trigger: "editor" | "shortcut") =>
+    (trigger: "editor" | "shortcut") => {
+      if (parametersRef.current.isRunBlocked) return;
       runScript(
         {
           name: nameOf(draftRef.current),
@@ -596,9 +618,11 @@ const ScriptEditor = ({
           exampleId: draftRef.current.exampleId,
           draft: draftRef.current,
           writtenByAssistant: assistant?.isWrittenByAssistant ?? false,
+          parameterValues: parametersRef.current.values,
         },
         trigger,
-      ),
+      );
+    },
     [runScript, nameOf, assistant?.isWrittenByAssistant],
   );
 
@@ -746,7 +770,7 @@ const ScriptEditor = ({
               title={translate("scripting.run")}
               className="h-8"
               onClick={() => handleRun("editor")}
-              disabled={isRunning}
+              disabled={isRunning || parameters.isRunBlocked}
             >
               <PlayIcon />
             </Button>
@@ -900,10 +924,27 @@ const ScriptEditor = ({
           </CollapsibleSection>
         </section>
       )}
+      {hasParameters && (
+        <section
+          aria-label="Parameters"
+          className="px-3 py-1 border-t bg-panel"
+        >
+          <CollapsibleSection
+            title="Parameters"
+            open={isParametersOpen}
+            onOpenChange={setIsParametersOpen}
+            autoIndent={false}
+          >
+            <div className="pb-2 max-h-64 overflow-y-auto">
+              <ScriptParametersForm parameters={parameters} />
+            </div>
+          </CollapsibleSection>
+        </section>
+      )}
       {assistant && (
         <AssistantFooter
           onRun={() => handleRun("editor")}
-          isRunDisabled={isRunning || isGenerating}
+          isRunDisabled={isRunning || isGenerating || parameters.isRunBlocked}
         />
       )}
     </div>

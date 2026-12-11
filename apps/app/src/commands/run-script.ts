@@ -6,6 +6,7 @@ import {
   getScripting,
   type ScriptEvent,
   type ScriptLastResults,
+  type ScriptParameterValue,
   type ScriptProject,
   type ScriptRunOutcome,
   type ScriptSimulationRun,
@@ -267,6 +268,7 @@ export const useRunScript = () => {
         exampleId,
         draft,
         writtenByAssistant,
+        parameterValues,
       }: {
         name: string;
         source: string;
@@ -274,6 +276,7 @@ export const useRunScript = () => {
         exampleId: string | null;
         draft: ScriptDraft;
         writtenByAssistant: boolean;
+        parameterValues: Record<string, ScriptParameterValue>;
       },
       trigger: "editor" | "list" | "shortcut",
     ) => {
@@ -361,7 +364,7 @@ export const useRunScript = () => {
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         pipeDefaults: pipeDefaultsOf(store.get(projectSettingsAtom)),
-        parameterValues: {},
+        parameterValues,
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
         fetchElevations: (positions) =>
           fetchElevations(positions.map(([lng, lat]) => ({ lng, lat }))),

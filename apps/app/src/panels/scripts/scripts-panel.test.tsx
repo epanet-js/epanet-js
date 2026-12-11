@@ -9,14 +9,18 @@ import {
 } from "@epanet-js/hydraulic-model-operations";
 import type { HydraulicModel, Pipe } from "@epanet-js/hydraulic-model";
 import { AuthMockProvider } from "src/__helpers__/auth-mock";
-import { stubFeaturesOn } from "src/__helpers__/feature-flags";
+import { stubFeatureOff, stubFeaturesOn } from "src/__helpers__/feature-flags";
 import { setInitialState } from "src/__helpers__/state";
 import { CommandContainer } from "src/commands/__helpers__/command-container";
 import {
   resolvePermissions,
   type Permissions,
 } from "src/hooks/use-permissions";
-import { registerScripting, type ScriptRunOutcome } from "src/lib/scripting";
+import {
+  registerScripting,
+  type ScriptParametersReading,
+  type ScriptRunOutcome,
+} from "src/lib/scripting";
 import { Store } from "src/state";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { selectionAtom } from "src/state/selection";
@@ -1424,6 +1428,265 @@ describe("ScriptsPanel", () => {
       expect(startScriptRun).toHaveBeenCalledWith(
         expect.objectContaining({ source: "console.log(2);" }),
       );
+    });
+  });
+
+  describe("with script parameters", () => {
+    const SOURCE = "parameters({ ... }); // renew";
+    const READINGS: Record<string, ScriptParametersReading> = {
+      [SOURCE]: {
+        status: "valid",
+        parameters: [
+          {
+            key: "minDiameter",
+            type: "number",
+            label: "Minimum diameter",
+            description: "In the project's diameter unit",
+            default: 100,
+            optional: false,
+          },
+          {
+            key: "tag",
+            type: "text",
+            label: "Tag",
+            description: null,
+            default: "renewal",
+            optional: true,
+          },
+          {
+            key: "zone",
+            type: "text",
+            label: "Zone",
+            description: null,
+            default: null,
+            optional: false,
+          },
+          {
+            key: "dryRun",
+            type: "boolean",
+            label: "Dry run",
+            description: null,
+            default: true,
+          },
+        ],
+      },
+      [`${SOURCE}!`]: {
+        status: "valid",
+        parameters: [
+          {
+            key: "zone",
+            type: "text",
+            label: "Zone",
+            description: null,
+            default: "SOUTH",
+            optional: false,
+          },
+        ],
+      },
+      "parameters(spec);": {
+        status: "invalid",
+        message: "parameters() takes one object",
+        line: 3,
+      },
+    };
+
+    const startScriptRun = vi.fn();
+
+    beforeEach(() => {
+      stubFeaturesOn(["FLAG_SCRIPT_PARAMETERS"]);
+      startScriptRun.mockReset().mockReturnValue({
+        finished: new Promise(() => {}),
+        cancel: vi.fn(),
+      });
+      registerScripting({
+        readScriptParameters: (source) =>
+          READINGS[source] ?? { status: "none" },
+        startScriptRun,
+        exampleScripts: [],
+      });
+    });
+
+    const openScript = async (source: string) => {
+      const user = userEvent.setup();
+      renderPanel(
+        aStoreWith([
+          { id: "1", name: "Renew", source, apiVersion: 1, updatedAt: 0 },
+        ]),
+      );
+      await user.click(screen.getByRole("button", { name: "Renew" }));
+      return user;
+    };
+
+    const runButton = () => screen.getByRole("button", { name: "Run" });
+
+    it("shows a field for each parameter, filled with its default", async () => {
+      await openScript(SOURCE);
+
+      expect(screen.getByLabelText("Minimum diameter")).toHaveValue("100");
+      expect(screen.getByLabelText("Tag")).toHaveValue("renewal");
+      expect(screen.getByLabelText("Zone")).toHaveValue("");
+      expect(screen.getByLabelText("Dry run")).toBeChecked();
+      expect(
+        screen.getByRole("button", {
+          name: "About Minimum diameter: In the project's diameter unit",
+        }),
+      ).toBeVisible();
+    });
+
+    it("hands the run the values entered, null for a cleared optional one", async () => {
+      const user = await openScript(SOURCE);
+
+      await user.clear(screen.getByLabelText("Minimum diameter"));
+      await user.type(screen.getByLabelText("Minimum diameter"), "150.5");
+      await user.clear(screen.getByLabelText("Tag"));
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.click(screen.getByLabelText("Dry run"));
+      await user.click(runButton());
+
+      expect(startScriptRun).toHaveBeenCalledWith(
+        expect.objectContaining({
+          parameterValues: {
+            minDiameter: 150.5,
+            tag: null,
+            zone: "NORTH",
+            dryRun: false,
+          },
+        }),
+      );
+    });
+
+    it("leaves untouched parameters out, so the script takes their defaults", async () => {
+      const user = await openScript(SOURCE);
+
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+      await user.click(runButton());
+
+      expect(startScriptRun).toHaveBeenCalledWith(
+        expect.objectContaining({ parameterValues: { zone: "NORTH" } }),
+      );
+    });
+
+    it("shows the default as a placeholder when a required value is cleared", async () => {
+      const user = await openScript(SOURCE);
+
+      await user.clear(screen.getByLabelText("Minimum diameter"));
+
+      expect(screen.getByLabelText("Minimum diameter")).toHaveAttribute(
+        "placeholder",
+        "100",
+      );
+    });
+
+    it("blocks the run until a required value without a default is filled in", async () => {
+      const user = await openScript(SOURCE);
+
+      expect(screen.getByLabelText("Zone")).toHaveAccessibleDescription(
+        "Required",
+      );
+      expect(runButton()).toBeDisabled();
+
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+
+      expect(runButton()).toBeEnabled();
+    });
+
+    it("ignores characters that cannot be part of a number", async () => {
+      const user = await openScript(SOURCE);
+
+      await user.type(screen.getByLabelText("Minimum diameter"), "x");
+
+      expect(screen.getByLabelText("Minimum diameter")).toHaveValue("100");
+    });
+
+    it("blocks the run while a number cannot be read", async () => {
+      const user = await openScript(SOURCE);
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+
+      await user.type(screen.getByLabelText("Minimum diameter"), "-");
+
+      expect(
+        screen.getByLabelText("Minimum diameter"),
+      ).toHaveAccessibleDescription("Enter a number");
+      expect(runButton()).toBeDisabled();
+    });
+
+    it("resets the values entered when the declaration changes", async () => {
+      const user = await openScript(SOURCE);
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+
+      await user.type(screen.getByRole("textbox", { name: "Source" }), "!");
+
+      expect(screen.getByLabelText("Zone")).toHaveValue("SOUTH");
+    });
+
+    it("shows a declaration it cannot read, and blocks the run", async () => {
+      await openScript("parameters(spec);");
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Line 3: parameters() takes one object",
+      );
+      expect(runButton()).toBeDisabled();
+    });
+
+    it("shows no parameters for a script that declares none", async () => {
+      await openScript("console.log(1);");
+
+      expect(
+        screen.queryByRole("region", { name: "Parameters" }),
+      ).not.toBeInTheDocument();
+      expect(runButton()).toBeEnabled();
+    });
+
+    it("shows no parameters with the feature off", async () => {
+      stubFeatureOff("FLAG_SCRIPT_PARAMETERS");
+
+      await openScript(SOURCE);
+
+      expect(screen.queryByLabelText("Zone")).not.toBeInTheDocument();
+      expect(runButton()).toBeEnabled();
+    });
+
+    describe("with the scripting assistant", () => {
+      beforeEach(() => {
+        assistantRef.current = { writeScript: () => new Promise(() => {}) };
+      });
+
+      afterEach(() => {
+        assistantRef.current = null;
+      });
+
+      it("starts with the assistant collapsed when the script has parameters", async () => {
+        await openScript(SOURCE);
+
+        expect(
+          screen.queryByRole("textbox", { name: "Describe a change" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Zone")).toBeVisible();
+      });
+
+      it("keeps the assistant as it was for a script without parameters", async () => {
+        await openScript("console.log(1);");
+
+        expect(
+          screen.getByRole("textbox", { name: "Describe a change" }),
+        ).toBeVisible();
+      });
+
+      it("blocks the footer's run like the editor's", async () => {
+        await openScript(SOURCE);
+
+        expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+      });
+    });
+
+    it("forgets the values entered once the script is closed", async () => {
+      const user = await openScript(SOURCE);
+      await user.type(screen.getByLabelText("Zone"), "NORTH");
+
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Renew" }));
+
+      expect(screen.getByLabelText("Zone")).toHaveValue("");
     });
   });
 

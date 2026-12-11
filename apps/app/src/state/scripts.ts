@@ -42,6 +42,15 @@ export const scriptDraftAtom = atom<ScriptDraft | null>(null);
 
 export const isScriptAssistantOpenAtom = atom(true);
 
+export type ScriptParameterInputs = {
+  declaration: string;
+  inputs: Record<string, string | boolean>;
+};
+
+export const scriptParameterInputsAtom = atom<ScriptParameterInputs | null>(
+  null,
+);
+
 export const isSameScript = (a: ScriptDraft, b: ScriptDraft): boolean =>
   a.scriptId === b.scriptId && a.exampleId === b.exampleId;
 
