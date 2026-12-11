@@ -5,7 +5,7 @@ import { Tooltip } from "@epanet-js/ui-kit";
 import { useRunScript } from "src/commands/run-script";
 import { Checkbox } from "src/components/form/Checkbox";
 import { EditableTextField } from "src/components/form/editable-text-field";
-import { VerticalField } from "src/components/form/fields";
+import { InlineField, VerticalField } from "src/components/form/fields";
 import { NumericField } from "src/components/form/numeric-field";
 import { Button } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
@@ -152,17 +152,19 @@ const ParameterInput = ({
 
   if (parameter.type === "boolean") {
     return (
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id={id}
-          checked={value === true}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <label htmlFor={id} className="text-size-base min-w-0 break-words">
-          {parameter.label}
-        </label>
-        {description}
-      </div>
+      <InlineField
+        name={parameter.label}
+        labelSize="md"
+        labelAction={description}
+      >
+        <div className="p-2 flex items-center h-[38px]">
+          <Checkbox
+            checked={value === true}
+            aria-label={parameter.label}
+            onChange={(e) => onChange(e.target.checked)}
+          />
+        </div>
+      </InlineField>
     );
   }
 
