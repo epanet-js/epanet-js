@@ -69,8 +69,7 @@ console.log(low.length, "nodes drop below 20", network.units.pressure);`,
 export const SECTION: SectionDef = {
   id: "results",
   title: "Simulation results",
-  intro: introOf("`stats`"),
-  candidateIntros: { extremes: introOf("`extremes(property)`") },
+  intro: introOf("`extremes(property)`"),
   types: [
     {
       name: "SimulationStatus",
@@ -135,11 +134,7 @@ if (res && res.currentStep !== null) console.log("Reading the results at", res.t
         },
       ],
     }),
-    { ...minValuesOf("`node.results.stats`"), replacedIn: "extremes" },
-    {
-      ...minValuesOf("`node.results.extremes(property)`"),
-      candidate: "extremes",
-    },
+    minValuesOf("`node.results.extremes(property)`"),
     results({
       name: "maxValues",
       signature:

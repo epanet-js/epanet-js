@@ -3,7 +3,6 @@ import { useEnabledFeatureFlags } from "src/hooks/use-feature-flags";
 import { llmsPathOf, scriptingApiPathOf } from "src/lib/scripting-docs-links";
 
 const CANDIDATE_FLAGS: Record<DocsCandidate, string> = {
-  extremes: "FLAG_MIDDLE_STEPS",
   parameters: "FLAG_SCRIPT_PARAMETERS",
 };
 
