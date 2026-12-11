@@ -224,6 +224,7 @@ export const LabelsIcon = icon(Type);
 export const CheckIcon = icon(Check);
 export const KeyboardIcon = icon(Keyboard);
 export const FileIcon = icon(File);
+export const ConvertModelIcon = icon(FileBox);
 export const FilesIcon = icon(Files);
 export const FileAddIcon = icon(FilePlus);
 export const FilePlusCornerIcon = icon(FilePlus2);

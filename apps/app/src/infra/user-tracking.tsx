@@ -431,6 +431,11 @@ export type ConvertModelFailed = {
   issues: string[];
 };
 
+export type ConvertModelNotificationRequested = {
+  name: "convertModel.notificationRequested";
+  vendor: "synergi" | "infoworks" | "infowater" | "watergems";
+};
+
 export type ImportInpCompleted = {
   name: "importInp.completed";
   source: string;
@@ -1742,6 +1747,7 @@ export type UserEvent =
   | ConvertModelStarted
   | ConvertModelCompleted
   | ConvertModelFailed
+  | ConvertModelNotificationRequested
   | ConvertModelIssuesSeen
   | ConvertModelFailedSeen
   | ConvertModelIssuesExpanded

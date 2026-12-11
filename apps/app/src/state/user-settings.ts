@@ -35,6 +35,11 @@ export const userSettingsAtom = atom(
 
 export const hideHintsAtom = atomWithStorage<string[]>("hideHints", []);
 
+export const convertModelNotificationsAtom = atomWithStorage<string[]>(
+  "convertModelNotifications",
+  [],
+);
+
 export const settingsFromStorage = (): UserSettings => {
   const userSettings = {
     ...defaultUserSettings,

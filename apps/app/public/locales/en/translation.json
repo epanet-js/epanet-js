@@ -1,6 +1,10 @@
 {
   "convertModel": {
     "menuTitle": "Convert model",
+    "welcome": {
+      "notifyMe": "Notify me",
+      "willNotify": "We'll notify you"
+    },
     "wizard": {
       "title": "Convert {{1}} model",
       "selectNetworkTitle": "Select the network to load",

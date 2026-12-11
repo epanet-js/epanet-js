@@ -31,6 +31,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
+  ConvertModelIcon,
   FileIcon,
   FileSpreadsheetIcon,
   FolderOpenIcon,
@@ -57,12 +58,15 @@ import {
 import type { RecentFileEntry } from "src/lib/recent-files";
 import Image from "next/image";
 import { NewProjectForm } from "./new-project-form";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
+import { ConvertPane } from "./welcome-convert-pane";
 
-type Pane = "recents" | "new" | "modelBuild";
+type Pane = "recents" | "new" | "convert" | "modelBuild";
 
 const paneTitleKeys: Record<Pane, string> = {
   recents: "recentNetworks",
   new: "startBlankProject",
+  convert: "convertModel.menuTitle",
   modelBuild: "importFromGIS",
 };
 
@@ -97,6 +101,7 @@ export const WelcomeDialog = () => {
               <div className="mt-4 flex-1 min-h-0 flex flex-col">
                 {pane === "recents" && <RecentsPane />}
                 {pane === "new" && <NewProjectPane />}
+                {pane === "convert" && <ConvertPane />}
                 {hasOpenedModelBuild && (
                   <div
                     className={
@@ -130,6 +135,7 @@ const WelcomeNav = ({
   const userTracking = useUserTracking();
   const isDrawingAvailable = useIsDrawingAvailable();
   const isModelBuilderAvailable = useIsModelBuilderAvailable();
+  const isConvertPaneOn = useFeatureFlag("FLAG_WELCOME_CONVERTERS");
   const { locale } = useLocale();
   const currentLanguageName = languageConfig.find(
     (language) => language.code === locale,
@@ -164,6 +170,15 @@ const WelcomeNav = ({
           <RecentProjectsIcon />
           {translate("recents")}
         </NavItem>
+        {isConvertPaneOn && (
+          <NavItem
+            isCurrent={pane === "convert"}
+            onClick={() => onSelectPane("convert")}
+          >
+            <ConvertModelIcon />
+            {translate("convertModel.menuTitle")}
+          </NavItem>
+        )}
         {isModelBuilderAvailable && (
           <NavItem
             isCurrent={pane === "modelBuild"}
