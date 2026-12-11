@@ -2051,7 +2051,7 @@
     "allPatterns": "All patterns",
     "removePatternRule": "Remove pattern rule",
     "total": "Total",
-    "patternRulesLocked": "Pattern rules are a paid feature.",
+    "patternRulesUpgradeTitle": "Adjust demands by pattern",
     "patternRulesExample": "Example of pattern rules",
     "patternRulesDescription": "Scale each demand pattern by its own factor or target average, so residential and industrial demands can grow independently.",
     "exampleResidential": "Residential",

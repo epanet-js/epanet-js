@@ -15,7 +15,6 @@ import {
   withPatternFactor,
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
-import { Callout } from "@epanet-js/ui-kit";
 import {
   DataGrid,
   type DataGridRef,
@@ -28,12 +27,13 @@ import {
 import { NumericField } from "src/components/form/numeric-field";
 import {
   PaywallUpgradeButton,
+  UpgradeCard,
   useFeatureLock,
 } from "src/components/form/paywall";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { useUserTracking } from "src/infra/user-tracking";
-import { CloseIcon, PaywallLockIcon } from "src/icons";
+import { CloseIcon } from "src/icons";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { AddPatternRuleButton } from "./add-pattern-rule-button";
@@ -73,19 +73,36 @@ type ColumnEditing = {
   validateAverage: (value: number, rowIndex: number) => boolean;
 };
 
+type ColumnSizes = Record<keyof ColumnHeaders, number>;
+
+const COLUMN_SIZES: ColumnSizes = {
+  pattern: 136,
+  base: 128,
+  factor: 96,
+  average: 128,
+};
+
+const EXAMPLE_COLUMN_SIZES: ColumnSizes = {
+  pattern: 112,
+  base: 104,
+  factor: 80,
+  average: 112,
+};
+
 const adjustmentColumns = (
   headers: ColumnHeaders,
+  sizes: ColumnSizes,
   editing?: ColumnEditing,
 ): GridColumn<AdjustmentRow>[] => [
   textColumn("label", {
     header: headers.pattern,
-    size: 136,
+    size: sizes.pattern,
     isReadOnly: true,
   }),
   fixedWidth(
     floatColumn("base", {
       header: headers.base,
-      size: 128,
+      size: sizes.base,
       isReadOnly: true,
       decimals: DECIMALS,
     }),
@@ -93,7 +110,7 @@ const adjustmentColumns = (
   fixedWidth(
     floatColumn("factor", {
       header: headers.factor,
-      size: 96,
+      size: sizes.factor,
       emptyValue: null,
       decimals: DECIMALS,
       defaultValue: editing?.defaultFactor,
@@ -104,7 +121,7 @@ const adjustmentColumns = (
   fixedWidth(
     floatColumn("average", {
       header: headers.average,
-      size: 128,
+      size: sizes.average,
       emptyValue: null,
       decimals: DECIMALS,
       isReadOnly: editing?.isReadOnly ?? true,
@@ -122,7 +139,10 @@ const PatternRulesPaywall = ({
   showExample: boolean;
 }) => {
   const translate = useTranslate();
-  const exampleColumns = useMemo(() => adjustmentColumns(headers), [headers]);
+  const exampleColumns = useMemo(
+    () => adjustmentColumns(headers, EXAMPLE_COLUMN_SIZES),
+    [headers],
+  );
   const exampleRows: AdjustmentRow[] = useMemo(
     () => [
       {
@@ -144,43 +164,31 @@ const PatternRulesPaywall = ({
   );
 
   return (
-    <Callout variant="default" className="mx-1 mb-1 contain-inline-size">
-      <div className="flex items-center gap-2">
-        <PaywallLockIcon className="shrink-0" aria-hidden />
-        <span className="grow min-w-0 font-semibold">
-          {translate("demandAdjustments.patternRulesLocked")}
-        </span>
-        <PaywallUpgradeButton
-          feature="demandPatternRules"
-          source="dialog"
-          size="sm"
-          className="shrink-0 -my-1.5"
-        />
-      </div>
+    <UpgradeCard
+      title={translate("demandAdjustments.patternRulesUpgradeTitle")}
+      description={translate("demandAdjustments.patternRulesDescription")}
+      className="mx-1 mb-1 contain-inline-size"
+    >
       {showExample && (
-        <>
-          <p className="mt-2 text-subtle">
-            {translate("demandAdjustments.patternRulesDescription")}
-          </p>
-          <div
-            role="img"
-            aria-label={translate("demandAdjustments.patternRulesExample")}
-            ref={(element) => element?.setAttribute("inert", "")}
-            className="mt-2 flex flex-col min-w-0 rounded-sm border border-base overflow-hidden pointer-events-none select-none"
-          >
-            <DataGrid
-              variant="form"
-              data={exampleRows}
-              columns={exampleColumns}
-              onChange={() => {}}
-              createRow={placeholderRow}
-              getRowId={(row) => String(row.key)}
-              readOnly
-            />
-          </div>
-        </>
+        <div
+          role="img"
+          aria-label={translate("demandAdjustments.patternRulesExample")}
+          ref={(element) => element?.setAttribute("inert", "")}
+          className="mb-3 flex flex-col min-w-0 rounded-sm border border-base overflow-hidden pointer-events-none select-none"
+        >
+          <DataGrid
+            variant="form"
+            data={exampleRows}
+            columns={exampleColumns}
+            onChange={() => {}}
+            createRow={placeholderRow}
+            getRowId={(row) => String(row.key)}
+            readOnly
+          />
+        </div>
       )}
-    </Callout>
+      <PaywallUpgradeButton feature="demandPatternRules" source="dialog" />
+    </UpgradeCard>
   );
 };
 
@@ -302,7 +310,7 @@ export const DemandAdjustmentEditor = ({
 
   const columns = useMemo(
     () =>
-      adjustmentColumns(headers, {
+      adjustmentColumns(headers, COLUMN_SIZES, {
         isReadOnly: rulesReadOnly,
         defaultFactor: fallbackFactor,
         defaultAverage: (rowIndex) =>
