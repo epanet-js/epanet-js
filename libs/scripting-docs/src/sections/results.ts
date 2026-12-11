@@ -1,5 +1,5 @@
 import { memberOf, propertyOf } from "../members";
-import type { InterfaceDef, SectionDef } from "../types";
+import type { InterfaceDef, Member, SectionDef } from "../types";
 
 export const INTERFACES: InterfaceDef[] = [
   {
@@ -16,7 +16,7 @@ const introOf = (nodeRunWide: string) =>
 const results = memberOf("SimulationResult");
 const resultsProperty = propertyOf("SimulationResult");
 
-const SIMULATE = memberOf("Network")({
+const SIMULATE_MEMBER = memberOf("Network")({
   name: "simulate",
   signature: "simulate(): Promise<SimulationResult>",
   summary:
@@ -45,6 +45,17 @@ console.table(
     },
   ],
 });
+
+const SIMULATE: Member = { ...SIMULATE_MEMBER, replacedBy: "demandScaling" };
+
+const SIMULATE_WITH_ADJUSTMENT: Member = {
+  ...SIMULATE_MEMBER,
+  addedBy: "demandScaling",
+  description: SIMULATE_MEMBER.description?.replace(
+    "with the project's simulation settings.",
+    "with the project's simulation settings and the active demand adjustment (`network.activeDemandAdjustment`).",
+  ),
+};
 
 const minValuesOf = (nodeForm: string) =>
   results({
@@ -97,6 +108,7 @@ console.log(res.status, res.stepCount, "timesteps");`,
       ],
     }),
     SIMULATE,
+    SIMULATE_WITH_ADJUSTMENT,
     resultsProperty(
       "status",
       "SimulationStatus",
