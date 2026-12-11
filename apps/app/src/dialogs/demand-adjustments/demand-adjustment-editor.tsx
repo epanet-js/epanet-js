@@ -32,6 +32,7 @@ import {
 } from "src/components/form/paywall";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
+import { useUserTracking } from "src/infra/user-tracking";
 import { CloseIcon, PaywallLockIcon } from "src/icons";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
@@ -58,6 +59,131 @@ const placeholderRow = (): AdjustmentRow => ({
   average: null,
 });
 
+type ColumnHeaders = {
+  pattern: string;
+  base: string;
+  factor: string;
+  average: string;
+};
+
+type ColumnEditing = {
+  isReadOnly: boolean;
+  defaultFactor: number;
+  defaultAverage: (rowIndex: number) => number;
+  validateAverage: (value: number, rowIndex: number) => boolean;
+};
+
+const adjustmentColumns = (
+  headers: ColumnHeaders,
+  editing?: ColumnEditing,
+): GridColumn<AdjustmentRow>[] => [
+  textColumn("label", {
+    header: headers.pattern,
+    size: 136,
+    isReadOnly: true,
+  }),
+  fixedWidth(
+    floatColumn("base", {
+      header: headers.base,
+      size: 128,
+      isReadOnly: true,
+      decimals: DECIMALS,
+    }),
+  ),
+  fixedWidth(
+    floatColumn("factor", {
+      header: headers.factor,
+      size: 96,
+      emptyValue: null,
+      decimals: DECIMALS,
+      defaultValue: editing?.defaultFactor,
+      isReadOnly: editing?.isReadOnly ?? true,
+      validate: (value) => value >= 0,
+    }),
+  ),
+  fixedWidth(
+    floatColumn("average", {
+      header: headers.average,
+      size: 128,
+      emptyValue: null,
+      decimals: DECIMALS,
+      isReadOnly: editing?.isReadOnly ?? true,
+      defaultValue: editing?.defaultAverage,
+      validate: editing?.validateAverage,
+    }),
+  ),
+];
+
+const PatternRulesPaywall = ({
+  headers,
+  showExample,
+}: {
+  headers: ColumnHeaders;
+  showExample: boolean;
+}) => {
+  const translate = useTranslate();
+  const exampleColumns = useMemo(() => adjustmentColumns(headers), [headers]);
+  const exampleRows: AdjustmentRow[] = useMemo(
+    () => [
+      {
+        key: -2,
+        label: translate("demandAdjustments.exampleResidential"),
+        base: 10,
+        factor: 1.5,
+        average: 15,
+      },
+      {
+        key: -3,
+        label: translate("demandAdjustments.exampleIndustrial"),
+        base: 4,
+        factor: 2,
+        average: 8,
+      },
+    ],
+    [translate],
+  );
+
+  return (
+    <Callout variant="default" className="mx-1 mb-1 contain-inline-size">
+      <div className="flex items-center gap-2">
+        <PaywallLockIcon className="shrink-0" aria-hidden />
+        <span className="grow min-w-0 font-semibold">
+          {translate("demandAdjustments.patternRulesLocked")}
+        </span>
+        <PaywallUpgradeButton
+          feature="demandPatternRules"
+          source="dialog"
+          size="sm"
+          className="shrink-0 -my-1.5"
+        />
+      </div>
+      {showExample && (
+        <>
+          <p className="mt-2 text-subtle">
+            {translate("demandAdjustments.patternRulesDescription")}
+          </p>
+          <div
+            role="img"
+            aria-label={translate("demandAdjustments.patternRulesExample")}
+            ref={(element) => element?.setAttribute("inert", "")}
+            className="mt-2 flex flex-col min-w-0 rounded-sm border border-base overflow-hidden pointer-events-none select-none"
+          >
+            <DataGrid
+              variant="form"
+              data={exampleRows}
+              columns={exampleColumns}
+              onChange={() => {}}
+              createRow={placeholderRow}
+              getRowId={(row) => String(row.key)}
+              readOnly
+            />
+          </div>
+        </>
+      )}
+    </Callout>
+  );
+};
+
 type DemandAdjustmentEditorProps = {
   distribution: DemandDistribution;
   averages: PatternAverages;
@@ -77,8 +203,9 @@ export const DemandAdjustmentEditor = ({
   onChange,
   onRowKeysChange,
 }: DemandAdjustmentEditorProps) => {
-  const { isLocked: rulesLocked, openPaywall } =
-    useFeatureLock("demandPatternRules");
+  const { isLocked: rulesLocked } = useFeatureLock("demandPatternRules");
+  const userTracking = useUserTracking();
+  const [isPaywallShown, setPaywallShown] = useState(false);
   const rulesReadOnly = readOnly || rulesLocked;
   const translate = useTranslate();
   const translateUnit = useTranslateUnit();
@@ -163,65 +290,37 @@ export const DemandAdjustmentEditor = ({
 
   const fallbackFactor = demandAdjustmentDefaultFactor(adjustment);
 
-  const columns: GridColumn<AdjustmentRow>[] = useMemo(
-    () => [
-      textColumn("label", {
-        header: translate("demandAdjustments.patternColumn"),
-        size: 136,
-        isReadOnly: true,
+  const headers = useMemo(
+    () => ({
+      pattern: translate("demandAdjustments.patternColumn"),
+      base: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
+      factor: translate("demandAdjustments.factorColumn"),
+      average: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
+    }),
+    [translate, flowUnit],
+  );
+
+  const columns = useMemo(
+    () =>
+      adjustmentColumns(headers, {
+        isReadOnly: rulesReadOnly,
+        defaultFactor: fallbackFactor,
+        defaultAverage: (rowIndex) =>
+          adjustedAverageDemand(
+            rows[rowIndex].base,
+            adjustment,
+            rows[rowIndex].key,
+            averages,
+          ),
+        validateAverage: (value, rowIndex) =>
+          factorForAverageDemand(
+            value,
+            rows[rowIndex].base,
+            rows[rowIndex].key,
+            averages,
+          ) !== undefined,
       }),
-      fixedWidth(
-        floatColumn("base", {
-          header: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
-          size: 128,
-          isReadOnly: true,
-          decimals: DECIMALS,
-        }),
-      ),
-      fixedWidth(
-        floatColumn("factor", {
-          header: translate("demandAdjustments.factorColumn"),
-          size: 96,
-          emptyValue: null,
-          decimals: DECIMALS,
-          defaultValue: fallbackFactor,
-          isReadOnly: rulesReadOnly,
-          validate: (value) => value >= 0,
-        }),
-      ),
-      fixedWidth(
-        floatColumn("average", {
-          header: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
-          size: 128,
-          emptyValue: null,
-          decimals: DECIMALS,
-          isReadOnly: rulesReadOnly,
-          defaultValue: (rowIndex) =>
-            adjustedAverageDemand(
-              rows[rowIndex].base,
-              adjustment,
-              rows[rowIndex].key,
-              averages,
-            ),
-          validate: (value, rowIndex) =>
-            factorForAverageDemand(
-              value,
-              rows[rowIndex].base,
-              rows[rowIndex].key,
-              averages,
-            ) !== undefined,
-        }),
-      ),
-    ],
-    [
-      translate,
-      flowUnit,
-      fallbackFactor,
-      rulesReadOnly,
-      rows,
-      adjustment,
-      averages,
-    ],
+    [headers, fallbackFactor, rulesReadOnly, rows, adjustment, averages],
   );
 
   const sortableColumns = useMemo(() => {
@@ -319,48 +418,51 @@ export const DemandAdjustmentEditor = ({
     },
   ];
 
+  const showPaywall = () => {
+    userTracking.capture({
+      name: "paywallLock.clicked",
+      feature: "demandPatternRules",
+    });
+    if (!isPaywallShown)
+      userTracking.capture({
+        name: "paywall.seen",
+        feature: "demandPatternRules",
+        type: "paywall",
+      });
+    setPaywallShown(true);
+  };
+
   const scrollFooter = readOnly ? undefined : (
-    <AddPatternRuleButton
-      label={translate("demandAdjustments.addPatternRule")}
-      searchPlaceholder={translate("demandAdjustments.searchPatterns")}
-      options={otherKeys.map((key) => ({
-        value: key,
-        label: labelOf(key),
-        description: `${format(
-          adjustedAverageDemand(
-            distribution.get(key) ?? 0,
-            adjustment,
-            key,
-            averages,
-          ),
-        )} ${flowUnit}`,
-      }))}
-      onSelect={addRow}
-      locked={
-        rulesLocked
-          ? { label: translate("paywall.tooltip"), onClick: openPaywall }
-          : undefined
-      }
-    />
+    <>
+      <AddPatternRuleButton
+        label={translate("demandAdjustments.addPatternRule")}
+        searchPlaceholder={translate("demandAdjustments.searchPatterns")}
+        options={otherKeys.map((key) => ({
+          value: key,
+          label: labelOf(key),
+          description: `${format(
+            adjustedAverageDemand(
+              distribution.get(key) ?? 0,
+              adjustment,
+              key,
+              averages,
+            ),
+          )} ${flowUnit}`,
+        }))}
+        onSelect={addRow}
+        onLockedClick={rulesLocked ? showPaywall : undefined}
+      />
+      {rulesLocked && isPaywallShown && (
+        <PatternRulesPaywall
+          headers={headers}
+          showExample={rowKeys.length === 0}
+        />
+      )}
+    </>
   );
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2">
-      {rulesLocked && !readOnly && rowKeys.length > 0 && (
-        <Callout variant="default" Icon={PaywallLockIcon}>
-          <div className="flex items-center gap-2">
-            <span className="grow min-w-0 font-semibold">
-              {translate("demandAdjustments.patternRulesLocked")}
-            </span>
-            <PaywallUpgradeButton
-              feature="demandPatternRules"
-              source="dialog"
-              size="sm"
-              className="shrink-0 -my-1.5"
-            />
-          </div>
-        </Callout>
-      )}
+    <div className="flex-1 min-h-0 flex flex-col">
       <DataGrid
         ref={gridRef}
         variant="form"

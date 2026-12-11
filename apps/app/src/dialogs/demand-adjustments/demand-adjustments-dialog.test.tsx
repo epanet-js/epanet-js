@@ -50,7 +50,7 @@ const MAX_DAY: DemandAdjustment = {
   byPattern: { [IDS.RESIDENTIAL]: { factor: 2 } },
 };
 
-const aProject = (): Store =>
+const aProject = (adjustment: DemandAdjustment = MAX_DAY): Store =>
   setBranchesState({
     main: {
       model: HydraulicModelBuilder.with()
@@ -62,7 +62,7 @@ const aProject = (): Store =>
           { baseDemand: 5, patternId: IDS.INDUSTRIAL },
         ])
         .build(),
-      demandAdjustments: activeDemandAdjustment(MAX_DAY),
+      demandAdjustments: activeDemandAdjustment(adjustment),
     },
   });
 
@@ -91,29 +91,33 @@ const residentialFactorCell = async () => {
   return within(row).getAllByRole("gridcell")[2];
 };
 
+const showPaywall = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole("button", { name: "Add pattern rule" }));
+
 describe("DemandAdjustmentsDialog pattern rules paywall", () => {
   beforeEach(() => {
     permissionsRef.current = resolvePermissions("free", false, false, false);
   });
 
-  it("opens the paywall instead of the pattern picker", async () => {
+  it("shows the paywall instead of the pattern picker", async () => {
     const user = userEvent.setup();
-    const store = aProject();
-    renderDialog(store);
-
-    await user.click(
-      await screen.findByRole("button", {
-        name: "Paid feature: Add pattern rule",
-      }),
-    );
-
-    expect(store.get(dialogAtom)).toEqual({
-      type: "featurePaywall",
-      feature: "demandPatternRules",
+    renderDialog(aProject());
+    const addButton = await screen.findByRole("button", {
+      name: "Add pattern rule",
     });
+    expect(
+      screen.queryByText("Pattern rules are a paid feature."),
+    ).not.toBeInTheDocument();
+
+    await user.click(addButton);
+
+    expect(
+      screen.getByText("Pattern rules are a paid feature."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("opens the paywall without asking, even with unsaved changes", async () => {
+  it("opens the upgrade dialog without asking, even with unsaved changes", async () => {
     const user = userEvent.setup();
     const store = aProject();
     renderDialog(store);
@@ -124,20 +128,43 @@ describe("DemandAdjustmentsDialog pattern rules paywall", () => {
       "3{Enter}",
     );
 
-    await user.click(
-      screen.getByRole("button", { name: "Paid feature: Add pattern rule" }),
-    );
+    await showPaywall(user);
+    await user.click(screen.getByRole("button", { name: "Upgrade" }));
 
     expect(store.get(dialogAtom)).toEqual({
-      type: "featurePaywall",
+      type: "upgrade",
       feature: "demandPatternRules",
     });
   });
 
-  it("keeps existing rules read-only and explains why", async () => {
+  it("shows example pattern rules when the adjustment has none", async () => {
     const user = userEvent.setup();
-    const store = aProject();
-    renderDialog(store);
+    renderDialog(aProject({ ...MAX_DAY, byPattern: {} }));
+
+    await showPaywall(user);
+
+    expect(
+      screen.getByRole("img", { name: "Example of pattern rules" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Scale each demand pattern by its own factor/),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves out the example once the adjustment has rules", async () => {
+    const user = userEvent.setup();
+    renderDialog(aProject());
+
+    await showPaywall(user);
+
+    expect(
+      screen.queryByRole("img", { name: "Example of pattern rules" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps existing rules read-only", async () => {
+    const user = userEvent.setup();
+    renderDialog(aProject());
 
     const cell = await residentialFactorCell();
     await user.dblClick(cell);
@@ -146,30 +173,16 @@ describe("DemandAdjustmentsDialog pattern rules paywall", () => {
     expect(
       screen.queryByRole("button", { name: "Remove pattern rule" }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Pattern rules are a paid feature."),
-    ).toBeInTheDocument();
   });
 
-  it("opens the paywall from the banner's upgrade button", async () => {
+  it("offers a free trial in the paywall when one is available", async () => {
     const user = userEvent.setup();
-    const store = aProject();
-    renderDialog(store);
+    renderDialog(aProject(), aUser({ hasUsedTrial: false }));
 
-    await user.click(await screen.findByRole("button", { name: "Upgrade" }));
-
-    expect(store.get(dialogAtom)).toEqual({
-      type: "featurePaywall",
-      feature: "demandPatternRules",
-    });
-  });
-
-  it("offers a free trial in the banner when one is available", async () => {
-    const store = aProject();
-    renderDialog(store, aUser({ hasUsedTrial: false }));
+    await showPaywall(user);
 
     expect(
-      await screen.findByRole("button", { name: "Start free trial" }),
+      screen.getByRole("button", { name: "Start free trial" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Upgrade" }),

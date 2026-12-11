@@ -80,7 +80,7 @@ const FEATURE_CONFIG: Record<PaywallFeature, FeatureConfig> = {
   },
   demandPatternRules: {
     permission: "canUseDemandPatternRules",
-    dialog: { type: "featurePaywall", feature: "demandPatternRules" },
+    dialog: { type: "upgrade", feature: "demandPatternRules" },
   },
 };
 
