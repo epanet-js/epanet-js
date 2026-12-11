@@ -105,6 +105,8 @@ import {
 import { hglProfileAtom } from "src/state/hgl-profile";
 import {
   scriptDraftAtom,
+  scriptPanelViewAtom,
+  scriptParameterInputsAtom,
   userScriptsAtom,
   type UserScript,
 } from "src/state/scripts";
@@ -155,6 +157,8 @@ export const resetAppState = (set: Setter, panels: Panel[]) => {
   set(bookmarksAtom, initializeBookmarks());
   set(userScriptsAtom, []);
   set(scriptDraftAtom, null);
+  set(scriptPanelViewAtom, "editor");
+  set(scriptParameterInputsAtom, null);
   set(reviewResultsAtom, {});
   set(archivedNetworkReviewItemsAtom, {});
   set(proximityDistanceAtom, null);

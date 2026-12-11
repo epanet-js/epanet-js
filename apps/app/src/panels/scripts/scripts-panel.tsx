@@ -1,5 +1,5 @@
 import * as DD from "@radix-ui/react-dropdown-menu";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import clsx from "clsx";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button, DDContent, StyledItem } from "src/components/elements";
@@ -51,10 +51,12 @@ import {
   hasUnsavedChanges,
   isScriptAssistantOpenAtom,
   scriptDraftAtom,
+  scriptPanelViewAtom,
   scriptParameterInputsAtom,
   scriptRunAtom,
   userScriptsAtom,
   type ScriptDraft,
+  type ScriptPanelView,
 } from "src/state/scripts";
 import { CodeEditor } from "./code-editor";
 import { exampleNameKey } from "./example-names";
@@ -69,8 +71,15 @@ import {
   type ScriptGeneration,
 } from "./use-script-generation";
 import { useGenerationStatus } from "./use-generation-status";
-import { useScriptParameters } from "./use-script-parameters";
-import { ScriptParametersForm } from "./script-parameters";
+import {
+  declaresParameters,
+  readParameters,
+  useScriptParameters,
+} from "./use-script-parameters";
+import {
+  ScriptParametersForm,
+  ScriptParametersView,
+} from "./script-parameters";
 
 const newScriptSource = (
   llmsPath: string,
@@ -83,7 +92,9 @@ console.log("Junctions:", network.stats.junctions, "· Pipes:", network.stats.pi
 `;
 
 export const ScriptsPanel = () => {
+  const store = useStore();
   const [draft, setDraft] = useAtom(scriptDraftAtom);
+  const [view, setView] = useAtom(scriptPanelViewAtom);
   const setParameterInputs = useSetAtom(scriptParameterInputsAtom);
   const [isComposing, setIsComposing] = useState(false);
   const isAssistantOn = getScriptAssistant() !== null;
@@ -101,13 +112,43 @@ export const ScriptsPanel = () => {
     null,
   );
 
-  const openDraft = (next: ScriptDraft) => {
+  const openDraft = (
+    next: ScriptDraft,
+    nextView: Extract<ScriptPanelView, "editor" | "parameters"> = "editor",
+  ) => {
     stop();
     setIsComposing(false);
     setIsWrittenByAssistant(false);
     setSyntaxError(null);
     setParameterInputs(null);
+    setView(nextView);
     setDraft(next);
+  };
+
+  const closeDraft = () => {
+    stop();
+    setSyntaxError(null);
+    setParameterInputs(null);
+    setView("editor");
+    setDraft(null);
+  };
+
+  const closeEditor = () => {
+    const current = store.get(scriptDraftAtom);
+    const saved = current?.savedAs;
+    if (
+      view === "editorFromParameters" &&
+      current &&
+      saved &&
+      declaresParameters(readParameters(saved.source))
+    ) {
+      stop();
+      setSyntaxError(null);
+      setDraft({ ...current, name: saved.name, source: saved.source });
+      setView("parameters");
+      return;
+    }
+    closeDraft();
   };
 
   const handleWrite = async (prompt: string, scope: ScriptAssistantScope) => {
@@ -125,6 +166,7 @@ export const ScriptsPanel = () => {
     setIsWrittenByAssistant(true);
     setSyntaxError(generated.syntaxError);
     const blank = newScriptDraft(translate, llmsPath);
+    setView("editor");
     setDraft({
       ...blank,
       source: script.source,
@@ -154,6 +196,15 @@ export const ScriptsPanel = () => {
     return true;
   };
 
+  if (draft && view === "parameters") {
+    return (
+      <ScriptParametersView
+        draft={draft}
+        onBack={closeDraft}
+        onEdit={() => setView("editorFromParameters")}
+      />
+    );
+  }
   if (draft) {
     return (
       <ScriptEditor
@@ -162,12 +213,7 @@ export const ScriptsPanel = () => {
           if (next.source !== draft.source) setSyntaxError(null);
           setDraft(next);
         }}
-        onClose={() => {
-          stop();
-          setSyntaxError(null);
-          setParameterInputs(null);
-          setDraft(null);
-        }}
+        onClose={closeEditor}
         assistant={
           isAssistantOn
             ? {
@@ -260,10 +306,14 @@ const ScriptList = ({
   onOpen,
   onCreate,
 }: {
-  onOpen: (draft: ScriptDraft) => void;
+  onOpen: (
+    draft: ScriptDraft,
+    view?: Extract<ScriptPanelView, "editor" | "parameters">,
+  ) => void;
   onCreate: (() => void) | null;
 }) => {
   const { llmsPath } = useScriptingDocs();
+  const isParametersOn = useFeatureFlag("FLAG_SCRIPT_PARAMETERS");
   const runScript = useRunScript();
   const scripts = useAtomValue(userScriptsAtom);
   const { save: saveScript } = useScriptsTransaction();
@@ -346,13 +396,41 @@ const ScriptList = ({
     onOpen(newScriptDraft(translate, llmsPath));
   }, [isEditLocked, openEditPaywall, onCreate, onOpen, translate, llmsPath]);
 
+  const openRow = useCallback(
+    (row: Row) =>
+      onOpen(
+        row.draft,
+        isParametersOn && declaresParameters(readParameters(row.run.source))
+          ? "parameters"
+          : "editor",
+      ),
+    [onOpen, isParametersOn],
+  );
+
+  const runRow = (row: Row) => {
+    if (isParametersOn) {
+      const reading = readParameters(row.run.source);
+      if (declaresParameters(reading)) return onOpen(row.draft, "parameters");
+      if (reading.status === "invalid") return onOpen(row.draft, "editor");
+    }
+    runScript(
+      {
+        ...row.run,
+        draft: row.draft,
+        writtenByAssistant: false,
+        parameterValues: {},
+      },
+      "list",
+    );
+  };
+
   const handleActivateItem = useCallback(
     (item: NavItem<Section>) => {
       if (item.id === newRowNavId) return openNew();
       const row = item.id != null ? byNavId.get(item.id) : undefined;
-      if (row) onOpen(row.draft);
+      if (row) openRow(row);
     },
-    [byNavId, newRowNavId, onOpen, openNew],
+    [byNavId, newRowNavId, openRow, openNew],
   );
 
   const handleBlur = (e: React.FocusEvent<HTMLDivElement>) => {
@@ -439,20 +517,11 @@ const ScriptList = ({
         item={{ id: row.navId, label: row.name }}
         isSelected={false}
         isFocused={focusedItem?.id === row.navId}
-        onSelect={() => onOpen(row.draft)}
+        onSelect={() => openRow(row)}
         secondaryAction={{
           label: translate("scripting.runScript", row.name),
           icon: <PlayIcon size="md" />,
-          onClick: () =>
-            runScript(
-              {
-                ...row.run,
-                draft: row.draft,
-                writtenByAssistant: false,
-                parameterValues: {},
-              },
-              "list",
-            ),
+          onClick: () => runRow(row),
         }}
         showFullLabelOnHover
         actions={row.scriptId ? itemActions : [editAction]}

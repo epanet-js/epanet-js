@@ -1,20 +1,100 @@
 import { useId } from "react";
+import { useAtomValue } from "jotai";
 import clsx from "clsx";
 import { Tooltip } from "@epanet-js/ui-kit";
+import { useRunScript } from "src/commands/run-script";
 import { Checkbox } from "src/components/form/Checkbox";
-import { Input } from "src/components/elements";
+import { Button, Input } from "src/components/elements";
+import { useTranslate } from "src/hooks/use-translate";
+import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
+import { AssistantFooter } from "./script-assistant";
 import { InlineError } from "src/components/inline-error";
 import { normalizeNumericInput } from "src/components/form/numeric-input-utils";
-import { InfoIcon } from "src/icons";
-import type {
-  ParameterField,
-  ParameterProblem,
-  ScriptParameters,
+import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
+import {
+  useScriptParameters,
+  type ParameterField,
+  type ParameterProblem,
+  type ScriptParameters,
 } from "./use-script-parameters";
 
 const PROBLEMS: Record<ParameterProblem, string> = {
   required: "Required",
   notANumber: "Enter a number",
+};
+
+export const ScriptParametersView = ({
+  draft,
+  onBack,
+  onEdit,
+}: {
+  draft: ScriptDraft;
+  onBack: () => void;
+  onEdit: () => void;
+}) => {
+  const translate = useTranslate();
+  const runScript = useRunScript();
+  const isRunning = useAtomValue(scriptRunAtom)?.status === "running";
+  const parameters = useScriptParameters(draft.source, true);
+  const isExample = draft.scriptId === null && draft.savedAs !== null;
+
+  const handleRun = () => {
+    if (parameters.isRunBlocked) return;
+    runScript(
+      {
+        name: draft.name,
+        source: draft.source,
+        paywalled: !isExample,
+        exampleId: draft.exampleId,
+        draft,
+        writtenByAssistant: false,
+        parameterValues: parameters.values,
+      },
+      "parameters",
+    );
+  };
+
+  return (
+    <div className="h-full min-h-0 flex flex-col">
+      <div className="flex items-center gap-1 px-2 py-2 border-b">
+        <Button
+          variant="quiet"
+          className="h-8 w-8 justify-center"
+          aria-label={translate("back")}
+          onClick={onBack}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <h2
+          title={draft.name}
+          className="min-w-0 truncate px-1 text-sm font-semibold"
+        >
+          {draft.name}
+        </h2>
+        <div className="flex shrink-0 ml-auto">
+          <Button
+            variant="quiet"
+            aria-label={translate("scripting.edit")}
+            title={translate("scripting.edit")}
+            className="h-8"
+            onClick={onEdit}
+          >
+            <PencilIcon />
+          </Button>
+        </div>
+      </div>
+      <section
+        aria-label="Parameters"
+        className="flex-auto min-h-0 overflow-y-auto px-3 py-3"
+      >
+        <ScriptParametersForm parameters={parameters} />
+      </section>
+      <AssistantFooter
+        onRun={handleRun}
+        isRunDisabled={isRunning || parameters.isRunBlocked}
+      />
+    </div>
+  );
 };
 
 export const ScriptParametersForm = ({

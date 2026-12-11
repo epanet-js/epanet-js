@@ -10,6 +10,7 @@ import { placedPanelsAtom } from "src/state/panels";
 import {
   isSameScript,
   scriptDraftAtom,
+  scriptPanelViewAtom,
   userScriptsAtom,
   type ScriptDraft,
   type UserScript,
@@ -28,6 +29,7 @@ export const useGoToScriptLine = (
   const scripts = useAtomValue(userScriptsAtom);
   const placedPanels = useAtomValue(placedPanelsAtom);
   const setDraft = useSetAtom(scriptDraftAtom);
+  const setView = useSetAtom(scriptPanelViewAtom);
   const editorRegistry = useScriptEditorRegistry();
   const setSplits = useSetAtom(splitsAtom);
   const activatePanel = useActivatePanel();
@@ -41,6 +43,11 @@ export const useGoToScriptLine = (
         const draftToOpen = draftToOpenFor(runDraft, scripts);
         if (!draftToOpen) return;
         setDraft(draftToOpen);
+        setView("editor");
+      } else {
+        setView((view) =>
+          view === "parameters" ? "editorFromParameters" : view,
+        );
       }
       editorRegistry.revealLine(line);
       const openKey = OPEN_KEY[dock];
@@ -61,6 +68,7 @@ export const useGoToScriptLine = (
       runDraft,
       scripts,
       setDraft,
+      setView,
       editorRegistry,
       setSplits,
       activatePanel,

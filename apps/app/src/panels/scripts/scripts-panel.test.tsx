@@ -1517,6 +1517,12 @@ describe("ScriptsPanel", () => {
       return user;
     };
 
+    const openEditor = async (source: string) => {
+      const user = await openScript(source);
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      return user;
+    };
+
     const runButton = () => screen.getByRole("button", { name: "Run" });
 
     it("shows a field for each parameter, filled with its default", async () => {
@@ -1611,7 +1617,7 @@ describe("ScriptsPanel", () => {
     });
 
     it("resets the values entered when the declaration changes", async () => {
-      const user = await openScript(SOURCE);
+      const user = await openEditor(SOURCE);
       await user.type(screen.getByLabelText("Zone"), "NORTH");
 
       await user.type(screen.getByRole("textbox", { name: "Source" }), "!");
@@ -1656,7 +1662,7 @@ describe("ScriptsPanel", () => {
       });
 
       it("starts with the assistant collapsed when the script has parameters", async () => {
-        await openScript(SOURCE);
+        await openEditor(SOURCE);
 
         expect(
           screen.queryByRole("textbox", { name: "Describe a change" }),
@@ -1673,9 +1679,214 @@ describe("ScriptsPanel", () => {
       });
 
       it("blocks the footer's run like the editor's", async () => {
-        await openScript(SOURCE);
+        await openEditor(SOURCE);
 
         expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
+      });
+    });
+
+    describe("opening a script from the list", () => {
+      const aStoreWithScripts = () =>
+        aStoreWith([
+          {
+            id: "1",
+            name: "Renew",
+            source: SOURCE,
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+          {
+            id: "2",
+            name: "Count",
+            source: "console.log(1);",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+          {
+            id: "3",
+            name: "Broken",
+            source: "parameters(spec);",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+          {
+            id: "4",
+            name: "Empty",
+            source: "parameters({});",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+        ]);
+
+      beforeEach(() => {
+        registerScripting({
+          readScriptParameters: (source) =>
+            source === "parameters({});"
+              ? { status: "valid", parameters: [] }
+              : (READINGS[source] ?? { status: "none" }),
+          startScriptRun,
+          exampleScripts: [],
+        });
+      });
+
+      const isInParametersView = () =>
+        screen.queryByRole("button", { name: "Edit" }) !== null &&
+        screen.queryByRole("textbox", { name: "Source" }) === null;
+
+      it("opens the parameters view for a script with parameters", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+
+        expect(isInParametersView()).toBe(true);
+        expect(screen.getByRole("heading", { name: "Renew" })).toBeVisible();
+        expect(screen.getByLabelText("Zone")).toBeVisible();
+        expect(
+          screen.queryByRole("button", { name: "Scripting API" }),
+        ).not.toBeInTheDocument();
+      });
+
+      it.each([
+        ["no parameters", "Count"],
+        ["an empty declaration", "Empty"],
+        ["a declaration it cannot read", "Broken"],
+      ])("opens the editor for a script with %s", async (_, name) => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+
+        await user.click(screen.getByRole("button", { name }));
+
+        expect(screen.getByRole("textbox", { name: "Source" })).toBeVisible();
+      });
+
+      it("opens the parameters view instead of running a script with parameters", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+
+        await user.click(screen.getByRole("button", { name: "Run Renew" }));
+
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(isInParametersView()).toBe(true);
+      });
+
+      it("opens the editor instead of running a script whose declaration it cannot read", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+
+        await user.click(screen.getByRole("button", { name: "Run Broken" }));
+
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "Line 3: parameters() takes one object",
+        );
+      });
+
+      it.each([
+        ["no parameters", "Count", "console.log(1);"],
+        ["an empty declaration", "Empty", "parameters({});"],
+      ])(
+        "runs a script with %s straight from the list",
+        async (_, name, source) => {
+          const user = userEvent.setup();
+          renderPanel(aStoreWithScripts());
+
+          await user.click(screen.getByRole("button", { name: `Run ${name}` }));
+
+          expect(startScriptRun).toHaveBeenCalledWith(
+            expect.objectContaining({ source, parameterValues: {} }),
+          );
+          expect(screen.getByText("My scripts")).toBeVisible();
+        },
+      );
+
+      it("runs from the parameters view with the values entered", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+        await user.click(screen.getByRole("button", { name: "Run Renew" }));
+
+        await user.type(screen.getByLabelText("Zone"), "NORTH");
+        await user.click(runButton());
+
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({
+            source: SOURCE,
+            parameterValues: { zone: "NORTH" },
+          }),
+        );
+      });
+
+      it("keeps the values entered through a visit to the editor", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+        await user.type(screen.getByLabelText("Zone"), "NORTH");
+
+        await user.click(screen.getByRole("button", { name: "Edit" }));
+
+        expect(screen.getByRole("textbox", { name: "Source" })).toBeVisible();
+        expect(screen.getByLabelText("Zone")).toHaveValue("NORTH");
+
+        await user.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(isInParametersView()).toBe(true);
+        expect(screen.getByLabelText("Zone")).toHaveValue("NORTH");
+      });
+
+      it("returns to the saved script's parameters after discarding changes in the editor", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+        await user.click(screen.getByRole("button", { name: "Edit" }));
+        await user.type(screen.getByRole("textbox", { name: "Source" }), "!");
+
+        await user.click(screen.getByRole("button", { name: "Back" }));
+        await user.click(
+          screen.getByRole("button", { name: "Discard changes" }),
+        );
+
+        expect(isInParametersView()).toBe(true);
+        expect(screen.getByLabelText("Minimum diameter")).toBeVisible();
+      });
+
+      it("returns to the list when the saved script no longer has parameters", async () => {
+        const user = userEvent.setup();
+        const store = aStoreWithScripts();
+        renderPanel(store);
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+        await user.click(screen.getByRole("button", { name: "Edit" }));
+        await user.clear(screen.getByRole("textbox", { name: "Source" }));
+        await user.type(
+          screen.getByRole("textbox", { name: "Source" }),
+          "console.log(2);",
+        );
+        await user.click(screen.getByRole("button", { name: "Save" }));
+
+        await user.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(screen.getByText("My scripts")).toBeVisible();
+      });
+
+      it("returns to the list from the parameters view", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+
+        await user.click(screen.getByRole("button", { name: "Back" }));
+
+        expect(screen.getByText("My scripts")).toBeVisible();
+      });
+
+      it("opens the editor directly from the row's edit action", async () => {
+        const user = userEvent.setup();
+        renderPanel(aStoreWithScripts());
+
+        await user.click(
+          screen.getByRole("button", { name: "More actions for Renew" }),
+        );
+        await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+        expect(screen.getByRole("textbox", { name: "Source" })).toBeVisible();
       });
     });
 

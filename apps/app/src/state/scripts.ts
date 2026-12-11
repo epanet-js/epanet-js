@@ -40,6 +40,10 @@ export type ScriptDraft = {
 
 export const scriptDraftAtom = atom<ScriptDraft | null>(null);
 
+export type ScriptPanelView = "editor" | "parameters" | "editorFromParameters";
+
+export const scriptPanelViewAtom = atom<ScriptPanelView>("editor");
+
 export const isScriptAssistantOpenAtom = atom(true);
 
 export type ScriptParameterInputs = {

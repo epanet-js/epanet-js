@@ -731,7 +731,7 @@ type UtilitiesVisited = {
 type ScriptRunStarted = {
   name: "script.runStarted";
   scriptName: string;
-  source: "editor" | "list" | "shortcut";
+  source: "editor" | "list" | "shortcut" | "parameters";
   canRunScripts: boolean;
   isExample: boolean;
   exampleId: string;

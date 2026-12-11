@@ -278,7 +278,7 @@ export const useRunScript = () => {
         writtenByAssistant: boolean;
         parameterValues: Record<string, ScriptParameterValue>;
       },
-      trigger: "editor" | "list" | "shortcut",
+      trigger: "editor" | "list" | "shortcut" | "parameters",
     ) => {
       const scripting = getScripting();
       if (!scripting) return;

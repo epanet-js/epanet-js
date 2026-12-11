@@ -28,6 +28,12 @@ export type ScriptParameters = {
 };
 
 const NO_PARAMETERS: ScriptParametersReading = { status: "none" };
+
+export const readParameters = (source: string): ScriptParametersReading =>
+  getScripting()?.readScriptParameters(source) ?? NO_PARAMETERS;
+
+export const declaresParameters = (reading: ScriptParametersReading) =>
+  reading.status === "valid" && reading.parameters.length > 0;
 const NO_INPUTS: Record<string, string | boolean> = {};
 
 export const useScriptParameters = (
@@ -35,10 +41,7 @@ export const useScriptParameters = (
   isOn: boolean,
 ): ScriptParameters => {
   const reading = useMemo(
-    () =>
-      isOn
-        ? (getScripting()?.readScriptParameters(source) ?? NO_PARAMETERS)
-        : NO_PARAMETERS,
+    () => (isOn ? readParameters(source) : NO_PARAMETERS),
     [source, isOn],
   );
   const declaration =
