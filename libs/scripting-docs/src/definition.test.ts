@@ -75,8 +75,12 @@ describe.each<[string, ScriptingDocs]>([
   });
 
   it("numbers the agent notes and worked examples after the sections", () => {
-    expect(text).toContain("## 9. Notes for AI agents");
-    expect(text).toContain("## 10. Worked examples");
+    const chapters = docs.sections.filter(
+      (section) => section.number && !section.number.includes("."),
+    ).length;
+
+    expect(text).toContain(`## ${chapters + 1}. Notes for AI agents`);
+    expect(text).toContain(`## ${chapters + 2}. Worked examples`);
   });
 
   it("gives every numbered section a number of its own", () => {

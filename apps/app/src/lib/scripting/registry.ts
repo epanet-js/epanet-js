@@ -159,6 +159,39 @@ export type ScriptRunHandle = {
   cancel: () => void;
 };
 
+export type ScriptParameter =
+  | {
+      key: string;
+      type: "boolean";
+      label: string;
+      description: string | null;
+      default: boolean;
+    }
+  | {
+      key: string;
+      type: "text";
+      label: string;
+      description: string | null;
+      default: string | null;
+      optional: boolean;
+    }
+  | {
+      key: string;
+      type: "number";
+      label: string;
+      description: string | null;
+      default: number | null;
+      optional: boolean;
+    };
+
+export type ScriptParameterValue = boolean | string | number | null;
+
+export type ScriptParametersReading =
+  | { status: "none" }
+  | { status: "valid"; parameters: ScriptParameter[] }
+  | { status: "invalid"; message: string; line: number }
+  | { status: "unparseable" };
+
 export type ExampleScript = {
   id: string;
   name: string;
@@ -190,6 +223,7 @@ export type Scripting = {
     candidate: DocsCandidate | null;
     editsBlockedReason: string | null;
     pipeDefaults: { diameter: number | null; roughness: number | null };
+    parameterValues: Record<string, ScriptParameterValue>;
     simulate: (inp: SimulationInp) => Promise<ScriptSimulationRun>;
     fetchElevations: (
       positions: [number, number][],
@@ -197,6 +231,7 @@ export type Scripting = {
     onEvent: (event: ScriptEvent) => void;
   }) => ScriptRunHandle;
   exampleScripts: ExampleScript[];
+  readScriptParameters: (source: string) => ScriptParametersReading;
 };
 
 let scripting: Scripting | null = null;

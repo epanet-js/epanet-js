@@ -361,6 +361,7 @@ export const useRunScript = () => {
         editsBlockedReason:
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         pipeDefaults: pipeDefaultsOf(store.get(projectSettingsAtom)),
+        parameterValues: {},
         simulate: simulateForScript(store, simulationSettings, scriptRuns),
         fetchElevations: (positions) =>
           fetchElevations(positions.map(([lng, lat]) => ({ lng, lat }))),

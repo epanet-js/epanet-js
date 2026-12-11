@@ -1,4 +1,4 @@
-export const docsCandidates = ["extremes"] as const;
+export const docsCandidates = ["extremes", "parameters"] as const;
 
 export type DocsCandidate = (typeof docsCandidates)[number];
 

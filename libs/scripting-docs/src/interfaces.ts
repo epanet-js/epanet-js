@@ -45,6 +45,14 @@ export const GLOBALS: GlobalDef[] = [
       "the project's selection sets and bookmarks, and new ones saved when the script ends",
     section: "collections",
   },
+  {
+    name: "parameters",
+    type: "DeclareParameters",
+    summary:
+      "declares the values the user sets in a form before the run, and returns them",
+    section: "parameters",
+    candidate: "parameters",
+  },
 ];
 
 export const INTERFACES: InterfaceDef[] = [

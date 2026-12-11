@@ -119,11 +119,14 @@ vi.mock("src/hooks/use-paywall", async () => {
   };
 });
 
+const readScriptParameters = () => ({ status: "none" as const });
+
 describe("ScriptsPanel", () => {
   beforeEach(() => {
     startUpgrade.mockClear();
     permissionsRef.current = resolvePermissions("pro", false, false, false);
     registerScripting({
+      readScriptParameters,
       startScriptRun: vi.fn(),
       exampleScripts: [
         {
@@ -810,7 +813,11 @@ describe("ScriptsPanel", () => {
       finished: new Promise(() => {}),
       cancel: vi.fn(),
     });
-    registerScripting({ startScriptRun, exampleScripts: [] });
+    registerScripting({
+      readScriptParameters,
+      startScriptRun,
+      exampleScripts: [],
+    });
     const store = setInitialState({
       hydraulicModel: HydraulicModelBuilder.with().build(),
     });
@@ -887,7 +894,11 @@ describe("ScriptsPanel", () => {
       stubFeaturesOn(["FLAG_DELETE_ZONE"]);
       const user = userEvent.setup();
       const startScriptRun = aRunThatSetsTheDiameter();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       renderPanel(aStoreWithAPipe());
 
       await user.click(screen.getByRole("button", { name: "Run Resize" }));
@@ -913,7 +924,11 @@ describe("ScriptsPanel", () => {
     it("tells the run why it cannot edit on a locked Main", async () => {
       const user = userEvent.setup();
       const startScriptRun = aRunThatSetsTheDiameter();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       renderPanel(lockMain(aStoreWithAPipe()));
 
       await user.click(screen.getByRole("button", { name: "Run Resize" }));
@@ -942,7 +957,11 @@ describe("ScriptsPanel", () => {
           ),
         };
       });
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = lockMain(aStoreWithAPipe());
       renderPanel(store);
       const selectionBefore = store.get(selectionAtom);
@@ -961,7 +980,11 @@ describe("ScriptsPanel", () => {
     it("runs with no reason when the model can be edited", async () => {
       const user = userEvent.setup();
       const startScriptRun = aRunThatSetsTheDiameter();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       renderPanel(aStoreWithAPipe());
 
       await user.click(screen.getByRole("button", { name: "Run Resize" }));
@@ -1011,6 +1034,7 @@ describe("ScriptsPanel", () => {
         },
       ]);
       registerScripting({
+        readScriptParameters,
         startScriptRun: vi.fn(({ model }: { model: HydraulicModel }) => ({
           finished: Promise.resolve<ScriptRunOutcome>({
             status: "success",
@@ -1044,7 +1068,11 @@ describe("ScriptsPanel", () => {
     it("applies the edits a script hands back to the network", async () => {
       const user = userEvent.setup();
       const startScriptRun = aRunThatSetsTheDiameter();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = aStoreWithAPipe();
       renderPanel(store);
 
@@ -1072,7 +1100,11 @@ describe("ScriptsPanel", () => {
         }),
         cancel: vi.fn(),
       }));
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = aStoreWithAPipe();
       renderPanel(store);
 
@@ -1176,7 +1208,11 @@ describe("ScriptsPanel", () => {
     it("opens a script read-only and offers the paywall instead of running it", async () => {
       const user = userEvent.setup();
       const startScriptRun = vi.fn();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = aStoreWith([
         {
           id: "1",
@@ -1206,7 +1242,11 @@ describe("ScriptsPanel", () => {
     it("offers the paywall instead of running a script from its row", async () => {
       const user = userEvent.setup();
       const startScriptRun = vi.fn();
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = aStoreWith([
         {
           id: "1",
@@ -1231,6 +1271,7 @@ describe("ScriptsPanel", () => {
         cancel: vi.fn(),
       });
       registerScripting({
+        readScriptParameters,
         startScriptRun,
         exampleScripts: [
           {
@@ -1256,6 +1297,7 @@ describe("ScriptsPanel", () => {
 
     it("hides paid examples", () => {
       registerScripting({
+        readScriptParameters,
         startScriptRun: vi.fn(),
         exampleScripts: [
           {
@@ -1358,7 +1400,11 @@ describe("ScriptsPanel", () => {
         finished: new Promise(() => {}),
         cancel: vi.fn(),
       });
-      registerScripting({ startScriptRun, exampleScripts: [] });
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
       const store = aStoreWith([]);
       renderPanel(store);
 

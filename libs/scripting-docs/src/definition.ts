@@ -9,6 +9,7 @@ import { SECTION as PIPE_LIBRARY } from "./sections/pipe-library";
 import { SECTION as CUSTOM_ATTRIBUTES } from "./sections/custom-attributes";
 import { SECTION as CURVES } from "./sections/curves";
 import { SECTION as PATTERNS } from "./sections/patterns";
+import { SECTION as PARAMETERS } from "./sections/parameters";
 import {
   COLLECTIONS_SECTION,
   CONSOLE_SECTION,
@@ -31,6 +32,7 @@ import { numberSections } from "./outline";
 import { docsCandidates, type DocsCandidate } from "./candidates";
 import type {
   CandidateScope,
+  Chapter,
   Markdown,
   ScriptingDocs,
   Section,
@@ -71,6 +73,17 @@ const isShownIn =
     (entry.candidate === undefined || entry.candidate === candidate) &&
     (entry.replacedIn === undefined || entry.replacedIn !== candidate);
 
+const chaptersIn = (
+  candidate: DocsCandidate | null,
+  chapters: Chapter[],
+): Chapter[] =>
+  chapters.filter(isShownIn(candidate)).map((chapter) => ({
+    ...chapter,
+    ...(chapter.subsections && {
+      subsections: chapter.subsections.filter(isShownIn(candidate)),
+    }),
+  }));
+
 const sectionIn =
   (candidate: DocsCandidate | null) =>
   ({
@@ -96,11 +109,11 @@ const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => ({
   summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, add, rename and delete custom attributes, activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
   intro:
     "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
-  globals: GLOBALS,
+  globals: GLOBALS.filter(isShownIn(candidate)),
   interfaces: [...INTERFACES, ...RESULTS_INTERFACES],
   sections: numberSections({
     preface: [SCRIPT_RUNS],
-    chapters: [
+    chapters: chaptersIn(candidate, [
       {
         id: "network",
         title: "`network` — the model",
@@ -126,8 +139,9 @@ const buildDocs = (candidate: DocsCandidate | null): ScriptingDocs => ({
       CONSOLE_SECTION,
       UI_SECTION,
       COLLECTIONS_SECTION,
+      PARAMETERS,
       ERRORS_SECTION,
-    ],
+    ]),
   }).map(sectionIn(candidate)),
   agentRules: [...AGENT_RULES, SIMULATE_RULE],
   exampleScripts,

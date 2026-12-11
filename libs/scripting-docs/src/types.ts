@@ -28,7 +28,7 @@ export type InterfaceDef = {
   summary: Markdown;
 };
 
-export type GlobalDef = {
+export type GlobalDef = CandidateScope & {
   name: string;
   type: string;
   summary: Markdown;
@@ -52,9 +52,10 @@ export type Section = {
   notes?: Markdown;
 };
 
-export type SectionDef = Omit<Section, "number"> & {
-  candidateIntros?: Partial<Record<DocsCandidate, Markdown>>;
-};
+export type SectionDef = Omit<Section, "number"> &
+  CandidateScope & {
+    candidateIntros?: Partial<Record<DocsCandidate, Markdown>>;
+  };
 
 export type Chapter = SectionDef & { subsections?: SectionDef[] };
 
