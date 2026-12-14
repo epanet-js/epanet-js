@@ -4,6 +4,7 @@ import type {
   ScriptParameterValue,
   ScriptRunOutcome,
 } from "src/lib/scripting";
+import { USelection, type Sel } from "src/selection";
 
 export type ScriptConsoleLine =
   | { type: "text"; level: ScriptConsoleLevel; text: string }
@@ -54,6 +55,8 @@ export type ScriptParameterInputs = {
   declaration: string;
   inputs: Record<string, ScriptParameterValue>;
 };
+
+export const scriptStartingSelectionAtom = atom<Sel>(USelection.none());
 
 export const scriptParameterInputsAtom = atom<ScriptParameterInputs | null>(
   null,

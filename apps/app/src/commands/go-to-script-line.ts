@@ -1,4 +1,4 @@
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback } from "react";
 import { useActivatePanel } from "src/commands/activate-panel";
 import { useUserTracking } from "src/infra/user-tracking";
@@ -7,10 +7,12 @@ import { useScriptEditorRegistry } from "src/panels/scripts/script-editor-contex
 import type { Dock } from "src/panels/docks";
 import { splitsAtom, type Splits } from "src/state/layout";
 import { placedPanelsAtom } from "src/state/panels";
+import { selectionAtom } from "src/state/selection";
 import {
   isSameScript,
   scriptDraftAtom,
   scriptPanelViewAtom,
+  scriptStartingSelectionAtom,
   userScriptsAtom,
   type ScriptDraft,
   type UserScript,
@@ -25,6 +27,7 @@ const OPEN_KEY: Partial<Record<Dock, keyof Splits>> = {
 export const useGoToScriptLine = (
   runDraft: ScriptDraft,
 ): ((line: number) => void) | null => {
+  const store = useStore();
   const openDraft = useAtomValue(scriptDraftAtom);
   const scripts = useAtomValue(userScriptsAtom);
   const placedPanels = useAtomValue(placedPanelsAtom);
@@ -42,6 +45,7 @@ export const useGoToScriptLine = (
       if (!openDraft) {
         const draftToOpen = draftToOpenFor(runDraft, scripts);
         if (!draftToOpen) return;
+        store.set(scriptStartingSelectionAtom, store.get(selectionAtom));
         setDraft(draftToOpen);
         setView("editor");
       } else {
@@ -63,6 +67,7 @@ export const useGoToScriptLine = (
       });
     },
     [
+      store,
       dock,
       openDraft,
       runDraft,

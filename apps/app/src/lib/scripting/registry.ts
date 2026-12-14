@@ -161,6 +161,15 @@ export type ScriptRunHandle = {
   cancel: () => void;
 };
 
+export type ScriptTargetType =
+  | "junction"
+  | "reservoir"
+  | "tank"
+  | "pipe"
+  | "pump"
+  | "valve"
+  | "customerPoint";
+
 export type ScriptParameter =
   | {
       key: string;
@@ -208,9 +217,23 @@ export type ScriptParameter =
       default: number | null;
       unit: Unit;
       optional: boolean;
+    }
+  | {
+      key: string;
+      type: "assets";
+      label: string;
+      description: string | null;
+      types: ScriptTargetType[];
+      startsFromSelection: boolean;
+      optional: boolean;
     };
 
-export type ScriptParameterValue = boolean | string | number | null;
+export type ScriptParameterValue =
+  | boolean
+  | string
+  | number
+  | ScriptTargets
+  | null;
 
 export type ScriptParametersReading =
   | { status: "none" }

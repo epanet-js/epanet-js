@@ -20,5 +20,6 @@ export type {
   ScriptSimulationRun,
   ScriptSimulationSettings,
   ScriptTargets,
+  ScriptTargetType,
   ScriptViewport,
 } from "./registry";

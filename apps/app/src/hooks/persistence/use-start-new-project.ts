@@ -107,6 +107,7 @@ import {
   scriptDraftAtom,
   scriptPanelViewAtom,
   scriptParameterInputsAtom,
+  scriptStartingSelectionAtom,
   userScriptsAtom,
   type UserScript,
 } from "src/state/scripts";
@@ -159,6 +160,7 @@ export const resetAppState = (set: Setter, panels: Panel[]) => {
   set(scriptDraftAtom, null);
   set(scriptPanelViewAtom, "editor");
   set(scriptParameterInputsAtom, null);
+  set(scriptStartingSelectionAtom, USelection.none());
   set(reviewResultsAtom, {});
   set(archivedNetworkReviewItemsAtom, {});
   set(proximityDistanceAtom, null);

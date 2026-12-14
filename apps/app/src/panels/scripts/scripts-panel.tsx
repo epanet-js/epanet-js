@@ -49,11 +49,13 @@ import {
 import { getScripting } from "src/lib/scripting";
 import { dialogAtom } from "src/state/dialog";
 import { projectSettingsAtom } from "src/state/project-settings";
+import { selectionAtom } from "src/state/selection";
 import {
   hasUnsavedChanges,
   isScriptAssistantOpenAtom,
   scriptDraftAtom,
   scriptPanelViewAtom,
+  scriptStartingSelectionAtom,
   scriptParameterInputsAtom,
   scriptRunAtom,
   userScriptsAtom,
@@ -115,6 +117,9 @@ export const ScriptsPanel = () => {
     null,
   );
 
+  const captureStartingSelection = () =>
+    store.set(scriptStartingSelectionAtom, store.get(selectionAtom));
+
   const openDraft = (
     next: ScriptDraft,
     nextView: Extract<ScriptPanelView, "editor" | "parameters"> = "editor",
@@ -124,6 +129,7 @@ export const ScriptsPanel = () => {
     setIsWrittenByAssistant(false);
     setSyntaxError(null);
     setParameterInputs(null);
+    captureStartingSelection();
     setView(nextView);
     setDraft(next);
   };
@@ -171,6 +177,7 @@ export const ScriptsPanel = () => {
     setIsWrittenByAssistant(true);
     setSyntaxError(generated.syntaxError);
     const blank = newScriptDraft(translate, llmsPath);
+    captureStartingSelection();
     setView("editor");
     setDraft({
       ...blank,

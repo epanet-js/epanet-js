@@ -93,6 +93,7 @@ import {
 import { useShowScriptOutput } from "./show-script-output";
 import { useRecordSimulationRun } from "src/hooks/use-record-simulation-run";
 import { useElevations } from "src/hooks/use-elevations";
+import { targetsIn } from "src/panels/scripts/parameter-assets";
 
 const MAX_CONSOLE_LINES = 1000;
 const EPANET_DEFAULT_TRIALS = 200;
@@ -367,10 +368,10 @@ export const useRunScript = () => {
         model,
         factories: store.get(modelFactoriesAtom),
         units: store.get(projectSettingsAtom).units,
-        selected: selectedTargets(store.get(selectionAtom)),
+        selected: targetsIn(store.get(selectionAtom)),
         selectionSets: store.get(selectionSetsAtom).map((selectionSet) => ({
           label: setPath(store.get(selectionSetGroupsAtom), selectionSet),
-          targets: selectedTargets(selectionSet.selection),
+          targets: targetsIn(selectionSet.selection),
         })),
         bookmarks: store
           .get(bookmarksAtom)
@@ -574,11 +575,6 @@ const withoutDeletedZones = (selection: Sel, zones: Zones): Sel =>
   USelection.getZoneIds(selection)
     .filter((id) => !zones.has(id))
     .reduce((kept, id) => USelection.removeId(kept, "zone", id), selection);
-
-const selectedTargets = (selection: Sel): ScriptTargets => ({
-  assetIds: [...USelection.getAssetIds(selection)],
-  customerPointIds: [...USelection.getCustomerPointIds(selection)],
-});
 
 const currentDemandAdjustmentsOf = (
   get: Getter,

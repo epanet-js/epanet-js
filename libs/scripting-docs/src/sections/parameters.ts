@@ -23,7 +23,8 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
   | { type: "boolean"; label?: string; description?: string; default?: boolean }
   | { type: "text"; label?: string; description?: string; default?: string; optional?: boolean }
   | { type: "number"; label?: string; description?: string; default?: number; optional?: boolean }
-  | QuantityParameter;`,
+  | QuantityParameter
+  | AssetsParameter;`,
       summary:
         "One parameter: its type, how the form shows it, and its default.",
       description:
@@ -91,11 +92,46 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
       summary: "The flow units a project can use.",
     },
     {
+      name: "AssetsParameter",
+      definition: `type AssetsParameter = {
+  type: "assets";
+  label?: string;
+  description?: string;
+  types?: readonly (keyof ParameterAssets)[];
+  optional?: boolean;
+};`,
+      summary: "A group of assets the user picks by selecting them on the map.",
+      description:
+        "The form starts with what is selected when the script is opened, keeping only the `types` it accepts, and the user can replace it with a new selection. When two parameters accept the same type, both start empty. It has no `default`. Without `types` it accepts every asset but no customer points: name `customerPoint` to accept them.",
+    },
+    {
+      name: "ParameterAssets",
+      definition: `interface ParameterAssets {
+  node: NodeAsset;
+  link: LinkAsset;
+  junction: Junction;
+  reservoir: Reservoir;
+  tank: Tank;
+  pipe: Pipe;
+  pump: Pump;
+  valve: Valve;
+  customerPoint: CustomerPoint;
+}`,
+      summary:
+        "What an `assets` parameter can accept. `node` and `link` stand for all their types.",
+    },
+    {
       name: "ParameterValues",
       definition: `type ParameterValues<P extends Record<string, Parameter>> = {
   readonly [K in keyof P]: P[K] extends { type: "boolean" }
     ? boolean
-    : (P[K] extends { type: "text" } ? string : number) | (P[K] extends { optional: true } ? null : never);
+    :
+        | (P[K] extends { type: "text" }
+            ? string
+            : P[K] extends { type: "assets" }
+              ? readonly (P[K] extends { types: readonly (infer T extends keyof ParameterAssets)[] } ? ParameterAssets[T] : Asset)[]
+              : number)
+        | (P[K] extends { optional: true } ? null : never);
 };`,
       summary: "The values `parameters` returns, one per declared field.",
     },
@@ -110,5 +146,6 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
 - **Required unless \`optional: true\`.** A required parameter the user clears takes its \`default\`; one with no default must be filled in before the script runs. An optional parameter the user clears is \`null\`, even when it has a default. A boolean is always \`true\` or \`false\`, \`false\` unless its \`default\` says otherwise, and cannot be optional.
 - **Use a quantity type for a number that has a unit:** the one in \`QuantityUnits\` for the value it is compared with, so \`diameter\` for a pipe and \`tankDiameter\` for a tank. The value is a plain number in the project's unit, so it compares directly with \`pipe.diameter\` and the like, and the form shows the unit: leave it out of the label. Keep \`number\` for everything else: counts, years, factors, percentages, hours, roughness. When it has a unit, say so in the label.
 - **Give a default for each unit system,** such as \`{ mm: 300, in: 12 }\`: a plain \`300\` is 300 inches in a project that uses inches. Quote a unit that is not a plain name: \`{ "l/s": 5, "gal/min": 80 }\`.
+- **Ask for assets with \`assets\`** instead of reading \`selection\` when the script works on what the user picks: the form shows what it will run on, and a required one cannot be left empty. For "the selected pipes, or every pipe", make it optional and fall back: \`const pipes = values.pipes ?? network.pipes\`. The list is frozen: copy it before sorting, \`[...values.pipes].sort(...)\`.
 - When the user asks for a threshold, a name or a switch they will want to change between runs, declare it as a parameter instead of hard-coding it.`,
 };

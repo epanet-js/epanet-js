@@ -6,9 +6,17 @@ import {
   type ScriptParameter,
   type ScriptParametersReading,
   type ScriptParameterValue,
+  type ScriptTargets,
 } from "src/lib/scripting";
+import type { HydraulicModel } from "src/hydraulic-model";
+import type { Sel } from "src/selection";
 import { projectSettingsAtom } from "src/state/project-settings";
-import { scriptParameterInputsAtom } from "src/state/scripts";
+import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
+import {
+  scriptParameterInputsAtom,
+  scriptStartingSelectionAtom,
+} from "src/state/scripts";
+import { matchingTargets, targetsIn } from "./parameter-assets";
 
 export type ParameterProblem = "required";
 
@@ -51,6 +59,8 @@ export const useScriptParameters = (
   );
   const declaration =
     reading.status === "valid" ? JSON.stringify(reading.parameters) : null;
+  const startingSelection = useAtomValue(scriptStartingSelectionAtom);
+  const model = useAtomValue(stagingModelDerivedAtom);
   const [stored, setStored] = useAtom(scriptParameterInputsAtom);
   const inputs =
     stored && stored.declaration === declaration ? stored.inputs : NO_INPUTS;
@@ -76,19 +86,53 @@ export const useScriptParameters = (
         inputs,
         parameter.key,
       );
-      const value = isTouched ? inputs[parameter.key] : parameter.default;
+      const input = isTouched ? inputs[parameter.key] : undefined;
+      const value =
+        parameter.type === "assets"
+          ? assetsValueOf(parameter, input, startingSelection, model)
+          : input === undefined
+            ? parameter.default
+            : input;
       return { parameter, value, problem: problemOf(parameter, value) };
     });
-  }, [reading, inputs]);
+  }, [reading, inputs, startingSelection, model]);
+
+  const values = useMemo(
+    () =>
+      fields.reduce(
+        (all, { parameter, value }) =>
+          parameter.type === "assets"
+            ? { ...all, [parameter.key]: value }
+            : all,
+        inputs,
+      ),
+    [fields, inputs],
+  );
 
   return {
     reading,
     fields,
-    values: inputs,
+    values,
     isDeclarationInvalid: reading.status === "invalid",
     hasProblems: fields.some((field) => field.problem !== null),
     setValue,
   };
+};
+
+const assetsValueOf = (
+  { types, startsFromSelection }: Extract<ScriptParameter, { type: "assets" }>,
+  input: ScriptParameterValue | undefined,
+  startingSelection: Sel,
+  model: HydraulicModel,
+): ScriptTargets | null => {
+  if (input === undefined) {
+    return startsFromSelection
+      ? matchingTargets(targetsIn(startingSelection), types, model)
+      : null;
+  }
+  return typeof input === "object" && input !== null
+    ? matchingTargets(input, types, model)
+    : null;
 };
 
 const problemOf = (
@@ -96,8 +140,8 @@ const problemOf = (
   value: ScriptParameterValue,
 ): ParameterProblem | null => {
   if (parameter.type === "boolean") return null;
-  if (value === null && !parameter.optional && parameter.default === null) {
-    return "required";
-  }
-  return null;
+  if (value !== null || parameter.optional) return null;
+  return parameter.type === "assets" || parameter.default === null
+    ? "required"
+    : null;
 };

@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { Provider as JotaiProvider } from "jotai";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
@@ -6,6 +13,7 @@ import { presets, type UnitsSpec } from "@epanet-js/project-settings";
 import {
   changePatterns,
   changeProperty,
+  deleteAssets,
   removeZones,
 } from "@epanet-js/hydraulic-model-operations";
 import {
@@ -36,6 +44,8 @@ import { selectionAtom } from "src/state/selection";
 import { worktreeAtom } from "src/state/scenarios";
 import { dialogAtom } from "src/state/dialog";
 import { projectSettingsAtom } from "src/state/project-settings";
+import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
+import { useUndoableTransactions } from "src/hooks/persistence/use-undoable-transactions";
 import { USelection } from "src/selection";
 import { modelFactoriesAtom } from "src/state/model-factories";
 import { userScriptsAtom, type UserScript } from "src/state/scripts";
@@ -1670,6 +1680,178 @@ describe("ScriptsPanel", () => {
       expect(
         screen.getByLabelText("Value for: Minimum diameter"),
       ).toHaveAttribute("placeholder", "100");
+    });
+
+    describe("with assets", () => {
+      const IDS = { J1: 1, J2: 2, P1: 3, P2: 4 };
+
+      const openWithSelection = async (
+        selectedIds: number[],
+        overrides: Partial<{
+          startsFromSelection: boolean;
+          optional: boolean;
+        }> = {},
+      ) => {
+        registerScripting({
+          readScriptParameters: () => ({
+            status: "valid",
+            parameters: [
+              {
+                key: "pipes",
+                type: "assets",
+                label: "Pipes to close",
+                description: null,
+                types: ["pipe"],
+                startsFromSelection: true,
+                optional: false,
+                ...overrides,
+              },
+            ],
+          }),
+          startScriptRun,
+          exampleScripts: [],
+        });
+        const user = userEvent.setup();
+        const store = setInitialState({
+          hydraulicModel: HydraulicModelBuilder.with()
+            .aJunction(IDS.J1)
+            .aJunction(IDS.J2)
+            .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+            .aPipe(IDS.P2, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+            .build(),
+        });
+        store.set(userScriptsAtom, [
+          {
+            id: "1",
+            name: "Close",
+            source: "close",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+        ]);
+        store.set(selectionAtom, USelection.fromAssetIds(selectedIds));
+        renderPanel(store);
+        await user.click(screen.getByRole("button", { name: "Close" }));
+        const select = (ids: number[]) =>
+          act(() => store.set(selectionAtom, USelection.fromAssetIds(ids)));
+        return { user, select, store };
+      };
+
+      const field = () =>
+        screen.getByRole("group", { name: "Value for: Pipes to close" });
+      const useSelectionButton = () =>
+        screen.getByRole("button", {
+          name: "Use selection for Pipes to close",
+        });
+
+      const expectRunWith = (pipes: unknown) =>
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({ parameterValues: { pipes } }),
+        );
+
+      it("starts with the selected assets it accepts", async () => {
+        const { user } = await openWithSelection([IDS.J1, IDS.P1, IDS.P2]);
+
+        expect(field()).toHaveTextContent("2 pipes");
+        await user.click(runButton());
+
+        expectRunWith({
+          assetIds: [IDS.P1, IDS.P2],
+          customerPointIds: [],
+        });
+      });
+
+      it("keeps its assets when the selection changes, until told to use it", async () => {
+        const { user, select } = await openWithSelection([IDS.P1, IDS.P2]);
+
+        select([IDS.P2]);
+        expect(field()).toHaveTextContent("2 pipes");
+
+        await user.click(useSelectionButton());
+        expect(field()).toHaveTextContent("1 pipe");
+        await user.click(runButton());
+
+        expectRunWith({ assetIds: [IDS.P2], customerPointIds: [] });
+      });
+
+      it("starts empty when the selection could be meant for another parameter", async () => {
+        const { user } = await openWithSelection([IDS.P1], {
+          startsFromSelection: false,
+        });
+
+        expect(field()).toHaveTextContent("None");
+        await user.click(runButton());
+
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(field()).toHaveFocus();
+        expect(field()).toHaveAccessibleDescription(
+          "Required. Select pipes on the map, then press Use selection.",
+        );
+      });
+
+      it("cannot use a selection with nothing it accepts", async () => {
+        await openWithSelection([IDS.J1]);
+
+        expect(field()).toHaveTextContent("None");
+        expect(useSelectionButton()).toBeDisabled();
+      });
+
+      it("hands the run null for an optional one that is cleared", async () => {
+        const { user } = await openWithSelection([IDS.P1], { optional: true });
+
+        await user.click(
+          screen.getByRole("button", { name: "Clear Pipes to close" }),
+        );
+        expect(field()).toHaveTextContent("Optional");
+        await user.click(runButton());
+
+        expectRunWith(null);
+      });
+
+      it("leaves out a pipe deleted meanwhile, until the delete is undone", async () => {
+        const { user, store } = await openWithSelection([IDS.P1, IDS.P2]);
+        const { result } = renderHook(
+          () => ({ ...useModelTransaction(), ...useUndoableTransactions() }),
+          {
+            wrapper: ({ children }: { children: React.ReactNode }) => (
+              <JotaiProvider store={store}>{children}</JotaiProvider>
+            ),
+          },
+        );
+
+        act(() => {
+          result.current.transact(() =>
+            deleteAssets(store.get(stagingModelDerivedAtom), {
+              assetIds: [IDS.P1],
+            }),
+          );
+        });
+        expect(field()).toHaveTextContent("1 pipe");
+
+        act(() => result.current.historyControl("undo"));
+        expect(field()).toHaveTextContent("2 pipes");
+
+        act(() => {
+          result.current.transact(() =>
+            deleteAssets(store.get(stagingModelDerivedAtom), {
+              assetIds: [IDS.P1, IDS.P2],
+            }),
+          );
+        });
+        expect(field()).toHaveTextContent("None");
+        await user.click(runButton());
+        expect(startScriptRun).not.toHaveBeenCalled();
+      });
+
+      it("starts again from the selection when the script is reopened", async () => {
+        const { user, select } = await openWithSelection([IDS.P1, IDS.P2]);
+
+        select([IDS.P1]);
+        await user.click(screen.getByRole("button", { name: /back/i }));
+        await user.click(screen.getByRole("button", { name: "Close" }));
+
+        expect(field()).toHaveTextContent("1 pipe");
+      });
     });
 
     describe("with a quantity", () => {

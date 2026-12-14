@@ -1,4 +1,5 @@
-import { useId, useRef } from "react";
+import clsx from "clsx";
+import { useId, useMemo, useRef } from "react";
 import { useAtomValue } from "jotai";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { Tooltip } from "@epanet-js/ui-kit";
@@ -11,9 +12,21 @@ import { Button } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
-import type { ScriptParameter } from "src/lib/scripting";
+import { ChevronLeftIcon, CloseIcon, InfoIcon, PencilIcon } from "src/icons";
+import type {
+  ScriptParameter,
+  ScriptParameterValue,
+  ScriptTargets,
+} from "src/lib/scripting";
+import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
+import { selectionAtom } from "src/state/selection";
+import {
+  describeTargets,
+  describeTypes,
+  matchingTargets,
+  targetsIn,
+} from "./parameter-assets";
 import { AssistantFooter } from "./script-assistant";
 import {
   useScriptParameters,
@@ -28,7 +41,9 @@ const PROBLEMS: Record<ParameterProblem, string> = {
 
 export const focusFirstProblem = (container: HTMLElement | null) =>
   container
-    ?.querySelector<HTMLInputElement>("[data-parameter-problem] input")
+    ?.querySelector<HTMLElement>(
+      "[data-parameter-problem] :is(input, [role=group])",
+    )
     ?.focus();
 
 export const ScriptParametersView = ({
@@ -143,7 +158,7 @@ const ParameterInput = ({
   onChange,
 }: {
   field: ParameterField;
-  onChange: (value: boolean | string | number | null) => void;
+  onChange: (value: ScriptParameterValue) => void;
 }) => {
   const translateUnit = useTranslateUnit();
   const id = useId();
@@ -167,6 +182,24 @@ const ParameterInput = ({
           />
         </div>
       </InlineField>
+    );
+  }
+
+  if (parameter.type === "assets") {
+    return (
+      <VerticalField name={parameter.label} labelAction={description}>
+        <AssetsInput
+          parameter={parameter}
+          value={typeof value === "object" ? value : null}
+          describedBy={problem ? problemId : undefined}
+          onChange={onChange}
+        />
+        {problem && (
+          <span id={problemId} className="text-size-small text-subtle">
+            {`Required. Select ${describeTypes(parameter.types)} on the map, then press Use selection.`}
+          </span>
+        )}
+      </VerticalField>
     );
   }
 
@@ -214,12 +247,87 @@ const ParameterInput = ({
   );
 };
 
-const isRequiredWithoutDefault = (parameter: ScriptParameter) =>
+type AssetsParameter = Extract<ScriptParameter, { type: "assets" }>;
+type ValueParameter = Exclude<ScriptParameter, AssetsParameter>;
+
+const AssetsInput = ({
+  parameter,
+  value,
+  describedBy,
+  onChange,
+}: {
+  parameter: AssetsParameter;
+  value: ScriptTargets | null;
+  describedBy: string | undefined;
+  onChange: (value: ScriptTargets | null) => void;
+}) => {
+  const model = useAtomValue(stagingModelDerivedAtom);
+  const selection = useAtomValue(selectionAtom);
+  const { label, types, optional } = parameter;
+  const selected = useMemo(
+    () => matchingTargets(targetsIn(selection), types, model),
+    [selection, types, model],
+  );
+  const summary = useMemo(
+    () => value && describeTargets(value, model),
+    [value, model],
+  );
+
+  return (
+    <div
+      role="group"
+      tabIndex={-1}
+      aria-label={`Value for: ${label}`}
+      aria-describedby={describedBy}
+      className={clsx(
+        "flex items-center gap-1 h-[38px] pl-2 pr-1 border rounded-base bg-base text-size-base focus-visible:outline-none focus-visible:ring-1",
+        describedBy
+          ? "border-warning focus-visible:ring-warning"
+          : "border-strong focus-visible:ring-accent",
+      )}
+    >
+      <span
+        title={summary ?? undefined}
+        className={clsx("flex-auto min-w-0 truncate", {
+          "italic text-subtle": !summary,
+        })}
+      >
+        {summary ?? (optional ? "Optional" : "None")}
+      </span>
+      {value && (
+        <Button
+          variant="quiet"
+          aria-label={`Clear ${label}`}
+          title="Clear"
+          onClick={() => onChange(null)}
+        >
+          <CloseIcon />
+        </Button>
+      )}
+      <Button
+        variant="quiet"
+        className="shrink-0"
+        aria-label={`Use selection for ${label}`}
+        title={
+          selected
+            ? `Use ${describeTargets(selected, model)}`
+            : `Select ${describeTypes(types)} on the map first`
+        }
+        disabled={!selected}
+        onClick={() => onChange(selected)}
+      >
+        Use selection
+      </Button>
+    </div>
+  );
+};
+
+const isRequiredWithoutDefault = (parameter: ValueParameter) =>
   parameter.type !== "boolean" &&
   !parameter.optional &&
   parameter.default === null;
 
-const placeholderOf = (parameter: ScriptParameter): string | undefined => {
+const placeholderOf = (parameter: ValueParameter): string | undefined => {
   if (parameter.type === "boolean") return undefined;
   if (parameter.optional) return "Optional";
   if (parameter.default === null) return undefined;
