@@ -32,9 +32,7 @@ export const matchingTargets = (
       ? customerPointIds.filter((id) => model.customerPoints.has(id))
       : [],
   };
-  return matching.assetIds.length + matching.customerPointIds.length > 0
-    ? matching
-    : null;
+  return countOf(matching) > 0 ? matching : null;
 };
 
 export const describeTargets = (
@@ -57,8 +55,28 @@ export const describeTargets = (
     .join(", ");
 };
 
-export const describeTypes = (types: ScriptTargetType[]): string => {
-  const names = types.map((type) => NOUNS[type][1]);
-  if (names.length === 1) return names[0];
-  return `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+const anyOf = (names: string[]): string =>
+  names.length === 1
+    ? names[0]
+    : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+
+export const describeTypes = (types: ScriptTargetType[]): string =>
+  anyOf(types.map((type) => NOUNS[type][1]));
+
+export const describeOneOf = (types: ScriptTargetType[]): string =>
+  `a ${anyOf(types.map((type) => NOUNS[type][0]))}`;
+
+export const describeSingle = (
+  { assetIds: [assetId], customerPointIds: [customerPointId] }: ScriptTargets,
+  model: HydraulicModel,
+): string => {
+  const asset = model.assets.get(assetId);
+  if (asset) return `${asset.label} (${NOUNS[asset.type][0]})`;
+  const customerPoint = model.customerPoints.get(customerPointId);
+  return customerPoint
+    ? `${customerPoint.label} (${NOUNS.customerPoint[0]})`
+    : "";
 };
+
+export const countOf = ({ assetIds, customerPointIds }: ScriptTargets) =>
+  assetIds.length + customerPointIds.length;

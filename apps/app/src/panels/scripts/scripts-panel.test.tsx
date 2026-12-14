@@ -48,7 +48,14 @@ import { useModelTransaction } from "src/hooks/persistence/use-model-transaction
 import { useUndoableTransactions } from "src/hooks/persistence/use-undoable-transactions";
 import { USelection } from "src/selection";
 import { modelFactoriesAtom } from "src/state/model-factories";
-import { userScriptsAtom, type UserScript } from "src/state/scripts";
+import { Mode, modeAtom } from "src/state/mode";
+import {
+  scriptAssetPickAtom,
+  scriptParameterInputsAtom,
+  userScriptsAtom,
+  withParameterInput,
+  type UserScript,
+} from "src/state/scripts";
 import { ScriptsPanel } from "./scripts-panel";
 import { captureError, captureWarning } from "src/infra/error-tracking";
 import type {
@@ -1688,6 +1695,7 @@ describe("ScriptsPanel", () => {
       const openWithSelection = async (
         selectedIds: number[],
         overrides: Partial<{
+          type: "asset" | "assets";
           startsFromSelection: boolean;
           optional: boolean;
         }> = {},
@@ -1716,8 +1724,16 @@ describe("ScriptsPanel", () => {
           hydraulicModel: HydraulicModelBuilder.with()
             .aJunction(IDS.J1)
             .aJunction(IDS.J2)
-            .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
-            .aPipe(IDS.P2, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
+            .aPipe(IDS.P1, {
+              label: "P1",
+              startNodeId: IDS.J1,
+              endNodeId: IDS.J2,
+            })
+            .aPipe(IDS.P2, {
+              label: "P2",
+              startNodeId: IDS.J1,
+              endNodeId: IDS.J2,
+            })
             .build(),
         });
         store.set(userScriptsAtom, [
@@ -1828,7 +1844,9 @@ describe("ScriptsPanel", () => {
         });
         expect(field()).toHaveTextContent("1 pipe");
 
-        act(() => result.current.historyControl("undo"));
+        act(() => {
+          result.current.historyControl("undo");
+        });
         expect(field()).toHaveTextContent("2 pipes");
 
         act(() => {
@@ -1841,6 +1859,83 @@ describe("ScriptsPanel", () => {
         expect(field()).toHaveTextContent("None");
         await user.click(runButton());
         expect(startScriptRun).not.toHaveBeenCalled();
+      });
+
+      describe("picking a single one", () => {
+        const openSingle = (selectedIds: number[]) =>
+          openWithSelection(selectedIds, { type: "asset" });
+        const pickButton = () =>
+          screen.getByRole("button", { name: "Pick Pipes to close on map" });
+        const pickOnMap = (store: Store, id: number) =>
+          act(() => {
+            const pick = store.get(scriptAssetPickAtom)!;
+            store.set(scriptParameterInputsAtom, (current) =>
+              withParameterInput(current, pick.declaration, pick.key, {
+                assetIds: [id],
+                customerPointIds: [],
+              }),
+            );
+            store.set(modeAtom, { mode: Mode.NONE });
+          });
+
+        it("starts with the selected asset when only one fits", async () => {
+          await openSingle([IDS.J1, IDS.P1]);
+
+          expect(field()).toHaveTextContent("P1 (pipe)");
+        });
+
+        it("starts empty when several fit", async () => {
+          const { user } = await openSingle([IDS.P1, IDS.P2]);
+
+          expect(field()).toHaveTextContent("None");
+          await user.click(runButton());
+
+          expect(startScriptRun).not.toHaveBeenCalled();
+          expect(field()).toHaveFocus();
+          expect(field()).toHaveAccessibleDescription(
+            "Required. Press Pick on map, then click a pipe.",
+          );
+        });
+
+        it("takes the asset picked on the map", async () => {
+          const { user, store } = await openSingle([]);
+
+          await user.click(pickButton());
+          expect(store.get(modeAtom).mode).toEqual(Mode.PICK_ASSET);
+          expect(store.get(scriptAssetPickAtom)).toMatchObject({
+            types: ["pipe"],
+          });
+          expect(field()).toHaveTextContent("Click a pipe");
+
+          pickOnMap(store, IDS.P2);
+          expect(field()).toHaveTextContent("P2 (pipe)");
+          await user.click(runButton());
+
+          expectRunWith({ assetIds: [IDS.P2], customerPointIds: [] });
+        });
+
+        it("keeps what it had when picking is cancelled", async () => {
+          const { user, store } = await openSingle([IDS.P1]);
+
+          await user.click(pickButton());
+          await user.click(
+            screen.getByRole("button", {
+              name: "Cancel picking Pipes to close",
+            }),
+          );
+
+          expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
+          expect(field()).toHaveTextContent("P1 (pipe)");
+        });
+
+        it("stops picking when the script is closed", async () => {
+          const { user, store } = await openSingle([]);
+
+          await user.click(pickButton());
+          await user.click(screen.getByRole("button", { name: /back/i }));
+
+          expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
+        });
       });
 
       it("starts again from the selection when the script is reopened", async () => {

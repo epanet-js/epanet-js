@@ -220,7 +220,7 @@ export type ScriptParameter =
     }
   | {
       key: string;
-      type: "assets";
+      type: "asset" | "assets";
       label: string;
       description: string | null;
       types: ScriptTargetType[];

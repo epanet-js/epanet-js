@@ -22,6 +22,8 @@ import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
 import { selectionAtom } from "src/state/selection";
 import {
+  describeOneOf,
+  describeSingle,
   describeTargets,
   describeTypes,
   matchingTargets,
@@ -30,6 +32,7 @@ import {
 import { AssistantFooter } from "./script-assistant";
 import {
   useScriptParameters,
+  type AssetsParameter,
   type ParameterField,
   type ParameterProblem,
   type ScriptParameters,
@@ -128,7 +131,7 @@ export const ScriptParametersForm = ({
 }: {
   parameters: ScriptParameters;
 }) => {
-  const { reading, fields, setValue } = parameters;
+  const { reading, fields, setValue, pickingKey, togglePick } = parameters;
 
   if (reading.status === "invalid") {
     return (
@@ -146,6 +149,8 @@ export const ScriptParametersForm = ({
           <ParameterInput
             field={field}
             onChange={(value) => setValue(field.parameter.key, value)}
+            isPicking={field.parameter.key === pickingKey}
+            onTogglePick={togglePick}
           />
         </li>
       ))}
@@ -156,9 +161,13 @@ export const ScriptParametersForm = ({
 const ParameterInput = ({
   field: { parameter, value, problem },
   onChange,
+  isPicking,
+  onTogglePick,
 }: {
   field: ParameterField;
   onChange: (value: ScriptParameterValue) => void;
+  isPicking: boolean;
+  onTogglePick: ScriptParameters["togglePick"];
 }) => {
   const translateUnit = useTranslateUnit();
   const id = useId();
@@ -185,18 +194,31 @@ const ParameterInput = ({
     );
   }
 
-  if (parameter.type === "assets") {
+  if ("types" in parameter) {
     return (
       <VerticalField name={parameter.label} labelAction={description}>
-        <AssetsInput
-          parameter={parameter}
-          value={typeof value === "object" ? value : null}
-          describedBy={problem ? problemId : undefined}
-          onChange={onChange}
-        />
+        {parameter.type === "asset" ? (
+          <AssetInput
+            parameter={parameter}
+            value={typeof value === "object" ? value : null}
+            describedBy={problem ? problemId : undefined}
+            isPicking={isPicking}
+            onTogglePick={() => onTogglePick(parameter.key, parameter.types)}
+            onClear={() => onChange(null)}
+          />
+        ) : (
+          <AssetsInput
+            parameter={parameter}
+            value={typeof value === "object" ? value : null}
+            describedBy={problem ? problemId : undefined}
+            onChange={onChange}
+          />
+        )}
         {problem && (
           <span id={problemId} className="text-size-small text-subtle">
-            {`Required. Select ${describeTypes(parameter.types)} on the map, then press Use selection.`}
+            {parameter.type === "asset"
+              ? `Required. Press Pick on map, then click ${describeOneOf(parameter.types)}.`
+              : `Required. Select ${describeTypes(parameter.types)} on the map, then press Use selection.`}
           </span>
         )}
       </VerticalField>
@@ -247,7 +269,6 @@ const ParameterInput = ({
   );
 };
 
-type AssetsParameter = Extract<ScriptParameter, { type: "assets" }>;
 type ValueParameter = Exclude<ScriptParameter, AssetsParameter>;
 
 const AssetsInput = ({
@@ -263,7 +284,7 @@ const AssetsInput = ({
 }) => {
   const model = useAtomValue(stagingModelDerivedAtom);
   const selection = useAtomValue(selectionAtom);
-  const { label, types, optional } = parameter;
+  const { label, types } = parameter;
   const selected = useMemo(
     () => matchingTargets(targetsIn(selection), types, model),
     [selection, types, model],
@@ -272,6 +293,88 @@ const AssetsInput = ({
     () => value && describeTargets(value, model),
     [value, model],
   );
+
+  return (
+    <AssetsBox
+      parameter={parameter}
+      summary={summary}
+      describedBy={describedBy}
+      onClear={() => onChange(null)}
+    >
+      <Button
+        variant="quiet"
+        className="shrink-0"
+        aria-label={`Use selection for ${label}`}
+        title={
+          selected
+            ? `Use ${describeTargets(selected, model)}`
+            : `Select ${describeTypes(types)} on the map first`
+        }
+        disabled={!selected}
+        onClick={() => onChange(selected)}
+      >
+        Use selection
+      </Button>
+    </AssetsBox>
+  );
+};
+
+const AssetInput = ({
+  parameter,
+  value,
+  describedBy,
+  isPicking,
+  onTogglePick,
+  onClear,
+}: {
+  parameter: AssetsParameter;
+  value: ScriptTargets | null;
+  describedBy: string | undefined;
+  isPicking: boolean;
+  onTogglePick: () => void;
+  onClear: () => void;
+}) => {
+  const model = useAtomValue(stagingModelDerivedAtom);
+  const { label, types } = parameter;
+
+  return (
+    <AssetsBox
+      parameter={parameter}
+      summary={value && describeSingle(value, model)}
+      prompt={isPicking ? `Click ${describeOneOf(types)}` : undefined}
+      describedBy={describedBy}
+      onClear={onClear}
+    >
+      <Button
+        variant="quiet"
+        className="shrink-0"
+        aria-label={
+          isPicking ? `Cancel picking ${label}` : `Pick ${label} on map`
+        }
+        onClick={onTogglePick}
+      >
+        {isPicking ? "Cancel" : "Pick on map"}
+      </Button>
+    </AssetsBox>
+  );
+};
+
+const AssetsBox = ({
+  parameter: { label, optional },
+  summary,
+  prompt,
+  describedBy,
+  onClear,
+  children,
+}: {
+  parameter: AssetsParameter;
+  summary: string | null;
+  prompt?: string;
+  describedBy: string | undefined;
+  onClear: () => void;
+  children: React.ReactNode;
+}) => {
+  const shown = prompt ? null : summary;
 
   return (
     <div
@@ -287,37 +390,24 @@ const AssetsInput = ({
       )}
     >
       <span
-        title={summary ?? undefined}
+        title={shown ?? undefined}
         className={clsx("flex-auto min-w-0 truncate", {
-          "italic text-subtle": !summary,
+          "italic text-subtle": !shown,
         })}
       >
-        {summary ?? (optional ? "Optional" : "None")}
+        {prompt ?? summary ?? (optional ? "Optional" : "None")}
       </span>
-      {value && (
+      {shown && (
         <Button
           variant="quiet"
           aria-label={`Clear ${label}`}
           title="Clear"
-          onClick={() => onChange(null)}
+          onClick={onClear}
         >
           <CloseIcon />
         </Button>
       )}
-      <Button
-        variant="quiet"
-        className="shrink-0"
-        aria-label={`Use selection for ${label}`}
-        title={
-          selected
-            ? `Use ${describeTargets(selected, model)}`
-            : `Select ${describeTypes(types)} on the map first`
-        }
-        disabled={!selected}
-        onClick={() => onChange(selected)}
-      >
-        Use selection
-      </Button>
+      {children}
     </div>
   );
 };

@@ -23,6 +23,7 @@ const SELECTION_MODES = [
   Mode.BOUNDARY_TRACE_SELECT,
   Mode.UPSTREAM_TRACE_SELECT,
   Mode.DOWNSTREAM_TRACE_SELECT,
+  Mode.PICK_ASSET,
 ] as const;
 
 const isSelectionMode = (mode: Mode): boolean =>
@@ -46,6 +47,7 @@ export const drawingModeShorcuts: { [key in Mode]: string } = {
   [Mode.UPSTREAM_TRACE_SELECT]: "",
   [Mode.DOWNSTREAM_TRACE_SELECT]: "",
   [Mode.HGL_PROFILE]: "",
+  [Mode.PICK_ASSET]: "",
 };
 
 export const useDrawingMode = () => {

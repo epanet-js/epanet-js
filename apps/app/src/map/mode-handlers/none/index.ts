@@ -24,10 +24,9 @@ import { useMoveState } from "./move-state";
 import { useCustomerPointMoveState } from "./customer-point-move-state";
 import noop from "lodash/noop";
 import { useElevations } from "src/hooks/use-elevations";
-import { CustomerPoint } from "@epanet-js/hydraulic-model";
 import { useSnapping } from "../hooks/use-snapping";
 import throttle from "lodash/throttle";
-import { useClickedAsset } from "../utils";
+import { useClickedAsset, useClickedCustomerPoint } from "../utils";
 import { modelFactoriesAtom } from "src/state/model-factories";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 
@@ -56,6 +55,7 @@ export function useNoneHandlers({
 }: HandlerContext): Handlers {
   const isUpdatingRef = useRef(false);
   const { getClickedAsset } = useClickedAsset(map, hydraulicModel.assets);
+  const { getClickedCustomerPoint } = useClickedCustomerPoint(map);
   const { assetFactory, labelManager } = useAtomValue(modelFactoriesAtom);
 
   const setMode = useSetAtom(modeAtom);
@@ -152,37 +152,6 @@ export function useNoneHandlers({
   const finishElevationFetch = () => {
     isUpdatingRef.current = false;
     setCursor("default");
-  };
-
-  const getClickedCustomerPoint = (
-    e: mapboxgl.MapMouseEvent | mapboxgl.MapTouchEvent,
-  ): CustomerPoint | null => {
-    const pickedObjects = map.pickOverlayObjects({
-      x: e.point.x,
-      y: e.point.y,
-      radius: 7,
-    });
-
-    // Find the closest picked customer point, if any
-    let closest: CustomerPoint | null = null;
-    let closestDistSq = Infinity;
-    for (const pickInfo of pickedObjects) {
-      if (pickInfo.layer?.id !== "customer-points-layer" || !pickInfo.object) {
-        continue;
-      }
-      const cp = pickInfo.object as CustomerPoint;
-      const [lng, lat] = cp.coordinates;
-      const { x, y } = map.map.project([lng, lat]);
-      const dx = x - e.point.x;
-      const dy = y - e.point.y;
-      const distSq = dx * dx + dy * dy;
-      if (distSq < closestDistSq) {
-        closestDistSq = distSq;
-        closest = cp;
-      }
-    }
-
-    return closest;
   };
 
   const getZoneIdAt = (lngLat: mapboxgl.LngLat): number | null => {

@@ -1,5 +1,5 @@
 import type { UnitsSpec } from "@epanet-js/project-settings";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useMemo } from "react";
 import {
   getScripting,
@@ -7,18 +7,28 @@ import {
   type ScriptParametersReading,
   type ScriptParameterValue,
   type ScriptTargets,
+  type ScriptTargetType,
 } from "src/lib/scripting";
 import type { HydraulicModel } from "src/hydraulic-model";
 import type { Sel } from "src/selection";
+import { ephemeralStateAtom } from "src/state/drawing";
+import { Mode, modeAtom } from "src/state/mode";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import {
+  scriptAssetPickAtom,
   scriptParameterInputsAtom,
   scriptStartingSelectionAtom,
+  withParameterInput,
 } from "src/state/scripts";
-import { matchingTargets, targetsIn } from "./parameter-assets";
+import { countOf, matchingTargets, targetsIn } from "./parameter-assets";
 
 export type ParameterProblem = "required";
+
+export type AssetsParameter = Extract<
+  ScriptParameter,
+  { types: ScriptTargetType[] }
+>;
 
 export type ParameterField = {
   parameter: ScriptParameter;
@@ -33,6 +43,8 @@ export type ScriptParameters = {
   isDeclarationInvalid: boolean;
   hasProblems: boolean;
   setValue: (key: string, value: ScriptParameterValue) => void;
+  pickingKey: string | null;
+  togglePick: (key: string, types: ScriptTargetType[]) => void;
 };
 
 const NO_PARAMETERS: ScriptParametersReading = { status: "none" };
@@ -68,15 +80,30 @@ export const useScriptParameters = (
   const setValue = useCallback(
     (key: string, value: ScriptParameterValue) => {
       if (declaration === null) return;
-      setStored((current) => ({
-        declaration,
-        inputs: {
-          ...(current?.declaration === declaration ? current.inputs : {}),
-          [key]: value,
-        },
-      }));
+      setStored((current) =>
+        withParameterInput(current, declaration, key, value),
+      );
     },
     [declaration, setStored],
+  );
+
+  const [{ mode }, setMode] = useAtom(modeAtom);
+  const [pick, setPick] = useAtom(scriptAssetPickAtom);
+  const setEphemeralState = useSetAtom(ephemeralStateAtom);
+  const pickingKey =
+    mode === Mode.PICK_ASSET && pick?.declaration === declaration
+      ? pick.key
+      : null;
+
+  const togglePick = useCallback(
+    (key: string, types: ScriptTargetType[]) => {
+      if (declaration === null) return;
+      setEphemeralState({ type: "none" });
+      if (pickingKey === key) return setMode({ mode: Mode.NONE });
+      setPick({ declaration, key, types });
+      setMode({ mode: Mode.PICK_ASSET });
+    },
+    [declaration, pickingKey, setEphemeralState, setMode, setPick],
   );
 
   const fields = useMemo(() => {
@@ -88,7 +115,7 @@ export const useScriptParameters = (
       );
       const input = isTouched ? inputs[parameter.key] : undefined;
       const value =
-        parameter.type === "assets"
+        "types" in parameter
           ? assetsValueOf(parameter, input, startingSelection, model)
           : input === undefined
             ? parameter.default
@@ -101,9 +128,7 @@ export const useScriptParameters = (
     () =>
       fields.reduce(
         (all, { parameter, value }) =>
-          parameter.type === "assets"
-            ? { ...all, [parameter.key]: value }
-            : all,
+          "types" in parameter ? { ...all, [parameter.key]: value } : all,
         inputs,
       ),
     [fields, inputs],
@@ -116,19 +141,23 @@ export const useScriptParameters = (
     isDeclarationInvalid: reading.status === "invalid",
     hasProblems: fields.some((field) => field.problem !== null),
     setValue,
+    pickingKey,
+    togglePick,
   };
 };
 
 const assetsValueOf = (
-  { types, startsFromSelection }: Extract<ScriptParameter, { type: "assets" }>,
+  { type, types, startsFromSelection }: AssetsParameter,
   input: ScriptParameterValue | undefined,
   startingSelection: Sel,
   model: HydraulicModel,
 ): ScriptTargets | null => {
   if (input === undefined) {
-    return startsFromSelection
-      ? matchingTargets(targetsIn(startingSelection), types, model)
-      : null;
+    if (!startsFromSelection) return null;
+    const initial = matchingTargets(targetsIn(startingSelection), types, model);
+    const isAmbiguous =
+      type === "asset" && initial !== null && countOf(initial) > 1;
+    return isAmbiguous ? null : initial;
   }
   return typeof input === "object" && input !== null
     ? matchingTargets(input, types, model)
@@ -141,7 +170,5 @@ const problemOf = (
 ): ParameterProblem | null => {
   if (parameter.type === "boolean") return null;
   if (value !== null || parameter.optional) return null;
-  return parameter.type === "assets" || parameter.default === null
-    ? "required"
-    : null;
+  return "types" in parameter || parameter.default === null ? "required" : null;
 };

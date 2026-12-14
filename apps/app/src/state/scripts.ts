@@ -3,6 +3,7 @@ import type {
   ScriptConsoleLevel,
   ScriptParameterValue,
   ScriptRunOutcome,
+  ScriptTargetType,
 } from "src/lib/scripting";
 import { USelection, type Sel } from "src/selection";
 
@@ -61,6 +62,27 @@ export const scriptStartingSelectionAtom = atom<Sel>(USelection.none());
 export const scriptParameterInputsAtom = atom<ScriptParameterInputs | null>(
   null,
 );
+
+export const withParameterInput = (
+  current: ScriptParameterInputs | null,
+  declaration: string,
+  key: string,
+  value: ScriptParameterValue,
+): ScriptParameterInputs => ({
+  declaration,
+  inputs: {
+    ...(current?.declaration === declaration ? current.inputs : {}),
+    [key]: value,
+  },
+});
+
+export type ScriptAssetPick = {
+  declaration: string;
+  key: string;
+  types: ScriptTargetType[];
+};
+
+export const scriptAssetPickAtom = atom<ScriptAssetPick | null>(null);
 
 export const isSameScript = (a: ScriptDraft, b: ScriptDraft): boolean =>
   a.scriptId === b.scriptId && a.exampleId === b.exampleId;

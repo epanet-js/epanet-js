@@ -94,15 +94,16 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
     {
       name: "AssetsParameter",
       definition: `type AssetsParameter = {
-  type: "assets";
+  type: "asset" | "assets";
   label?: string;
   description?: string;
   types?: readonly (keyof ParameterAssets)[];
   optional?: boolean;
 };`,
-      summary: "A group of assets the user picks by selecting them on the map.",
+      summary:
+        "Assets the user chooses on the map: `asset` is one, picked with a click, and `assets` is a group, taken from the selection.",
       description:
-        "The form starts with what is selected when the script is opened, keeping only the `types` it accepts, and the user can replace it with a new selection. When two parameters accept the same type, both start empty. It has no `default`. Without `types` it accepts every asset but no customer points: name `customerPoint` to accept them.",
+        "`assets` starts with what is selected when the script is opened, keeping only the `types` it accepts; `asset` does too, but only when exactly one fits. When two parameters accept the same type, both start empty. There is no `default`. Without `types` it accepts every asset but no customer points: name `customerPoint` to accept them.",
     },
     {
       name: "ParameterAssets",
@@ -118,7 +119,13 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
   customerPoint: CustomerPoint;
 }`,
       summary:
-        "What an `assets` parameter can accept. `node` and `link` stand for all their types.",
+        "What an `asset` or `assets` parameter can accept. `node` and `link` stand for all their types.",
+    },
+    {
+      name: "AcceptedAsset",
+      definition:
+        "type AcceptedAsset<P> = P extends { types: readonly (infer T extends keyof ParameterAssets)[] } ? ParameterAssets[T] : Asset;",
+      summary: "The asset a parameter hands back, narrowed by its `types`.",
     },
     {
       name: "ParameterValues",
@@ -129,8 +136,10 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
         | (P[K] extends { type: "text" }
             ? string
             : P[K] extends { type: "assets" }
-              ? readonly (P[K] extends { types: readonly (infer T extends keyof ParameterAssets)[] } ? ParameterAssets[T] : Asset)[]
-              : number)
+              ? readonly AcceptedAsset<P[K]>[]
+              : P[K] extends { type: "asset" }
+                ? AcceptedAsset<P[K]>
+                : number)
         | (P[K] extends { optional: true } ? null : never);
 };`,
       summary: "The values `parameters` returns, one per declared field.",
@@ -146,6 +155,7 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
 - **Required unless \`optional: true\`.** A required parameter the user clears takes its \`default\`; one with no default must be filled in before the script runs. An optional parameter the user clears is \`null\`, even when it has a default. A boolean is always \`true\` or \`false\`, \`false\` unless its \`default\` says otherwise, and cannot be optional.
 - **Use a quantity type for a number that has a unit:** the one in \`QuantityUnits\` for the value it is compared with, so \`diameter\` for a pipe and \`tankDiameter\` for a tank. The value is a plain number in the project's unit, so it compares directly with \`pipe.diameter\` and the like, and the form shows the unit: leave it out of the label. Keep \`number\` for everything else: counts, years, factors, percentages, hours, roughness. When it has a unit, say so in the label.
 - **Give a default for each unit system,** such as \`{ mm: 300, in: 12 }\`: a plain \`300\` is 300 inches in a project that uses inches. Quote a unit that is not a plain name: \`{ "l/s": 5, "gal/min": 80 }\`.
-- **Ask for assets with \`assets\`** instead of reading \`selection\` when the script works on what the user picks: the form shows what it will run on, and a required one cannot be left empty. For "the selected pipes, or every pipe", make it optional and fall back: \`const pipes = values.pipes ?? network.pipes\`. The list is frozen: copy it before sorting, \`[...values.pipes].sort(...)\`.
+- **Ask for one asset with \`asset\`**, such as the node to trace from, or a "from" and a "to": \`from: { type: "asset", label: "From", types: ["node"] }\` gives \`values.from\`, the node itself.
+- **Ask for a group with \`assets\`** instead of reading \`selection\` when the script works on what the user picks: the form shows what it will run on, and a required one cannot be left empty. For "the selected pipes, or every pipe", make it optional and fall back: \`const pipes = values.pipes ?? network.pipes\`. The list is frozen: copy it before sorting, \`[...values.pipes].sort(...)\`.
 - When the user asks for a threshold, a name or a switch they will want to change between runs, declare it as a parameter instead of hard-coding it.`,
 };

@@ -17,6 +17,8 @@ import { useTranslate } from "src/hooks/use-translate";
 import { symbologyAtom } from "src/state/map-symbology";
 import { useIsEditionBlocked } from "src/hooks/use-is-edition-blocked";
 import { PropsWithChildren } from "react";
+import { describeOneOf } from "src/panels/scripts/parameter-assets";
+import { scriptAssetPickAtom } from "src/state/scripts";
 
 export const tipLike = `
     bg-base
@@ -95,6 +97,7 @@ export function Hints() {
   const dialogState = useAtomValue(dialogAtom);
   const symbology = useAtomValue(symbologyAtom);
   const ephemeralState = useAtomValue(ephemeralStateAtom);
+  const assetPick = useAtomValue(scriptAssetPickAtom);
   const show = useBreakpoint("lg");
   const isEditionBlocked = useIsEditionBlocked();
 
@@ -422,6 +425,15 @@ export function Hints() {
         <Hint
           hintId={"HGL_PROFILE_SELECT_START"}
           text={translate("hglProfile.selectStart")}
+        />
+      );
+    }
+    case Mode.PICK_ASSET: {
+      if (!assetPick) return null;
+      return (
+        <Hint
+          hintId={"SCRIPT_PICK_ASSET"}
+          text={`Click ${describeOneOf(assetPick.types)} on the map. Press Esc to cancel.`}
         />
       );
     }

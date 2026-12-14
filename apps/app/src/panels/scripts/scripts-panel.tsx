@@ -48,6 +48,7 @@ import {
 } from "src/icons";
 import { getScripting } from "src/lib/scripting";
 import { dialogAtom } from "src/state/dialog";
+import { Mode, modeAtom } from "src/state/mode";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { selectionAtom } from "src/state/selection";
 import {
@@ -101,6 +102,7 @@ export const ScriptsPanel = () => {
   const [draft, setDraft] = useAtom(scriptDraftAtom);
   const [view, setView] = useAtom(scriptPanelViewAtom);
   const setParameterInputs = useSetAtom(scriptParameterInputsAtom);
+  const setMode = useSetAtom(modeAtom);
   const [isComposing, setIsComposing] = useState(false);
   const isAssistantOn = getScriptAssistant() !== null;
   const { canUseScriptAssistant } = usePermissions();
@@ -117,6 +119,11 @@ export const ScriptsPanel = () => {
     null,
   );
 
+  const stopPicking = () =>
+    setMode((current) =>
+      current.mode === Mode.PICK_ASSET ? { mode: Mode.NONE } : current,
+    );
+
   const captureStartingSelection = () =>
     store.set(scriptStartingSelectionAtom, store.get(selectionAtom));
 
@@ -125,6 +132,7 @@ export const ScriptsPanel = () => {
     nextView: Extract<ScriptPanelView, "editor" | "parameters"> = "editor",
   ) => {
     stop();
+    stopPicking();
     setIsComposing(false);
     setIsWrittenByAssistant(false);
     setSyntaxError(null);
@@ -136,6 +144,7 @@ export const ScriptsPanel = () => {
 
   const closeDraft = () => {
     stop();
+    stopPicking();
     setSyntaxError(null);
     setParameterInputs(null);
     setView("editor");
@@ -154,6 +163,7 @@ export const ScriptsPanel = () => {
       )
     ) {
       stop();
+      stopPicking();
       setSyntaxError(null);
       setDraft({ ...current, name: saved.name, source: saved.source });
       setView("parameters");
@@ -222,7 +232,10 @@ export const ScriptsPanel = () => {
       <ScriptEditor
         draft={draft}
         onChange={(next) => {
-          if (next.source !== draft.source) setSyntaxError(null);
+          if (next.source !== draft.source) {
+            stopPicking();
+            setSyntaxError(null);
+          }
           setDraft(next);
         }}
         onClose={closeEditor}
