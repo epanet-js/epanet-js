@@ -9,13 +9,12 @@ import { useConvertModel } from "src/commands/convert-model";
 import { useAvailableConverters } from "src/hooks/use-available-converters";
 import { useTranslate } from "src/hooks/use-translate";
 import type { ConverterVendor } from "src/lib/converters";
-import { ChevronRightIcon, SubscribeIcon } from "src/icons";
+import { CheckIcon, ChevronRightIcon, SubscribeIcon } from "src/icons";
 import { Button } from "src/components/elements";
 
 type SourceFormat = {
   id: ConvertModelNotificationRequested["vendor"];
   name: string;
-  maker: string;
   extension: string;
   vendor?: ConverterVendor;
 };
@@ -24,24 +23,21 @@ const sourceFormats: SourceFormat[] = [
   {
     id: "synergi",
     name: "Synergi",
-    maker: "DNV",
     extension: ".mdb",
     vendor: "synergi",
   },
   {
     id: "infowater",
     name: "InfoWater Pro",
-    maker: "Autodesk",
     extension: ".aprx",
   },
   {
     id: "infoworks",
     name: "InfoWorks WS Pro",
-    maker: "Autodesk",
     extension: ".wspt",
     vendor: "infoworks",
   },
-  { id: "watergems", name: "WaterGEMS", maker: "Bentley", extension: ".wtg" },
+  { id: "watergems", name: "WaterGEMS", extension: ".wtg" },
 ];
 
 const source = "welcome";
@@ -84,8 +80,8 @@ export const ConvertPane = () => {
               <div className={formatRowClasses}>
                 <SourceFormatLabel format={format} />
                 {notified.includes(format.id) ? (
-                  <span className="h-8 px-3 flex items-center gap-2 shrink-0 rounded-base bg-accent-tint text-accent font-semibold text-size-base">
-                    <SubscribeIcon />
+                  <span className="h-8 px-3 flex items-center gap-2 shrink-0 text-size-base text-subtle">
+                    <CheckIcon />
                     {translate("convertModel.welcome.willNotify")}
                   </span>
                 ) : (
@@ -111,10 +107,8 @@ const formatRowClasses =
   "w-full min-h-14 px-4 py-2 flex items-center justify-between gap-4 border rounded-base text-left";
 
 const SourceFormatLabel = ({ format }: { format: SourceFormat }) => (
-  <span className="flex flex-col min-w-0">
+  <span className="flex items-baseline gap-3 min-w-0 text-size-base">
     <span className="font-semibold text-default">{format.name}</span>
-    <span className="text-size-small text-subtle">
-      {format.maker} — <span className="font-mono">{format.extension}</span>
-    </span>
+    <span className="font-mono text-subtle">{format.extension}</span>
   </span>
 );
