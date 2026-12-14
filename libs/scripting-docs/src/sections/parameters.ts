@@ -7,14 +7,14 @@ export const SECTION: SectionDef = {
   intro: `Declare the values a user should be able to change between runs with one call to \`parameters\`. The app reads the declaration from the script's text and shows a form for it before the script runs; \`parameters\` returns what the user entered, or the defaults.
 
 \`\`\`js
-const { minDiameter, tag, dryRun } = parameters({
-  minDiameter: { type: "diameter", label: "Minimum diameter", default: { mm: 100, in: 4 } },
+const { maxDiameter, tag, dryRun } = parameters({
+  maxDiameter: { type: "diameter", label: "Maximum diameter", default: { mm: 100, in: 4 } },
   tag: { type: "text", label: "Tag", optional: true },
   dryRun: { type: "boolean", label: "Only select, do not change", default: true },
 });
-const small = network.pipes.filter((pipe) => pipe.diameter < minDiameter);
+const small = network.pipes.filter((pipe) => pipe.diameter <= maxDiameter);
 selection.set(small);
-console.log(small.length, "pipes below", minDiameter, network.units.diameter, tag ?? "", dryRun ? "(dry run)" : "");
+console.log(small.length, "pipes at or below", maxDiameter, network.units.diameter, tag ?? "", dryRun ? "(dry run)" : "");
 \`\`\``,
   types: [
     {

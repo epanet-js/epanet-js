@@ -1,5 +1,5 @@
 import { SCRIPT_API_VERSION } from "./api-version";
-import { exampleScripts } from "./example-scripts";
+import { exampleScripts, exampleSource } from "./example-scripts";
 import { GLOBALS, INTERFACES } from "./interfaces";
 import { SECTION as ASSETS } from "./sections/assets";
 import { SECTION as COLLECTIONS } from "./sections/collections";
@@ -135,7 +135,10 @@ const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
     ]),
   }).map(sectionWith(features)),
   agentRules: [...AGENT_RULES, SIMULATE_RULE],
-  exampleScripts,
+  exampleScripts: exampleScripts.map((example) => ({
+    ...example,
+    source: exampleSource(example, features),
+  })),
 });
 
 export const scriptingDocs = buildDocs([]);

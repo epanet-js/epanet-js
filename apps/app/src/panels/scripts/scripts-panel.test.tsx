@@ -2334,6 +2334,47 @@ describe("ScriptsPanel", () => {
       expect(runButton()).toBeEnabled();
     });
 
+    describe("with an example", () => {
+      const openExample = async () => {
+        registerScripting({
+          readScriptParameters: (source) =>
+            source.includes("parameters({")
+              ? READINGS[SOURCE]
+              : { status: "none" },
+          startScriptRun,
+          exampleScripts: [
+            {
+              id: "select-small-pipes",
+              name: "Select small pipes",
+              source: "console.log(1);",
+              paid: false,
+            },
+          ],
+        });
+        const user = userEvent.setup();
+        renderPanel(aStoreWith([]));
+        await user.click(
+          screen.getByRole("button", { name: "Select small pipes" }),
+        );
+      };
+
+      it("opens the version that declares parameters", async () => {
+        await openExample();
+
+        expect(screen.getByLabelText("Value for: Zone")).toBeVisible();
+      });
+
+      it("opens the version without them with the feature off", async () => {
+        stubFeatureOff("FLAG_SCRIPT_PARAMETERS");
+
+        await openExample();
+
+        expect(screen.getByRole("textbox", { name: "Source" })).toHaveValue(
+          "console.log(1);",
+        );
+      });
+    });
+
     describe("with the scripting assistant", () => {
       beforeEach(() => {
         assistantRef.current = { writeScript: () => new Promise(() => {}) };

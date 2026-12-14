@@ -6,7 +6,7 @@ export {
   scriptingFeatures,
   type ScriptingFeature,
 } from "./features";
-export { exampleScripts } from "./example-scripts";
+export { exampleScripts, exampleSource } from "./example-scripts";
 export { renderLlmsTxt } from "./render/markdown";
 export { renderDeclarations } from "./render/declarations";
 export { parseSignature, callForm } from "./signature";

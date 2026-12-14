@@ -70,9 +70,9 @@ const minValuesOf = (nodeForm: string) =>
     examples: [
       {
         code: `const low = [...network.results.minValues("pressure")]
-  .filter(([, p]) => p < 20)
+  .filter(([, p]) => p <= 20)
   .map(([label]) => label);
-console.log(low.length, "nodes drop below 20", network.units.pressure);`,
+console.log(low.length, "nodes drop to 20 or below", network.units.pressure);`,
       },
     ],
   });

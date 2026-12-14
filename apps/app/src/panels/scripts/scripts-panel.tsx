@@ -24,6 +24,7 @@ import { useFeatureLock } from "src/components/form/paywall";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useTranslate } from "src/hooks/use-translate";
 import { useLocale } from "src/hooks/use-locale";
+import { exampleSource } from "@epanet-js/scripting-docs";
 import { useScriptingDocs } from "src/hooks/use-scripting-docs";
 import {
   getScriptAssistant,
@@ -337,7 +338,7 @@ const ScriptList = ({
   ) => void;
   onCreate: (() => void) | null;
 }) => {
-  const { llmsPath } = useScriptingDocs();
+  const { llmsPath, features } = useScriptingDocs();
   const isParametersOn = useFeatureFlag("FLAG_SCRIPT_PARAMETERS");
   const { units } = useAtomValue(projectSettingsAtom);
   const runScript = useRunScript();
@@ -381,6 +382,7 @@ const ScriptList = ({
       .filter((example) => !example.paid || canRunScripts)
       .map((example, index) => {
         const name = translate(exampleNameKey(example.id));
+        const source = exampleSource(example, features);
         return {
           navId: newRowNavId + index + 1,
           section: "examples",
@@ -388,7 +390,7 @@ const ScriptList = ({
           scriptId: null,
           run: {
             name,
-            source: example.source,
+            source,
             paywalled: false,
             exampleId: example.id,
           },
@@ -396,8 +398,8 @@ const ScriptList = ({
             scriptId: null,
             exampleId: example.id,
             name,
-            source: example.source,
-            savedAs: { name, source: example.source },
+            source,
+            savedAs: { name, source },
           },
         };
       });
@@ -405,7 +407,7 @@ const ScriptList = ({
       [...myRows, ...exampleRows].map((row) => [row.navId, row]),
     );
     return { myRows, exampleRows, newRowNavId, byNavId };
-  }, [scripts, canRunScripts, translate]);
+  }, [scripts, canRunScripts, translate, features]);
 
   const navItems = useMemo(
     (): NavItem<Section>[] => [
