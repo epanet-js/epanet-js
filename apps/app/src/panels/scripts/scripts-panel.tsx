@@ -48,6 +48,7 @@ import {
 } from "src/icons";
 import { getScripting } from "src/lib/scripting";
 import { dialogAtom } from "src/state/dialog";
+import { projectSettingsAtom } from "src/state/project-settings";
 import {
   hasUnsavedChanges,
   isScriptAssistantOpenAtom,
@@ -142,7 +143,9 @@ export const ScriptsPanel = () => {
       view === "editorFromParameters" &&
       current &&
       saved &&
-      declaresParameters(readParameters(saved.source))
+      declaresParameters(
+        readParameters(saved.source, store.get(projectSettingsAtom).units),
+      )
     ) {
       stop();
       setSyntaxError(null);
@@ -316,6 +319,7 @@ const ScriptList = ({
 }) => {
   const { llmsPath } = useScriptingDocs();
   const isParametersOn = useFeatureFlag("FLAG_SCRIPT_PARAMETERS");
+  const { units } = useAtomValue(projectSettingsAtom);
   const runScript = useRunScript();
   const scripts = useAtomValue(userScriptsAtom);
   const { save: saveScript } = useScriptsTransaction();
@@ -402,16 +406,17 @@ const ScriptList = ({
     (row: Row) =>
       onOpen(
         row.draft,
-        isParametersOn && declaresParameters(readParameters(row.run.source))
+        isParametersOn &&
+          declaresParameters(readParameters(row.run.source, units))
           ? "parameters"
           : "editor",
       ),
-    [onOpen, isParametersOn],
+    [onOpen, isParametersOn, units],
   );
 
   const runRow = (row: Row) => {
     if (isParametersOn) {
-      const reading = readParameters(row.run.source);
+      const reading = readParameters(row.run.source, units);
       if (declaresParameters(reading)) return onOpen(row.draft, "parameters");
       if (reading.status === "invalid") return onOpen(row.draft, "editor");
     }

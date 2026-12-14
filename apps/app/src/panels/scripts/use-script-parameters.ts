@@ -1,4 +1,5 @@
-import { useAtom } from "jotai";
+import type { UnitsSpec } from "@epanet-js/project-settings";
+import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useMemo } from "react";
 import {
   getScripting,
@@ -6,6 +7,7 @@ import {
   type ScriptParametersReading,
   type ScriptParameterValue,
 } from "src/lib/scripting";
+import { projectSettingsAtom } from "src/state/project-settings";
 import { scriptParameterInputsAtom } from "src/state/scripts";
 
 export type ParameterProblem = "required";
@@ -27,8 +29,11 @@ export type ScriptParameters = {
 
 const NO_PARAMETERS: ScriptParametersReading = { status: "none" };
 
-export const readParameters = (source: string): ScriptParametersReading =>
-  getScripting()?.readScriptParameters(source) ?? NO_PARAMETERS;
+export const readParameters = (
+  source: string,
+  units: UnitsSpec,
+): ScriptParametersReading =>
+  getScripting()?.readScriptParameters(source, units) ?? NO_PARAMETERS;
 
 export const declaresParameters = (reading: ScriptParametersReading) =>
   reading.status === "valid" && reading.parameters.length > 0;
@@ -39,9 +44,10 @@ export const useScriptParameters = (
   source: string,
   isOn: boolean,
 ): ScriptParameters => {
+  const { units } = useAtomValue(projectSettingsAtom);
   const reading = useMemo(
-    () => (isOn ? readParameters(source) : NO_PARAMETERS),
-    [source, isOn],
+    () => (isOn ? readParameters(source, units) : NO_PARAMETERS),
+    [source, units, isOn],
   );
   const declaration =
     reading.status === "valid" ? JSON.stringify(reading.parameters) : null;

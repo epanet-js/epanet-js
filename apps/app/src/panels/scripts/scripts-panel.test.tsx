@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
+import { presets, type UnitsSpec } from "@epanet-js/project-settings";
 import {
   changePatterns,
   changeProperty,
@@ -34,6 +35,7 @@ import {
 import { selectionAtom } from "src/state/selection";
 import { worktreeAtom } from "src/state/scenarios";
 import { dialogAtom } from "src/state/dialog";
+import { projectSettingsAtom } from "src/state/project-settings";
 import { USelection } from "src/selection";
 import { modelFactoriesAtom } from "src/state/model-factories";
 import { userScriptsAtom, type UserScript } from "src/state/scripts";
@@ -1668,6 +1670,72 @@ describe("ScriptsPanel", () => {
       expect(
         screen.getByLabelText("Value for: Minimum diameter"),
       ).toHaveAttribute("placeholder", "100");
+    });
+
+    describe("with a quantity", () => {
+      const openWithUnits = async (units: UnitsSpec) => {
+        registerScripting({
+          readScriptParameters: (_source, { diameter }) => ({
+            status: "valid",
+            parameters: [
+              {
+                key: "mainDiameter",
+                type: "diameter",
+                label: "Main diameter",
+                description: null,
+                default: diameter === "in" ? 12 : 300,
+                unit: diameter,
+                optional: false,
+              },
+            ],
+          }),
+          startScriptRun,
+          exampleScripts: [],
+        });
+        const user = userEvent.setup();
+        const store = aStoreWith([
+          {
+            id: "1",
+            name: "Trace",
+            source: "trace",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+        ]);
+        store.set(projectSettingsAtom, {
+          ...store.get(projectSettingsAtom),
+          units,
+        });
+        renderPanel(store);
+        await user.click(screen.getByRole("button", { name: "Trace" }));
+        return user;
+      };
+
+      it.each([
+        ["mm", presets.LPS.units, "300"],
+        ["in", presets.GPM.units, "12"],
+      ])("shows it in the project's unit, %s", async (unit, units, value) => {
+        await openWithUnits(units);
+
+        expect(screen.getByText(`Main diameter (${unit})`)).toBeVisible();
+        expect(
+          screen.getByLabelText(`Value for: Main diameter (${unit})`),
+        ).toHaveValue(value);
+      });
+
+      it("hands the run the number entered", async () => {
+        const user = await openWithUnits(presets.GPM.units);
+        const field = screen.getByLabelText("Value for: Main diameter (in)");
+
+        await user.clear(field);
+        expect(field).toHaveAttribute("placeholder", "12");
+        await user.type(field, "8");
+        await user.click(runButton());
+
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({ parameterValues: { mainDiameter: 8 } }),
+        );
+      });
     });
 
     it("marks a required value without a default", async () => {

@@ -9,6 +9,7 @@ import type {
 import type { ScriptingFeature } from "@epanet-js/scripting-docs";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import type { Projection } from "@epanet-js/projections";
+import type { Unit } from "@epanet-js/quantity";
 import type { SimulationInp, SimulationSettings } from "@epanet-js/simulation";
 import type { HydraulicModel } from "src/hydraulic-model";
 
@@ -183,6 +184,30 @@ export type ScriptParameter =
       description: string | null;
       default: number | null;
       optional: boolean;
+    }
+  | {
+      key: string;
+      type:
+        | "diameter"
+        | "tankDiameter"
+        | "length"
+        | "elevation"
+        | "level"
+        | "head"
+        | "unitHeadloss"
+        | "pressure"
+        | "velocity"
+        | "flow"
+        | "demand"
+        | "volume"
+        | "area"
+        | "power"
+        | "chemicalConcentration";
+      label: string;
+      description: string | null;
+      default: number | null;
+      unit: Unit;
+      optional: boolean;
     };
 
 export type ScriptParameterValue = boolean | string | number | null;
@@ -232,7 +257,10 @@ export type Scripting = {
     onEvent: (event: ScriptEvent) => void;
   }) => ScriptRunHandle;
   exampleScripts: ExampleScript[];
-  readScriptParameters: (source: string) => ScriptParametersReading;
+  readScriptParameters: (
+    source: string,
+    units: UnitsSpec,
+  ) => ScriptParametersReading;
 };
 
 let scripting: Scripting | null = null;

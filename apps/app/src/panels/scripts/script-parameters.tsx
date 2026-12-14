@@ -10,6 +10,7 @@ import { NumericField } from "src/components/form/numeric-field";
 import { Button } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
+import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
 import type { ScriptParameter } from "src/lib/scripting";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
@@ -144,6 +145,7 @@ const ParameterInput = ({
   field: ParameterField;
   onChange: (value: boolean | string | number | null) => void;
 }) => {
+  const translateUnit = useTranslateUnit();
   const id = useId();
   const problemId = `${id}-problem`;
   const description = parameter.description && (
@@ -168,11 +170,16 @@ const ParameterInput = ({
     );
   }
 
+  const label =
+    "unit" in parameter && parameter.unit
+      ? `${parameter.label} (${translateUnit(parameter.unit)})`
+      : parameter.label;
+
   return (
-    <VerticalField name={parameter.label} labelAction={description}>
-      {parameter.type === "number" ? (
+    <VerticalField name={label} labelAction={description}>
+      {parameter.type !== "text" ? (
         <NumericField
-          label={parameter.label}
+          label={label}
           displayValue={typeof value === "number" ? localizeDecimal(value) : ""}
           placeholder={placeholderOf(parameter)}
           isRequired={isRequiredWithoutDefault(parameter)}
@@ -182,7 +189,7 @@ const ParameterInput = ({
         />
       ) : (
         <EditableTextField
-          label={parameter.label}
+          label={label}
           value={typeof value === "string" ? value : ""}
           placeholder={placeholderOf(parameter)}
           allowEmpty
@@ -216,9 +223,9 @@ const placeholderOf = (parameter: ScriptParameter): string | undefined => {
   if (parameter.type === "boolean") return undefined;
   if (parameter.optional) return "Optional";
   if (parameter.default === null) return undefined;
-  return parameter.type === "number"
-    ? localizeDecimal(parameter.default)
-    : parameter.default;
+  return parameter.type === "text"
+    ? parameter.default
+    : localizeDecimal(parameter.default);
 };
 
 const Description = ({ label, text }: { label: string; text: string }) => (

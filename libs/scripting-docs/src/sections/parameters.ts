@@ -8,7 +8,7 @@ export const SECTION: SectionDef = {
 
 \`\`\`js
 const { minDiameter, tag, dryRun } = parameters({
-  minDiameter: { type: "number", label: "Minimum diameter", description: "In the project's diameter unit", default: 100 },
+  minDiameter: { type: "diameter", label: "Minimum diameter", default: { mm: 100, in: 4 } },
   tag: { type: "text", label: "Tag", optional: true },
   dryRun: { type: "boolean", label: "Only select, do not change", default: true },
 });
@@ -22,11 +22,73 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
       definition: `type Parameter =
   | { type: "boolean"; label?: string; description?: string; default?: boolean }
   | { type: "text"; label?: string; description?: string; default?: string; optional?: boolean }
-  | { type: "number"; label?: string; description?: string; default?: number; optional?: boolean };`,
+  | { type: "number"; label?: string; description?: string; default?: number; optional?: boolean }
+  | QuantityParameter;`,
       summary:
         "One parameter: its type, how the form shows it, and its default.",
       description:
         "`label` is what the form shows, and the field name when left out. `description` is shown as a hint next to it. A text default cannot be empty: leave `default` out instead.",
+    },
+    {
+      name: "QuantityParameter",
+      definition: `type QuantityParameter = {
+  [Q in keyof QuantityUnits]: {
+    type: Q;
+    label?: string;
+    description?: string;
+    default?: number | { [U in QuantityUnits[Q]]?: number };
+    optional?: boolean;
+  };
+}[keyof QuantityUnits];`,
+      summary:
+        "A number with a unit: the form shows the project's unit, and the value is in it.",
+      description:
+        "A plain `default` is in the project's unit, whichever that is. A `default` per unit uses the one for the project's unit, or else converts the first one listed, rounded to 3 significant figures.",
+    },
+    {
+      name: "QuantityUnits",
+      definition: `interface QuantityUnits {
+  /** a pipe's or valve's diameter */
+  diameter: "mm" | "in";
+  /** a tank's diameter */
+  tankDiameter: "m" | "ft";
+  /** a pipe's length, or any distance */
+  length: "m" | "ft";
+  /** a node's elevation */
+  elevation: "m" | "ft";
+  /** a tank's water level: initial, minimum, maximum or in the results */
+  level: "m" | "ft";
+  /** the head at a node, or the headloss along a link */
+  head: "m" | "ft";
+  /** the headloss per length of pipe */
+  unitHeadloss: "m/km" | "ft/kft";
+  /** the pressure at a node; mwc and fwc are metres and feet of water */
+  pressure: "mwc" | "psi" | "kPa" | "bar" | "fwc";
+  /** the water velocity in a link */
+  velocity: "m/s" | "ft/s";
+  /** the flow in a link, or in and out of a reservoir or tank */
+  flow: FlowUnit;
+  /** the demand of a junction or a customer point */
+  demand: FlowUnit;
+  /** a tank's volume */
+  volume: "m^3" | "ft^3";
+  /** the area of a zone or a tank */
+  area: "m^2" | "ft^2";
+  /** a pump's power */
+  power: "kW" | "hp";
+  /** the concentration of the chemical in the water */
+  chemicalConcentration: "mg/L" | "ug/L";
+}`,
+      summary:
+        "The quantity types, and the units each default can be given in.",
+      description:
+        "The unit in the form and in the value is the project's: `network.units[type]`, or `network.units.baseDemand` for `demand`.",
+    },
+    {
+      name: "FlowUnit",
+      definition:
+        'type FlowUnit = "l/s" | "l/min" | "Ml/d" | "m^3/h" | "m^3/d" | "gal/min" | "ft^3/s" | "Mgal/d" | "IMgal/d" | "acft/d";',
+      summary: "The flow units a project can use.",
     },
     {
       name: "ParameterValues",
@@ -46,6 +108,7 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
   ],
   notes: `- **Write the declaration out.** The app reads it without running the script, so the object and every value in it must be literals: no variables, function calls, spreads or computed names. Call \`parameters\` once, before anything that depends on the values.
 - **Required unless \`optional: true\`.** A required parameter the user clears takes its \`default\`; one with no default must be filled in before the script runs. An optional parameter the user clears is \`null\`, even when it has a default. A boolean is always \`true\` or \`false\`, \`false\` unless its \`default\` says otherwise, and cannot be optional.
-- **Numbers are in the project's units,** like every other number: say which in the label or the description, and read \`network.units\` rather than assuming one.
+- **Use a quantity type for a number that has a unit:** the one in \`QuantityUnits\` for the value it is compared with, so \`diameter\` for a pipe and \`tankDiameter\` for a tank. The value is a plain number in the project's unit, so it compares directly with \`pipe.diameter\` and the like, and the form shows the unit: leave it out of the label. Keep \`number\` for everything else: counts, years, factors, percentages, hours, roughness. When it has a unit, say so in the label.
+- **Give a default for each unit system,** such as \`{ mm: 300, in: 12 }\`: a plain \`300\` is 300 inches in a project that uses inches. Quote a unit that is not a plain name: \`{ "l/s": 5, "gal/min": 80 }\`.
 - When the user asks for a threshold, a name or a switch they will want to change between runs, declare it as a parameter instead of hard-coding it.`,
 };
