@@ -24,7 +24,8 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
   | { type: "text"; label?: string; description?: string; default?: string; options?: readonly (string | TextOption)[]; optional?: boolean }
   | { type: "number"; label?: string; description?: string; default?: number; options?: readonly number[]; optional?: boolean }
   | QuantityParameter
-  | AssetsParameter;`,
+  | AssetsParameter
+  | LibraryParameter;`,
       summary:
         "One parameter: its type, how the form shows it, and its default.",
       description:
@@ -129,6 +130,17 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
         "What an `asset` or `assets` parameter can accept. `node` and `link` stand for all their types.",
     },
     {
+      name: "LibraryParameter",
+      definition: `type LibraryParameter =
+  | { type: "curve"; label?: string; description?: string; types?: readonly Curve["type"][]; optional?: boolean }
+  | { type: "pattern"; label?: string; description?: string; types?: readonly Pattern["type"][]; optional?: boolean }
+  | { type: "pipeMaterial"; label?: string; description?: string; optional?: boolean };`,
+      summary:
+        "A curve, a pattern or a pipe library material the user picks from the project's library.",
+      description:
+        "The form lists the ones defined and opens the library to add or change them. `types` limits which are listed: without it, all are. There is no `default`.",
+    },
+    {
       name: "AcceptedAsset",
       definition:
         "type AcceptedAsset<P> = P extends { types: readonly (infer T extends keyof ParameterAssets)[] } ? ParameterAssets[T] : Asset;",
@@ -146,7 +158,13 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
               ? readonly AcceptedAsset<P[K]>[]
               : P[K] extends { type: "asset" }
                 ? AcceptedAsset<P[K]>
-                : number)
+                : P[K] extends { type: "curve" }
+                  ? Curve
+                  : P[K] extends { type: "pattern" }
+                    ? Pattern
+                    : P[K] extends { type: "pipeMaterial" }
+                      ? PipeMaterial
+                      : number)
         | (P[K] extends { optional: true } ? null : never);
 };`,
       summary: "The values `parameters` returns, one per declared field.",
@@ -165,5 +183,6 @@ console.log(small.length, "pipes below", minDiameter, network.units.diameter, ta
 - **Offer a fixed list with \`options\`** when only some values make sense: the form shows a dropdown instead of a box to type in. \`percent: { type: "number", options: [20, 40, 50, 80], default: 50 }\`. A \`default\` must be one of the options; without one the user has to choose. Text options can have a label: \`{ value: "pipe", label: "Pipes" }\`. For a quantity, give a list per unit and a default for each: \`{ type: "diameter", options: { mm: [100, 150], in: [4, 6] }, default: { mm: 150, in: 6 } }\`. Only text, numbers and quantities can have options.
 - **Ask for one asset with \`asset\`**, such as the node to trace from, or a "from" and a "to": \`from: { type: "asset", label: "From", types: ["node"] }\` gives \`values.from\`, the node itself.
 - **Ask for a group with \`assets\`** instead of reading \`selection\` when the script works on what the user picks: the form shows what it will run on, and a required one cannot be left empty. For "the selected pipes, or every pipe", make it optional and fall back: \`const pipes = values.pipes ?? network.pipes\`. The list is frozen: copy it before sorting, \`[...values.pipes].sort(...)\`.
+- **Let the user pick from the project's libraries with \`curve\`, \`pattern\` and \`pipeMaterial\`** instead of asking for a label as text. The value is the item itself, as \`network.getCurve\`, \`getPattern\` or \`getPipeMaterial\` returns it; where an attribute takes a label, pass \`values.material.label\`. Give \`types\` the kind the script needs: \`{ type: "curve", label: "Pump curve", types: ["pump"] }\`. \`pipeMaterial\` lists the pipe library only, not every name pipes have in \`material\`.
 - When the user asks for a threshold, a name or a switch they will want to change between runs, declare it as a parameter instead of hard-coding it.`,
 };

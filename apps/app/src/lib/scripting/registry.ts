@@ -1,10 +1,12 @@
 import type {
   AssetId,
+  CurveType,
   CustomerPointId,
   DemandAdjustments,
   HeadlossFormula,
   ModelFactories,
   PatternId,
+  PatternType,
 } from "@epanet-js/hydraulic-model";
 import type { ScriptingFeature } from "@epanet-js/scripting-docs";
 import type { UnitsSpec } from "@epanet-js/project-settings";
@@ -228,6 +230,29 @@ export type ScriptParameter =
       description: string | null;
       types: ScriptTargetType[];
       startsFromSelection: boolean;
+      optional: boolean;
+    }
+  | {
+      key: string;
+      type: "curve";
+      label: string;
+      description: string | null;
+      itemTypes: CurveType[] | null;
+      optional: boolean;
+    }
+  | {
+      key: string;
+      type: "pattern";
+      label: string;
+      description: string | null;
+      itemTypes: PatternType[] | null;
+      optional: boolean;
+    }
+  | {
+      key: string;
+      type: "pipeMaterial";
+      label: string;
+      description: string | null;
       optional: boolean;
     };
 

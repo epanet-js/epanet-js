@@ -10,7 +10,7 @@ export const useShowPipeLibrary = () => {
   const { canUsePipeLibrary } = usePermissions();
 
   const showPipeLibrary = useCallback(
-    ({ source }: { source: "toolbar" }) => {
+    ({ source }: { source: "toolbar" | "script" }) => {
       userTracking.capture({
         name: "pipeLibrary.opened",
         source,

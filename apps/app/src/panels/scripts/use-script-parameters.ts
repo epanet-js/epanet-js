@@ -21,6 +21,7 @@ import {
   scriptStartingSelectionAtom,
   withParameterInput,
 } from "src/state/scripts";
+import { isLibraryParameter, listedItem } from "./library-items";
 import { countOf, matchingTargets, targetsIn } from "./parameter-assets";
 
 export type ParameterProblem = "required";
@@ -114,12 +115,7 @@ export const useScriptParameters = (
         parameter.key,
       );
       const input = isTouched ? inputs[parameter.key] : undefined;
-      const value =
-        "types" in parameter
-          ? assetsValueOf(parameter, input, startingSelection, model)
-          : input === undefined
-            ? parameter.default
-            : input;
+      const value = valueOf(parameter, input, startingSelection, model);
       return { parameter, value, problem: problemOf(parameter, value) };
     });
   }, [reading, inputs, startingSelection, model]);
@@ -128,7 +124,9 @@ export const useScriptParameters = (
     () =>
       fields.reduce(
         (all, { parameter, value }) =>
-          "types" in parameter ? { ...all, [parameter.key]: value } : all,
+          "types" in parameter || isLibraryParameter(parameter)
+            ? { ...all, [parameter.key]: value }
+            : all,
         inputs,
       ),
     [fields, inputs],
@@ -144,6 +142,21 @@ export const useScriptParameters = (
     pickingKey,
     togglePick,
   };
+};
+
+const valueOf = (
+  parameter: ScriptParameter,
+  input: ScriptParameterValue | undefined,
+  startingSelection: Sel,
+  model: HydraulicModel,
+): ScriptParameterValue => {
+  if ("types" in parameter) {
+    return assetsValueOf(parameter, input, startingSelection, model);
+  }
+  if (isLibraryParameter(parameter)) {
+    return listedItem(parameter, input, model);
+  }
+  return input === undefined ? parameter.default : input;
 };
 
 const assetsValueOf = (
@@ -170,5 +183,7 @@ const problemOf = (
 ): ParameterProblem | null => {
   if (parameter.type === "boolean") return null;
   if (value !== null || parameter.optional) return null;
-  return "types" in parameter || parameter.default === null ? "required" : null;
+  return "default" in parameter && parameter.default !== null
+    ? null
+    : "required";
 };

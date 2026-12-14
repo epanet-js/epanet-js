@@ -14,7 +14,7 @@ export const useShowPumpLibrary = () => {
       curveId,
       initialSection,
     }: {
-      source: "toolbar" | "pump";
+      source: "toolbar" | "pump" | "script";
       curveId?: CurveId;
       initialSection?: "pump" | "efficiency";
     }) => {

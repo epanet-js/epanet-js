@@ -1506,7 +1506,7 @@ type DemandAdjustmentAdded = {
 
 type PipeLibraryOpened = {
   name: "pipeLibrary.opened";
-  source: "toolbar";
+  source: "toolbar" | "script";
   canUsePipeLibrary: boolean;
 };
 
@@ -1549,12 +1549,12 @@ type PipeLibraryClosed = {
 
 type PumpLibraryOpened = {
   name: "pumpLibrary.opened";
-  source: "toolbar" | "pump";
+  source: "toolbar" | "pump" | "script";
 };
 
 type CurveLibraryOpened = {
   name: "curveLibrary.opened";
-  source: "toolbar" | "valve" | "tank";
+  source: "toolbar" | "valve" | "tank" | "script";
 };
 
 type CurvesUpdated = {

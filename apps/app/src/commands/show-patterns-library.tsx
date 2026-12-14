@@ -13,7 +13,13 @@ export const useShowPatternsLibrary = () => {
       initialPatternId,
       initialSection,
     }: {
-      source: "toolbar" | "shortcut" | "reservoir" | "pump" | "quality";
+      source:
+        | "toolbar"
+        | "shortcut"
+        | "reservoir"
+        | "pump"
+        | "quality"
+        | "script";
       initialPatternId?: number;
       initialSection?:
         | "demand"

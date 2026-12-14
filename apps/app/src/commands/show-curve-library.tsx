@@ -14,7 +14,7 @@ export const useShowCurveLibrary = () => {
       curveId,
       initialSection,
     }: {
-      source: "toolbar" | "valve" | "tank";
+      source: "toolbar" | "valve" | "tank" | "script";
       curveId?: CurveId;
       initialSection?: "volume" | "valve" | "headloss";
     }) => {

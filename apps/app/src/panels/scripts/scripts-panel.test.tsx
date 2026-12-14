@@ -2115,6 +2115,131 @@ describe("ScriptsPanel", () => {
       });
     });
 
+    describe("with library items", () => {
+      const openWithLibrary = async (parameter: ScriptParameter) => {
+        registerScripting({
+          readScriptParameters: () => ({
+            status: "valid",
+            parameters: [parameter],
+          }),
+          startScriptRun,
+          exampleScripts: [],
+        });
+        const user = userEvent.setup();
+        const store = setInitialState({
+          hydraulicModel: HydraulicModelBuilder.with()
+            .aPumpCurve({ id: 1, label: "LIFT", points: [{ x: 1, y: 1 }] })
+            .aCurve({ id: 2, label: "BASIN", type: "volume", points: [] })
+            .aDemandPattern(3, "DAILY", [1])
+            .aPipeMaterial({ label: "PVC", entries: [] })
+            .build(),
+        });
+        store.set(userScriptsAtom, [
+          {
+            id: "1",
+            name: "Renew",
+            source: "renew",
+            apiVersion: 1,
+            updatedAt: 0,
+          },
+        ]);
+        renderPanel(store);
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+        return { user, store };
+      };
+
+      const common = {
+        key: "item",
+        label: "Item",
+        description: null,
+        optional: false,
+      };
+      const dropdown = () =>
+        screen.getByRole("combobox", { name: "Value for: Item" });
+      const optionNames = () =>
+        screen.getAllByRole("option").map((option) => option.textContent);
+
+      it("lists the ones it accepts and hands the run the one chosen", async () => {
+        const { user } = await openWithLibrary({
+          ...common,
+          type: "curve",
+          itemTypes: ["pump"],
+        });
+
+        await user.click(runButton());
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(dropdown()).toHaveFocus();
+
+        await user.click(dropdown());
+        expect(optionNames()).toEqual(["LIFT"]);
+        await user.click(screen.getByRole("option", { name: "LIFT" }));
+        await user.click(runButton());
+
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({ parameterValues: { item: 1 } }),
+        );
+      });
+
+      it.each<[ScriptParameter, string, object]>([
+        [
+          { ...common, type: "curve", itemTypes: ["efficiency"] },
+          "Open pump library...",
+          { type: "pumpLibrary", initialSection: "efficiency" },
+        ],
+        [
+          { ...common, type: "curve", itemTypes: null },
+          "Open curve library...",
+          { type: "curveLibrary" },
+        ],
+        [
+          { ...common, type: "pattern", itemTypes: ["demand"] },
+          "Open pattern library...",
+          { type: "patternsLibrary", initialSection: "demand" },
+        ],
+        [
+          { ...common, type: "pipeMaterial" },
+          "Open pipe library...",
+          { type: "pipeLibrary" },
+        ],
+      ])("opens the library of %o", async (parameter, action, dialog) => {
+        const { user, store } = await openWithLibrary(parameter);
+
+        await user.click(dropdown());
+        await user.click(screen.getByRole("button", { name: action }));
+
+        expect(store.get(dialogAtom)).toMatchObject(dialog);
+      });
+
+      it("offers a material added to the library, and drops one deleted", async () => {
+        const { user, store } = await openWithLibrary({
+          ...common,
+          type: "pipeMaterial",
+        });
+        const setMaterials = (labels: string[]) =>
+          act(() => {
+            setInitialState({
+              store,
+              hydraulicModel: labels
+                .reduce(
+                  (builder, label) =>
+                    builder.aPipeMaterial({ label, entries: [] }),
+                  HydraulicModelBuilder.with(),
+                )
+                .build(),
+            });
+          });
+
+        setMaterials(["PVC", "PE100"]);
+        await user.click(dropdown());
+        await user.click(screen.getByRole("option", { name: "PE100" }));
+        expect(dropdown()).toHaveTextContent("PE100");
+
+        setMaterials(["PVC"]);
+        expect(dropdown()).toHaveTextContent("Select...");
+        expect(dropdown()).toHaveAccessibleDescription("Required");
+      });
+    });
+
     it("marks a required value without a default", async () => {
       await openScript(SOURCE);
 

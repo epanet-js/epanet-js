@@ -29,6 +29,8 @@ import {
   matchingTargets,
   targetsIn,
 } from "./parameter-assets";
+import { LibraryInput } from "./library-input";
+import { isLibraryParameter, type LibraryParameter } from "./library-items";
 import { AssistantFooter } from "./script-assistant";
 import {
   useScriptParameters,
@@ -225,6 +227,28 @@ const ParameterInput = ({
     );
   }
 
+  if (isLibraryParameter(parameter)) {
+    return (
+      <VerticalField name={parameter.label} labelAction={description}>
+        <LibraryInput
+          parameter={parameter}
+          value={
+            typeof value === "string" || typeof value === "number"
+              ? value
+              : null
+          }
+          describedBy={problem ? problemId : undefined}
+          onChange={onChange}
+        />
+        {problem && (
+          <span id={problemId} className="text-size-small text-subtle">
+            {PROBLEMS[problem]}
+          </span>
+        )}
+      </VerticalField>
+    );
+  }
+
   const label =
     "unit" in parameter && parameter.unit
       ? `${parameter.label} (${translateUnit(parameter.unit)})`
@@ -277,7 +301,10 @@ const ParameterInput = ({
   );
 };
 
-type ValueParameter = Exclude<ScriptParameter, AssetsParameter>;
+type ValueParameter = Exclude<
+  ScriptParameter,
+  AssetsParameter | LibraryParameter
+>;
 
 const OptionsInput = ({
   label,
