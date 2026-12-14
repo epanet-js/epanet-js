@@ -32,6 +32,7 @@ import {
 } from "src/hooks/use-permissions";
 import {
   registerScripting,
+  type ScriptParameter,
   type ScriptParametersReading,
   type ScriptRunOutcome,
 } from "src/lib/scripting";
@@ -1545,6 +1546,7 @@ describe("ScriptsPanel", () => {
             label: "Minimum diameter",
             description: "In the project's diameter unit",
             default: 100,
+            options: null,
             optional: false,
           },
           {
@@ -1553,6 +1555,7 @@ describe("ScriptsPanel", () => {
             label: "Tag",
             description: null,
             default: "renewal",
+            options: null,
             optional: true,
           },
           {
@@ -1561,6 +1564,7 @@ describe("ScriptsPanel", () => {
             label: "Zone",
             description: null,
             default: null,
+            options: null,
             optional: false,
           },
           {
@@ -1581,6 +1585,7 @@ describe("ScriptsPanel", () => {
             label: "Zone",
             description: null,
             default: "SOUTH",
+            options: null,
             optional: false,
           },
         ],
@@ -1961,6 +1966,7 @@ describe("ScriptsPanel", () => {
                 label: "Main diameter",
                 description: null,
                 default: diameter === "in" ? 12 : 300,
+                options: null,
                 unit: diameter,
                 optional: false,
               },
@@ -2012,6 +2018,100 @@ describe("ScriptsPanel", () => {
         expect(startScriptRun).toHaveBeenCalledWith(
           expect.objectContaining({ parameterValues: { mainDiameter: 8 } }),
         );
+      });
+    });
+
+    describe("with options", () => {
+      const openWithOptions = async (parameter: ScriptParameter) => {
+        registerScripting({
+          readScriptParameters: () => ({
+            status: "valid",
+            parameters: [parameter],
+          }),
+          startScriptRun,
+          exampleScripts: [],
+        });
+        const user = userEvent.setup();
+        renderPanel(
+          aStoreWith([
+            {
+              id: "1",
+              name: "Trace",
+              source: "trace",
+              apiVersion: 1,
+              updatedAt: 0,
+            },
+          ]),
+        );
+        await user.click(screen.getByRole("button", { name: "Trace" }));
+        return user;
+      };
+
+      const percent: ScriptParameter = {
+        key: "percent",
+        type: "number",
+        label: "Increase",
+        description: null,
+        default: 50,
+        options: [20, 40, 50, 80],
+        optional: false,
+      };
+      const kind: ScriptParameter = {
+        key: "kind",
+        type: "text",
+        label: "Kind",
+        description: null,
+        default: null,
+        options: [
+          { value: "pipe", label: "Pipes" },
+          { value: "pump", label: "Pumps" },
+        ],
+        optional: false,
+      };
+
+      const dropdown = (label: string) =>
+        screen.getByRole("combobox", { name: `Value for: ${label}` });
+
+      const expectRunWith = (parameterValues: object) =>
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({ parameterValues }),
+        );
+
+      it("starts with the default and hands the run the option chosen", async () => {
+        const user = await openWithOptions(percent);
+
+        expect(dropdown("Increase")).toHaveTextContent("50");
+        await user.click(dropdown("Increase"));
+        await user.click(screen.getByRole("option", { name: "80" }));
+        await user.click(runButton());
+
+        expectRunWith({ percent: 80 });
+      });
+
+      it("asks for a choice when there is no default", async () => {
+        const user = await openWithOptions(kind);
+
+        await user.click(runButton());
+        expect(startScriptRun).not.toHaveBeenCalled();
+        expect(dropdown("Kind")).toHaveFocus();
+        expect(dropdown("Kind")).toHaveAccessibleDescription("Required");
+
+        await user.click(dropdown("Kind"));
+        await user.click(screen.getByRole("option", { name: "Pumps" }));
+        await user.click(runButton());
+
+        expectRunWith({ kind: "pump" });
+      });
+
+      it("can be cleared when optional", async () => {
+        const user = await openWithOptions({ ...percent, optional: true });
+
+        await user.click(dropdown("Increase"));
+        await user.click(screen.getByRole("button", { name: "None" }));
+        expect(dropdown("Increase")).toHaveTextContent("Optional");
+        await user.click(runButton());
+
+        expectRunWith({ percent: null });
       });
     });
 

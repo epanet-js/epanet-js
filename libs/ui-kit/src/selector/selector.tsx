@@ -17,6 +17,7 @@ type SelectorPropsBase<T extends string | number> = {
   options: SelectorOption<T>[];
   id?: string;
   ariaLabel?: string;
+  ariaDescribedBy?: string;
   tabIndex?: number;
   invalid?: boolean;
   styleOptions?: StyleOptions;
@@ -71,6 +72,7 @@ export function BaseSelector<T extends string | number>({
   onChange,
   id,
   ariaLabel,
+  ariaDescribedBy,
   tabIndex = 0,
   invalid = false,
   styleOptions = {},
@@ -154,6 +156,7 @@ export function BaseSelector<T extends string | number>({
           type="button"
           role="combobox"
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
           aria-expanded={open}
           aria-haspopup="listbox"
           aria-invalid={invalid || undefined}

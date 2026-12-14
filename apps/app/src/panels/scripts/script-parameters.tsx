@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { useId, useMemo, useRef } from "react";
 import { useAtomValue } from "jotai";
 import { localizeDecimal } from "@epanet-js/i18n";
-import { Tooltip } from "@epanet-js/ui-kit";
+import { Selector, Tooltip } from "@epanet-js/ui-kit";
 import { useRunScript } from "src/commands/run-script";
 import { Checkbox } from "src/components/form/Checkbox";
 import { EditableTextField } from "src/components/form/editable-text-field";
@@ -45,7 +45,7 @@ const PROBLEMS: Record<ParameterProblem, string> = {
 export const focusFirstProblem = (container: HTMLElement | null) =>
   container
     ?.querySelector<HTMLElement>(
-      "[data-parameter-problem] :is(input, [role=group])",
+      "[data-parameter-problem] :is(input, [role=group], [role=combobox])",
     )
     ?.focus();
 
@@ -232,7 +232,15 @@ const ParameterInput = ({
 
   return (
     <VerticalField name={label} labelAction={description}>
-      {parameter.type !== "text" ? (
+      {parameter.options ? (
+        <OptionsInput
+          label={label}
+          parameter={parameter}
+          value={value}
+          describedBy={problem ? problemId : undefined}
+          onChange={onChange}
+        />
+      ) : parameter.type !== "text" ? (
         <NumericField
           label={label}
           displayValue={typeof value === "number" ? localizeDecimal(value) : ""}
@@ -270,6 +278,38 @@ const ParameterInput = ({
 };
 
 type ValueParameter = Exclude<ScriptParameter, AssetsParameter>;
+
+const OptionsInput = ({
+  label,
+  parameter,
+  value,
+  describedBy,
+  onChange,
+}: {
+  label: string;
+  parameter: Exclude<ValueParameter, { type: "boolean" }>;
+  value: ScriptParameterValue;
+  describedBy: string | undefined;
+  onChange: (value: string | number | null) => void;
+}) => (
+  <Selector<string | number>
+    ariaLabel={`Value for: ${label}`}
+    ariaDescribedBy={describedBy}
+    options={(parameter.options ?? []).map((option) =>
+      typeof option === "number"
+        ? { value: option, label: localizeDecimal(option) }
+        : option,
+    )}
+    selected={
+      typeof value === "string" || typeof value === "number" ? value : null
+    }
+    nullable
+    placeholder={parameter.optional ? "Optional" : "Select..."}
+    clearLabel={parameter.optional ? "None" : undefined}
+    onChange={onChange}
+    styleOptions={{ variant: describedBy ? "warning" : "default" }}
+  />
+);
 
 const AssetsInput = ({
   parameter,

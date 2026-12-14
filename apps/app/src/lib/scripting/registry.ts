@@ -184,6 +184,7 @@ export type ScriptParameter =
       label: string;
       description: string | null;
       default: string | null;
+      options: { value: string; label: string }[] | null;
       optional: boolean;
     }
   | {
@@ -192,6 +193,7 @@ export type ScriptParameter =
       label: string;
       description: string | null;
       default: number | null;
+      options: number[] | null;
       optional: boolean;
     }
   | {
@@ -215,6 +217,7 @@ export type ScriptParameter =
       label: string;
       description: string | null;
       default: number | null;
+      options: number[] | null;
       unit: Unit;
       optional: boolean;
     }
