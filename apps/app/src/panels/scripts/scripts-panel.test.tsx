@@ -7,7 +7,12 @@ import {
   changeProperty,
   removeZones,
 } from "@epanet-js/hydraulic-model-operations";
-import type { HydraulicModel, Pipe } from "@epanet-js/hydraulic-model";
+import {
+  BASE_DEMAND_ADJUSTMENT_ID,
+  type DemandAdjustment,
+  type HydraulicModel,
+  type Pipe,
+} from "@epanet-js/hydraulic-model";
 import { AuthMockProvider } from "src/__helpers__/auth-mock";
 import { stubFeatureOff, stubFeaturesOn } from "src/__helpers__/feature-flags";
 import { setInitialState } from "src/__helpers__/state";
@@ -22,7 +27,10 @@ import {
   type ScriptRunOutcome,
 } from "src/lib/scripting";
 import { Store } from "src/state";
-import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
+import {
+  demandAdjustmentsDerivedAtom,
+  stagingModelDerivedAtom,
+} from "src/state/derived-branch-state";
 import { selectionAtom } from "src/state/selection";
 import { worktreeAtom } from "src/state/scenarios";
 import { dialogAtom } from "src/state/dialog";
@@ -852,6 +860,7 @@ describe("ScriptsPanel", () => {
         finished: Promise.resolve<ScriptRunOutcome>({
           status: "success",
           currentRunId: null,
+          demandAdjustmentSwitch: null,
           edits: changeProperty(model, {
             assetIds: [IDS.P1],
             property: "diameter",
@@ -1043,6 +1052,7 @@ describe("ScriptsPanel", () => {
           finished: Promise.resolve<ScriptRunOutcome>({
             status: "success",
             currentRunId: null,
+            demandAdjustmentSwitch: null,
             edits: removeZones(model, { zoneIds: [ZONES.DELETED] }).bytes,
             selection: null,
             zoomTo: null,
@@ -1091,6 +1101,7 @@ describe("ScriptsPanel", () => {
         finished: Promise.resolve<ScriptRunOutcome>({
           status: "success",
           currentRunId: null,
+          demandAdjustmentSwitch: null,
           edits: changePatterns(
             model,
             new Map([[9, { id: 9, label: "NIGHT", multipliers: [1] }]]),
@@ -1121,6 +1132,78 @@ describe("ScriptsPanel", () => {
       );
       expect(store.get(modelFactoriesAtom).idPools.newId("pattern")).toEqual(
         10,
+      );
+    });
+
+    const MAX_DAY: DemandAdjustment = {
+      id: "max-day",
+      version: "max-day-v1",
+      label: "Max day",
+      defaultFactor: 1.5,
+    };
+
+    const aRunThatSwitchesTo = (demandAdjustmentSwitch: string) =>
+      vi.fn(() => ({
+        finished: Promise.resolve<ScriptRunOutcome>({
+          status: "success",
+          currentRunId: null,
+          demandAdjustmentSwitch,
+          edits: null,
+          selection: null,
+          zoomTo: null,
+          attachments: [],
+          selectionSets: [],
+          bookmarks: [],
+          usage: [],
+        }),
+        cancel: vi.fn(),
+      }));
+
+    const aStoreWithMaxDay = () => {
+      const store = aStoreWithAPipe();
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [MAX_DAY],
+        activeId: BASE_DEMAND_ADJUSTMENT_ID,
+      });
+      return store;
+    };
+
+    it("switches to the demand adjustment a script hands back", async () => {
+      const user = userEvent.setup();
+      registerScripting({
+        readScriptParameters,
+        startScriptRun: aRunThatSwitchesTo(MAX_DAY.id),
+        exampleScripts: [],
+      });
+      const store = aStoreWithMaxDay();
+      renderPanel(store);
+
+      await user.click(screen.getByRole("button", { name: "Run Resize" }));
+
+      await vi.waitFor(() =>
+        expect(store.get(demandAdjustmentsDerivedAtom).activeId).toEqual(
+          MAX_DAY.id,
+        ),
+      );
+    });
+
+    it("does not switch to a demand adjustment deleted while the script ran", async () => {
+      const user = userEvent.setup();
+      registerScripting({
+        readScriptParameters,
+        startScriptRun: aRunThatSwitchesTo("deleted"),
+        exampleScripts: [],
+      });
+      const store = aStoreWithMaxDay();
+      renderPanel(store);
+
+      await user.click(screen.getByRole("button", { name: "Run Resize" }));
+
+      await vi.waitFor(() =>
+        expect(store.get(dialogAtom)).toEqual({ type: "changeNotApplied" }),
+      );
+      expect(store.get(demandAdjustmentsDerivedAtom).activeId).toEqual(
+        BASE_DEMAND_ADJUSTMENT_ID,
       );
     });
   });

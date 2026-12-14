@@ -9,6 +9,7 @@ import { SECTION as PIPE_LIBRARY } from "./sections/pipe-library";
 import { SECTION as CUSTOM_ATTRIBUTES } from "./sections/custom-attributes";
 import { SECTION as CURVES } from "./sections/curves";
 import { SECTION as PATTERNS } from "./sections/patterns";
+import { SECTION as DEMAND_ADJUSTMENTS } from "./sections/demand-adjustments";
 import { SECTION as PARAMETERS } from "./sections/parameters";
 import {
   COLLECTIONS_SECTION,
@@ -111,6 +112,7 @@ const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
           COLLECTIONS,
           ASSETS,
           PATTERNS,
+          DEMAND_ADJUSTMENTS,
           CURVES,
           PIPE_LIBRARY,
           CONTROLS_AND_ATTRIBUTES,

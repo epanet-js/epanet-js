@@ -135,6 +135,7 @@ export type ScriptRunOutcome =
       status: "success";
       edits: Uint8Array | null;
       currentRunId: string | null;
+      demandAdjustmentSwitch: string | null;
       selection: ScriptTargets | null;
       zoomTo:
         | ((

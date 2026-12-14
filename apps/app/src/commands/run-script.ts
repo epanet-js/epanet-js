@@ -28,12 +28,15 @@ import { useModelTransaction } from "src/hooks/persistence/use-model-transaction
 import { useUserTracking } from "src/infra/user-tracking";
 import { useCreateSelectionSet } from "src/commands/selection-sets";
 import { useBookmarksTransaction } from "src/hooks/persistence/use-bookmarks-transaction";
+import { useDemandAdjustmentsTransaction } from "src/hooks/persistence/use-demand-adjustments-transaction";
 import { newBookmark, setPath } from "src/lib/collections";
 import { USelection, type Sel } from "src/selection";
 import {
+  type DemandAdjustmentId,
   type DemandAdjustments,
   type Zones,
   activeDemandAdjustment,
+  isDemandAdjustmentAvailable,
 } from "@epanet-js/hydraulic-model";
 import {
   chooseUnitSystem,
@@ -46,6 +49,7 @@ import {
 } from "src/simulation/simulation-settings";
 import { dialogAtom } from "src/state/dialog";
 import { hasScenariosAtom, worktreeAtom } from "src/state/scenarios";
+import { isPlayingAtom } from "src/state/simulation-playback";
 import { cancelSimulation, runSimulation } from "src/simulation";
 import { OPFSStorage } from "src/infra/storage";
 import { getAppId } from "src/infra/app-instance";
@@ -117,6 +121,7 @@ export const useRunScript = () => {
   editionBlockRef.current = editionBlock;
   const createSelectionSet = useCreateSelectionSet();
   const { transact: saveBookmarks } = useBookmarksTransaction();
+  const { transact: saveDemandAdjustments } = useDemandAdjustmentsTransaction();
   const showScriptOutput = useShowScriptOutput();
   const recordSimulationRun = useRecordSimulationRun();
 
@@ -157,12 +162,35 @@ export const useRunScript = () => {
     [store, setDialog, setSelection, transact],
   );
 
+  const switchDemandAdjustment = useCallback(
+    (activeId: DemandAdjustmentId, branchId: string) => {
+      const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
+      if (
+        store.get(isPlayingAtom) ||
+        store.get(worktreeAtom).activeBranchId !== branchId ||
+        !isDemandAdjustmentAvailable(demandAdjustments, activeId)
+      ) {
+        setDialog({ type: "changeNotApplied" });
+        return;
+      }
+      saveDemandAdjustments({ ...demandAdjustments, activeId });
+    },
+    [store, setDialog, saveDemandAdjustments],
+  );
+
   const applyOutcome = useCallback(
-    (outcome: ScriptRunOutcome, modelVersion: string): boolean => {
+    (
+      outcome: ScriptRunOutcome,
+      modelVersion: string,
+      branchId: string,
+    ): boolean => {
       if (outcome.status !== "success") return false;
       const editsApplied =
         outcome.edits && applyEdits(outcome.edits, modelVersion);
       if (editsApplied === "refused") return false;
+      if (outcome.demandAdjustmentSwitch !== null) {
+        switchDemandAdjustment(outcome.demandAdjustmentSwitch, branchId);
+      }
       const { assets, customerPoints } = store.get(stagingModelDerivedAtom);
       const existing = ({ assetIds, customerPointIds }: ScriptTargets) =>
         USelection.fromIds(
@@ -201,6 +229,7 @@ export const useRunScript = () => {
     [
       store,
       applyEdits,
+      switchDemandAdjustment,
       setSelection,
       zoomTo,
       canManageCollections,
@@ -326,6 +355,7 @@ export const useRunScript = () => {
       };
 
       const model = store.get(stagingModelDerivedAtom);
+      const branchId = store.get(worktreeAtom).activeBranchId;
       const simulationSettings = store.get(simulationSettingsDerivedAtom);
       const demandAdjustments = currentDemandAdjustmentsOf(
         store.get,
@@ -397,7 +427,7 @@ export const useRunScript = () => {
           outcome,
           finishedAt,
         }));
-        const areEditsInModel = applyOutcome(outcome, model.version);
+        const areEditsInModel = applyOutcome(outcome, model.version, branchId);
         const currentRun =
           outcome.status === "success" && outcome.currentRunId
             ? scriptRuns.get(outcome.currentRunId)
@@ -408,8 +438,16 @@ export const useRunScript = () => {
             hasEdits: outcome.status === "success" && outcome.edits !== null,
             modelVersion: model.version,
             simulationSettings,
-            demandAdjustmentVersion:
-              activeDemandAdjustmentVersionOf(demandAdjustments),
+            demandAdjustmentVersion: activeDemandAdjustmentVersionOf(
+              demandAdjustments &&
+                outcome.status === "success" &&
+                outcome.demandAdjustmentSwitch !== null
+                ? {
+                    ...demandAdjustments,
+                    activeId: outcome.demandAdjustmentSwitch,
+                  }
+                : demandAdjustments,
+            ),
           }).then((isKept) =>
             addLine(
               isKept
