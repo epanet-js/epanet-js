@@ -203,7 +203,7 @@ export const VerticalField = ({
   labelAction?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <div className="flex flex-col gap-y-2 w-full">
+  <div className="flex flex-col gap-y-1 w-full">
     {labelAction ? (
       <div className="flex items-center gap-1 min-w-0">
         <span className="text-size-base text-subtle min-w-0 break-words">

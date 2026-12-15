@@ -142,7 +142,7 @@ export const ScriptParametersForm = ({
   }
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col gap-4">
       {fields.map((field) => (
         <li
           key={field.parameter.key}
