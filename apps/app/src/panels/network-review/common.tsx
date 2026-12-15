@@ -158,7 +158,7 @@ export const useLoadingStatus = () => {
 export const LoadingState = ({ overlay = false }: { overlay?: boolean }) => {
   if (overlay) {
     return (
-      <div className="absolute bottom-px inset-0 flex flex-col items-center justify-center bg-base/80/80 backdrop-blur-xs z-10">
+      <div className="absolute bottom-px inset-0 flex flex-col items-center justify-center bg-base/80 backdrop-blur-xs z-10">
         <RingSpinner size="lg" />
       </div>
     );
