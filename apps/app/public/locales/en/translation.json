@@ -2059,6 +2059,7 @@
     "averageDemandColumn": "Average",
     "fallbackFactor": "Fallback factor",
     "addPatternRule": "Add pattern rule",
+    "addAllPatternRules": "Add all used patterns",
     "searchPatterns": "Search patterns",
     "otherPatterns": "Other patterns",
     "allPatterns": "All patterns",

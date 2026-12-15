@@ -222,7 +222,7 @@ export const DemandAdjustmentEditor = ({
   const flowUnit = translateUnit(projectSettings.units.flow);
   const constantLabel = translate("constant");
   const gridRef = useRef<DataGridRef>(null);
-  const [focusNewRow, setFocusNewRow] = useState(false);
+  const [rowToFocus, setRowToFocus] = useState<number | null>(null);
 
   const labelOf = useCallback(
     (key: DemandPatternKey) => patternLabel(key, patterns, constantLabel),
@@ -273,21 +273,21 @@ export const DemandAdjustmentEditor = ({
     [adjustment, changeAdjustment, rowKeys],
   );
 
-  const addRow = useCallback(
-    (key: DemandPatternKey) => {
-      changeAdjustment(adjustment, [...rowKeys, key]);
-      setFocusNewRow(true);
+  const addRows = useCallback(
+    (keys: DemandPatternKey[]) => {
+      changeAdjustment(adjustment, [...rowKeys, ...keys]);
+      setRowToFocus(rowKeys.length);
     },
     [adjustment, changeAdjustment, rowKeys],
   );
 
   useEffect(
-    function focusAddedRow() {
-      if (!focusNewRow) return;
-      setFocusNewRow(false);
-      gridRef.current?.focusRow(rows.length - 1);
+    function focusFirstAddedRow() {
+      if (rowToFocus === null) return;
+      setRowToFocus(null);
+      gridRef.current?.focusRow(rowToFocus);
     },
-    [focusNewRow, rows.length],
+    [rowToFocus],
   );
 
   const handleRowsChange = useCallback(
@@ -444,6 +444,7 @@ export const DemandAdjustmentEditor = ({
     <>
       <AddPatternRuleButton
         label={translate("demandAdjustments.addPatternRule")}
+        addAllLabel={translate("demandAdjustments.addAllPatternRules")}
         searchPlaceholder={translate("demandAdjustments.searchPatterns")}
         options={otherKeys.map((key) => ({
           value: key,
@@ -457,7 +458,8 @@ export const DemandAdjustmentEditor = ({
             ),
           )} ${flowUnit}`,
         }))}
-        onSelect={addRow}
+        onSelect={(key) => addRows([key])}
+        onSelectAll={() => addRows(sortPatternKeys(otherKeys, labelOf))}
         onLockedClick={rulesLocked ? showPaywall : undefined}
       />
       {rulesLocked && isPaywallShown && (

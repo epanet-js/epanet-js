@@ -11,17 +11,21 @@ import { AddIcon } from "src/icons";
 
 type AddPatternRuleButtonProps = {
   label: string;
+  addAllLabel: string;
   searchPlaceholder: string;
   options: SelectorListOption<DemandPatternKey>[];
   onSelect: (key: DemandPatternKey) => void;
+  onSelectAll: () => void;
   onLockedClick?: () => void;
 };
 
 export const AddPatternRuleButton = ({
   label,
+  addAllLabel,
   searchPlaceholder,
   options,
   onSelect,
+  onSelectAll,
   onLockedClick,
 }: AddPatternRuleButtonProps) => {
   const [isOpen, setOpen] = useState(false);
@@ -77,6 +81,20 @@ export const AddPatternRuleButton = ({
                 if (key !== null) onSelect(key);
               }}
               onClose={() => setOpen(false)}
+              actions={
+                options.length > 1
+                  ? [
+                      {
+                        label: addAllLabel,
+                        icon: <AddIcon size="sm" />,
+                        onSelect: () => {
+                          pickedRef.current = true;
+                          onSelectAll();
+                        },
+                      },
+                    ]
+                  : undefined
+              }
               minOptionsForSearch={0}
               descriptionPlacement="end"
               searchPlaceholder={searchPlaceholder}
