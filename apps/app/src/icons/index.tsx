@@ -107,6 +107,7 @@ import {
   TriangleAlert,
   Type,
   ToolCase,
+  RotateCcw,
   Undo2,
   Upload,
   User,
@@ -249,6 +250,7 @@ export const MenuIcon = icon(Menu);
 export const NewFromExampleIcon = icon(Sun);
 export const AddIcon = icon(Plus);
 export const UndoIcon = icon(Undo2);
+export const ResetIcon = icon(RotateCcw);
 export const ArchiveIcon = icon(Archive);
 export const ConnectToPipeIcon = icon(GitPullRequestArrow);
 export const RedoIcon = icon(Redo2);

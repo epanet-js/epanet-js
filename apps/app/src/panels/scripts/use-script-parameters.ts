@@ -44,6 +44,8 @@ export type ScriptParameters = {
   isDeclarationInvalid: boolean;
   hasProblems: boolean;
   setValue: (key: string, value: ScriptParameterValue) => void;
+  canReset: boolean;
+  reset: () => void;
   pickingKey: string | null;
   togglePick: (key: string, types: ScriptTargetType[]) => void;
 };
@@ -107,6 +109,11 @@ export const useScriptParameters = (
     [declaration, pickingKey, setEphemeralState, setMode, setPick],
   );
 
+  const reset = useCallback(() => {
+    setStored(null);
+    if (pickingKey !== null) setMode({ mode: Mode.NONE });
+  }, [pickingKey, setStored, setMode]);
+
   const fields = useMemo(() => {
     const parameters = reading.status === "valid" ? reading.parameters : [];
     return parameters.map((parameter): ParameterField => {
@@ -139,6 +146,8 @@ export const useScriptParameters = (
     isDeclarationInvalid: reading.status === "invalid",
     hasProblems: fields.some((field) => field.problem !== null),
     setValue,
+    canReset: Object.keys(inputs).length > 0,
+    reset,
     pickingKey,
     togglePick,
   };

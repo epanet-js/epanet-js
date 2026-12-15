@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import * as DD from "@radix-ui/react-dropdown-menu";
 import { useAtomValue } from "jotai";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { Selector, Tooltip } from "@epanet-js/ui-kit";
@@ -7,11 +8,17 @@ import { Checkbox } from "src/components/form/Checkbox";
 import { EditableTextField } from "src/components/form/editable-text-field";
 import { VerticalField } from "src/components/form/fields";
 import { NumericField } from "src/components/form/numeric-field";
-import { Button } from "src/components/elements";
+import { Button, DDContent, StyledItem } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
+import {
+  ChevronLeftIcon,
+  InfoIcon,
+  MoreActionsIcon,
+  PencilIcon,
+  ResetIcon,
+} from "src/icons";
 import type { ScriptParameter, ScriptParameterValue } from "src/lib/scripting";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
 import { AssetInput, AssetsInput } from "./assets-input";
@@ -98,6 +105,24 @@ export const ScriptParametersView = ({
           >
             <PencilIcon />
           </Button>
+          {parameters.fields.length > 0 && (
+            <DD.Root modal={false}>
+              <DD.Trigger asChild>
+                <Button
+                  variant="quiet"
+                  aria-label={translate("moreActions")}
+                  className="h-8"
+                >
+                  <MoreActionsIcon />
+                </Button>
+              </DD.Trigger>
+              <DD.Portal>
+                <DDContent align="end" side="bottom" className="z-50">
+                  <ResetParametersItem parameters={parameters} />
+                </DDContent>
+              </DD.Portal>
+            </DD.Root>
+          )}
         </div>
       </div>
       <section
@@ -114,6 +139,21 @@ export const ScriptParametersView = ({
     </div>
   );
 };
+
+export const ResetParametersItem = ({
+  parameters: { canReset, reset },
+}: {
+  parameters: ScriptParameters;
+}) => (
+  <StyledItem
+    className="data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed"
+    disabled={!canReset}
+    onSelect={reset}
+  >
+    <ResetIcon size="sm" />
+    Reset to defaults
+  </StyledItem>
+);
 
 export const ScriptParametersForm = ({
   parameters,

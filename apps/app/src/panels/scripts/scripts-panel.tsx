@@ -84,6 +84,7 @@ import {
 } from "./use-script-parameters";
 import {
   focusFirstProblem,
+  ResetParametersItem,
   ScriptParametersForm,
   ScriptParametersView,
 } from "./script-parameters";
@@ -879,7 +880,7 @@ const ScriptEditor = ({
               <PlayIcon />
             </Button>
           )}
-          {draft.scriptId !== null && (
+          {(draft.scriptId !== null || parameters.fields.length > 0) && (
             <DD.Root modal={false}>
               <DD.Trigger asChild>
                 <Button
@@ -892,21 +893,26 @@ const ScriptEditor = ({
               </DD.Trigger>
               <DD.Portal>
                 <DDContent align="end" side="bottom" className="z-50">
-                  <StyledItem
-                    variant="destructive"
-                    onSelect={() => {
-                      if (isEditLocked) return openEditPaywall();
-                      if (draft.scriptId === null) return;
-                      setDialog({
-                        type: "deleteScriptConfirmation",
-                        scriptId: draft.scriptId,
-                        scriptName: draft.name,
-                      });
-                    }}
-                  >
-                    <DeleteIcon size="sm" />
-                    {translate("delete")}
-                  </StyledItem>
+                  {parameters.fields.length > 0 && (
+                    <ResetParametersItem parameters={parameters} />
+                  )}
+                  {draft.scriptId !== null && (
+                    <StyledItem
+                      variant="destructive"
+                      onSelect={() => {
+                        if (isEditLocked) return openEditPaywall();
+                        if (draft.scriptId === null) return;
+                        setDialog({
+                          type: "deleteScriptConfirmation",
+                          scriptId: draft.scriptId,
+                          scriptName: draft.name,
+                        });
+                      }}
+                    >
+                      <DeleteIcon size="sm" />
+                      {translate("delete")}
+                    </StyledItem>
+                  )}
                 </DDContent>
               </DD.Portal>
             </DD.Root>

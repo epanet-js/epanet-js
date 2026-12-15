@@ -1833,6 +1833,19 @@ describe("ScriptsPanel", () => {
         expectRunWith(null);
       });
 
+      it("goes back to the selection it was opened with when reset", async () => {
+        const { user, select } = await openWithSelection([IDS.P1, IDS.P2]);
+
+        select([IDS.P1]);
+        await choose(user, "Use selection (1 pipe)");
+        await user.click(screen.getByRole("button", { name: "More actions" }));
+        await user.click(
+          screen.getByRole("menuitem", { name: "Reset to defaults" }),
+        );
+
+        expect(field()).toHaveTextContent("2 pipes");
+      });
+
       it("leaves out a pipe deleted meanwhile, until the delete is undone", async () => {
         const { user, store } = await openWithSelection([IDS.P1, IDS.P2]);
         const { result } = renderHook(
@@ -2235,6 +2248,39 @@ describe("ScriptsPanel", () => {
         setMaterials(["PVC"]);
         expect(dropdown()).toHaveTextContent("Select...");
         expect(dropdown()).toHaveAccessibleDescription("Required");
+      });
+    });
+
+    describe("resetting to the defaults", () => {
+      const resetItem = async (user: UserEvent) => {
+        await user.click(screen.getByRole("button", { name: "More actions" }));
+        return screen.getByRole("menuitem", { name: "Reset to defaults" });
+      };
+
+      it.each([
+        ["parameters view", openScript],
+        ["editor", openEditor],
+      ])("puts every value back from the %s", async (_, open) => {
+        const user = await open(SOURCE);
+        const diameter = screen.getByLabelText("Value for: Minimum diameter");
+
+        await user.clear(diameter);
+        await user.type(diameter, "250");
+        await user.clear(screen.getByLabelText("Value for: Tag"));
+        await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
+        await user.click(screen.getByLabelText("Dry run"));
+        await user.click(await resetItem(user));
+
+        expect(diameter).toHaveValue("100");
+        expect(screen.getByLabelText("Value for: Tag")).toHaveValue("renewal");
+        expect(screen.getByLabelText("Value for: Zone")).toHaveValue("");
+        expect(screen.getByLabelText("Dry run")).toBeChecked();
+      });
+
+      it("is unavailable until a value changes", async () => {
+        const user = await openScript(SOURCE);
+
+        expect(await resetItem(user)).toHaveAttribute("aria-disabled", "true");
       });
     });
 
