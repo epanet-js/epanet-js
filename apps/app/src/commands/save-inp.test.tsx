@@ -12,6 +12,8 @@ import { worktreeAtom } from "src/state/scenarios";
 import { stubUserTracking } from "src/__helpers__/user-tracking";
 import { branchStateAtom } from "src/state/branch-state";
 import { SimulationSettingsBuilder } from "src/__helpers__/simulation-settings-builder";
+import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
+import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 
 describe("save inp", () => {
   beforeEach(() => {
@@ -208,6 +210,40 @@ describe("save inp", () => {
       ".inp",
     );
     expect(store.get(inpFileInfoAtom)).toBeNull();
+  });
+
+  it("writes the adjusted demands with a multiplier of 1 when demand scaling is on", async () => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+    onTestFinished(() => stubFeatureOff("FLAG_DEMAND_SCALING"));
+    const IDS = { J1: 1 } as const;
+    const { handle, chunks } = buildWritableHandleMock({
+      fileName: "my-network.inp",
+    });
+    vi.spyOn(FileSystemHelpers, "openFileInFileSystem").mockResolvedValue(
+      handle,
+    );
+    const store = setInitialState({
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aJunctionDemand(IDS.J1, [{ baseDemand: 3 }])
+        .build(),
+      simulationSettings: SimulationSettingsBuilder.with()
+        .globalDemandMultiplier(5)
+        .build(),
+    });
+    store.set(demandAdjustmentsDerivedAtom, {
+      adjustments: [
+        { id: "double", version: "v1", label: "Double", defaultFactor: 2 },
+      ],
+      activeId: "double",
+    });
+
+    renderComponent({ store });
+    await triggerSave();
+
+    const inp = chunks.join("");
+    expect(inp).toContain("Demand Multiplier\t1");
+    expect(inp).toMatch(/\[DEMANDS\][\s\S]*J1\s+6\b/);
   });
 
   it("displays an error when not saved", async () => {

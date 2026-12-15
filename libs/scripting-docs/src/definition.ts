@@ -48,11 +48,35 @@ const READ_ONLY_RULE =
 const SIMULATE_RULE =
   "When the task needs simulation results, call `await network.simulate()` rather than checking `network.results` first: it returns the current results without running when nothing changed. Await each call before the next, never start two at once, and check the run's `status` before reading values. When the user wants the app to show results for the changed model, end the script with `await network.simulate()`: a change after the last run leaves the app's results as they were.";
 
+const SWITCH_ADJUSTMENT_EDIT =
+  "Switch the active demand adjustment with `network.setActiveDemandAdjustment(label)`, or `null` for the base demands; it changes no demands, only which adjustment simulations, `network.toInp()` and `adjustedDemands` use.";
+
+const BASE_DEMAND_RULE =
+  "Junction demand is `junction.demands` (categories with patterns) plus the demand of `junction.customerPoints`; `junction.baseDemand` is the categories only.";
+
+const ADJUSTED_DEMAND_RULE =
+  "`demands` and `baseDemand` are base demands, as the model stores them. Simulations and `network.toInp()` use them multiplied by the active demand adjustment (`network.activeDemandAdjustment`); read `adjustedDemands` on junctions and customer points for the demands a run uses, and `demands` when the user asks about the model's own values.";
+
+const EDITS_RULE: Markdown = `${LISTED_EDITS} ${READ_ONLY_RULE}`;
+
+const agentRules = (features: readonly ScriptingFeature[]): Markdown[] => {
+  const demandScaling = features.includes("demandScaling");
+  const listedEdits = demandScaling
+    ? `${LISTED_EDITS} ${SWITCH_ADJUSTMENT_EDIT}`
+    : LISTED_EDITS;
+  return AGENT_RULES.flatMap((rule) => {
+    if (rule === EDITS_RULE) return [`${listedEdits} ${READ_ONLY_RULE}`];
+    if (rule === BASE_DEMAND_RULE && demandScaling)
+      return [BASE_DEMAND_RULE, ADJUSTED_DEMAND_RULE];
+    return [rule];
+  });
+};
+
 const AGENT_RULES: Markdown[] = [
   "Orient once: start the first script on an unfamiliar model with `console.log(network.stats)` and `console.log(network.units)`.",
   "Check `network.units` before hard-coding a threshold. A pipe diameter of 100 is 100 mm in one project and 100 in in another.",
   "Prefer `getNode`/`getLink` over `get`; never persist `uid`s; address assets by label.",
-  `${LISTED_EDITS} ${READ_ONLY_RULE}`,
+  EDITS_RULE,
   "No `Date.now()`, `new Date()` or `Math.random()`: they throw in this sandbox.",
   "`JSON.stringify(asset)` is `{}`. Map assets to plain objects of the fields you need before serialising.",
   "Use the app's own checks instead of re-implementing them: `network.validate()`, `findOrphanAssets()`, `findSubnetworks()`, `findProximityAnomalies({ distance })`, `findCrossingPipes()`, `trace`, `boundaryLinks`, `shortestPath`.",
@@ -60,7 +84,7 @@ const AGENT_RULES: Markdown[] = [
   "`network.validate()`'s `findings[0]` is the worst problem; `code` is stable; `assets` names what to fix.",
   "Edits keep values that break the model's rules, such as curve points, pipe library entries and control levels, times and speeds; network review reports them. When it matters that the changed model is valid, call `network.validate()` once after the edits, not after each one, and fix what it reports.",
   "Read `pipe.appliedRoughness`, not `pipe.roughness`, for the value EPANET receives.",
-  "Junction demand is `junction.demands` (categories with patterns) plus the demand of `junction.customerPoints`; `junction.baseDemand` is the categories only.",
+  BASE_DEMAND_RULE,
   "Hand results back visually: `selection.set(...)` and `map.zoomTo(...)` for what to look at, `ui.attachFile` for data, `collections.saveSelectionSet` and `collections.saveBookmark` for a set or a view the user will want again, `console.table` for a summary.",
   "Leave `collections.saveSelectionSet` and `collections.saveBookmark` uncommitted: the user picks what is worth keeping from the run's output. Pass `{ commit: true }` only when the user asks for them to be saved to the project.",
   'When the user says "the selected …", start from `selection.*` and fail clearly when it is empty or the wrong type.',
@@ -134,7 +158,7 @@ const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
       ERRORS_SECTION,
     ]),
   }).map(sectionWith(features)),
-  agentRules: [...AGENT_RULES, SIMULATE_RULE],
+  agentRules: [...agentRules(features), SIMULATE_RULE],
   exampleScripts: exampleScripts.map((example) => ({
     ...example,
     source: exampleSource(example, features),

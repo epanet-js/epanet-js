@@ -55,7 +55,7 @@ export const SECTION: SectionDef = {
       summary:
         "Makes the demand adjustment with this label the active one, or `null` to run with the base demands as they are.",
       description:
-        "It takes effect at once for `network.activeDemandAdjustment`, `adjustedDemands`, `network.simulate()` and `network.toInp()`, and `network.results` reads as stale while it comes from another adjustment. The app switches to the same adjustment when the script ends; it does not if the script's changes are not applied, a simulation is playing, the user moved to another scenario, or the adjustment was deleted meanwhile.",
+        "The label matches whatever its case and surrounding spaces. It takes effect at once for `network.activeDemandAdjustment`, `adjustedDemands`, `network.simulate()` and `network.toInp()`, and `network.results` reads as stale while it comes from another adjustment. The app switches to the same adjustment when the script ends; it does not if the script's changes are not applied, a simulation is playing, the user moved to another scenario, or the adjustment was deleted meanwhile.",
       throws: [
         "`TypeError` when `label` is neither `null` nor the label of one of `network.demandAdjustments`.",
       ],

@@ -109,13 +109,17 @@ export const DemandAdjustmentsDialog = () => {
     [userTracking],
   );
 
-  const handleRename = useCallback((id: DemandAdjustmentId, label: string) => {
-    setDraft((prev) =>
-      prev.map((adjustment) =>
-        adjustment.id === id ? { ...adjustment, label } : adjustment,
-      ),
-    );
-  }, []);
+  const handleRename = useCallback(
+    (id: DemandAdjustmentId, label: string) => {
+      setDraft((prev) =>
+        prev.map((adjustment) =>
+          adjustment.id === id ? { ...adjustment, label } : adjustment,
+        ),
+      );
+      userTracking.capture({ name: "demandAdjustment.renamed" });
+    },
+    [userTracking],
+  );
 
   const handleChange = useCallback((changed: DemandAdjustment) => {
     setDraft((prev) =>
@@ -125,9 +129,16 @@ export const DemandAdjustmentsDialog = () => {
     );
   }, []);
 
-  const handleDelete = useCallback((id: DemandAdjustmentId) => {
-    setDraft((prev) => prev.filter((adjustment) => adjustment.id !== id));
-  }, []);
+  const handleDelete = useCallback(
+    (id: DemandAdjustmentId) => {
+      setDraft((prev) => prev.filter((adjustment) => adjustment.id !== id));
+      userTracking.capture({
+        name: "demandAdjustment.deleted",
+        wasActive: id === demandAdjustments.activeId,
+      });
+    },
+    [userTracking, demandAdjustments.activeId],
+  );
 
   const handleSave = useCallback(() => {
     saveDemandAdjustments(draft);

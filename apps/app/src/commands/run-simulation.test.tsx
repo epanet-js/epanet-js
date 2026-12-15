@@ -4,7 +4,12 @@ import {
   SimulationFinished,
   isScriptSimulatingAtom,
 } from "src/state/simulation";
-import { simulationDerivedAtom } from "src/state/derived-branch-state";
+import {
+  demandAdjustmentsDerivedAtom,
+  simulationDerivedAtom,
+} from "src/state/derived-branch-state";
+import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
+import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { Store } from "src/state";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
@@ -263,6 +268,53 @@ describe("Run simulation", () => {
       expect(inp).not.toContain("LINK 6 OPEN AT TIME 6");
     });
   });
+
+  describe("with demand scaling", () => {
+    const DOUBLE: DemandAdjustment = {
+      id: "double",
+      version: "double-v1",
+      label: "Double",
+      defaultFactor: 2,
+    };
+
+    beforeEach(() => {
+      stubFeatureOn("FLAG_DEMAND_SCALING");
+    });
+    afterEach(() => {
+      stubFeatureOff("FLAG_DEMAND_SCALING");
+    });
+
+    it("runs the adjusted demands and records the adjustment it ran with", async () => {
+      const store = setInitialState({ hydraulicModel: aSimulableModel() });
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [DOUBLE],
+        activeId: DOUBLE.id,
+      });
+      renderComponent({ store });
+
+      await triggerRun();
+
+      await waitFor(() => expect(lib.runSimulation).toHaveBeenCalled());
+      const inp = (lib.runSimulation as unknown as Mock).mock
+        .calls[0][0] as string;
+      expect(demandLinesOf(inp)).toEqual(["2\t2"]);
+      await waitFor(() =>
+        expect(
+          (store.get(simulationDerivedAtom) as SimulationFinished)
+            .demandAdjustmentVersion,
+        ).toEqual(DOUBLE.version),
+      );
+    });
+  });
+
+  const demandLinesOf = (inp: string) => {
+    const section = inp.split("[DEMANDS]")[1]?.split("\n[")[0] ?? "";
+    return section
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith(";"))
+      .map((line) => line.split(/\s+/).slice(0, 2).join("\t"));
+  };
 
   describe("results reader disposal", () => {
     type Reader = NonNullable<SimulationFinished["epsResultsReader"]>;

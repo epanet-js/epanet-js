@@ -4,13 +4,11 @@ import { useAtomCallback } from "jotai/utils";
 import { FeaturePaywall, type FeaturePaywallConfig } from "./feature-paywall";
 import { useScenarioOperations } from "src/hooks/use-scenario-operations";
 import { useRunSimulation } from "src/commands/run-simulation";
+import { useIsSimulationOutdated } from "src/hooks/use-is-simulation-outdated";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useTranslate } from "src/hooks/use-translate";
 import { isDemoNetworkAtom } from "src/state/file-system";
-import {
-  stagingModelDerivedAtom,
-  simulationDerivedAtom,
-} from "src/state/derived-branch-state";
+import { simulationDerivedAtom } from "src/state/derived-branch-state";
 import { userSettingsAtom } from "src/state/user-settings";
 import { dialogAtom } from "src/state/dialog";
 import { useSetAtom } from "jotai";
@@ -42,6 +40,7 @@ export const ScenariosPaywallConnector = ({
   const isDemoNetwork = useAtomValue(isDemoNetworkAtom);
   const userSettings = useAtomValue(userSettingsAtom);
   const runSimulation = useRunSimulation();
+  const isSimulationOutdated = useIsSimulationOutdated();
 
   const proceedWithCreation = useCallback(() => {
     const created = createNewScenario();
@@ -74,12 +73,11 @@ export const ScenariosPaywallConnector = ({
     useCallback(
       (get) => {
         const simulation = get(simulationDerivedAtom);
-        const hydraulicModel = get(stagingModelDerivedAtom);
 
         const isSimulationUpToDate =
           simulation.status !== "idle" &&
           simulation.status !== "running" &&
-          simulation.modelVersion === hydraulicModel.version;
+          !isSimulationOutdated;
 
         if (!isSimulationUpToDate) {
           void runSimulation({
@@ -91,7 +89,7 @@ export const ScenariosPaywallConnector = ({
         }
         showDialogOrProceed();
       },
-      [runSimulation, showDialogOrProceed, translate],
+      [runSimulation, showDialogOrProceed, translate, isSimulationOutdated],
     ),
   );
 

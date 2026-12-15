@@ -1,10 +1,10 @@
 import {
   type CustomerPointId,
   type DemandAdjustment,
-  resolveDemands,
+  adjustedBaseDemand,
+  averageAdjustedDemand,
 } from "@epanet-js/hydraulic-model";
 import {
-  calculateAverageDemand,
   getCustomerPointDemands,
   type HydraulicModel,
   type PatternId,
@@ -49,11 +49,7 @@ export function cpAccessor(
     const { model, demandAdjustment } = ctx;
     const cp = model.customerPoints.get(row.id);
     if (!cp) return null;
-    const demands = () =>
-      resolveDemands(
-        getCustomerPointDemands(model.demands, row.id),
-        demandAdjustment,
-      );
+    const demands = () => getCustomerPointDemands(model.demands, row.id);
 
     switch (key) {
       case "connectedPipeLabel":
@@ -71,9 +67,13 @@ export function cpAccessor(
         return first?.patternId ?? null;
       }
       case "baseDemand":
-        return demands()[0]?.baseDemand ?? 0;
+        return adjustedBaseDemand(demands()[0], demandAdjustment);
       case "avgDemand":
-        return calculateAverageDemand(demands(), model.patterns);
+        return averageAdjustedDemand(
+          demands(),
+          demandAdjustment,
+          model.patterns,
+        );
       default:
         return null;
     }

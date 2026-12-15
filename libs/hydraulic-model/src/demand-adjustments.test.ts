@@ -27,6 +27,10 @@ import {
   totalAdjustedAverageDemand,
   weightedPatternFactor,
   factorForAverageDemand,
+  isPatternUsedByDemandAdjustments,
+  resolveDemands,
+  adjustedBaseDemand,
+  averageAdjustedDemand,
   type DemandDistribution,
 } from "./demand-adjustments";
 import type { Patterns } from "./patterns";
@@ -611,5 +615,90 @@ describe("average demand under an adjustment", () => {
   it("gives a factor of 0 for an average demand of 0, and none without base demand", () => {
     expect(factorForAverageDemand(0, 0, RESIDENTIAL, averages)).toEqual(0);
     expect(factorForAverageDemand(5, 0, RESIDENTIAL, averages)).toBeUndefined();
+  });
+});
+
+describe("resolveDemands", () => {
+  const demands: Demand[] = [
+    { baseDemand: 10, patternId: RESIDENTIAL },
+    { baseDemand: 4, patternId: LEAKAGE },
+    { baseDemand: 2 },
+  ];
+  const adjustment: DemandAdjustment = {
+    id: "adjusted",
+    version: "v1",
+    label: "Adjusted",
+    defaultFactor: 0.5,
+    byPattern: {
+      [RESIDENTIAL]: { factor: 2 },
+      [CONSTANT_PATTERN]: { factor: -1 },
+    },
+  };
+
+  it("returns the demands as they are without an adjustment", () => {
+    expect(resolveDemands(demands, undefined)).toBe(demands);
+  });
+
+  it("scales each demand by its pattern's factor, falling back to the default", () => {
+    expect(resolveDemands(demands, adjustment)).toEqual([
+      { baseDemand: 20, patternId: RESIDENTIAL },
+      { baseDemand: 2, patternId: LEAKAGE },
+      { baseDemand: -2 },
+    ]);
+  });
+});
+
+describe("isPatternUsedByDemandAdjustments", () => {
+  const withRule: DemandAdjustment = {
+    id: "with-rule",
+    version: "v1",
+    label: "With rule",
+    byPattern: { [RESIDENTIAL]: { factor: 2 } },
+  };
+
+  it("is true when an adjustment has a rule for the pattern", () => {
+    expect(isPatternUsedByDemandAdjustments([withRule], RESIDENTIAL)).toBe(
+      true,
+    );
+  });
+
+  it("is false when no adjustment has a rule for the pattern", () => {
+    expect(isPatternUsedByDemandAdjustments([withRule], LEAKAGE)).toBe(false);
+  });
+});
+
+describe("adjusted demand values", () => {
+  const demands: Demand[] = [
+    { baseDemand: 10, patternId: RESIDENTIAL },
+    { baseDemand: 2 },
+  ];
+  const adjustment: DemandAdjustment = {
+    id: "adjusted",
+    version: "v1",
+    label: "Adjusted",
+    defaultFactor: 0.5,
+    byPattern: { [RESIDENTIAL]: { factor: 2 } },
+  };
+  const patterns: Patterns = new Map([
+    [
+      RESIDENTIAL,
+      { id: RESIDENTIAL, label: "RESIDENTIAL", multipliers: [1, 2] },
+    ],
+  ]);
+
+  it("scales a single demand by its pattern's factor", () => {
+    expect(adjustedBaseDemand(demands[0], adjustment)).toEqual(20);
+    expect(adjustedBaseDemand(demands[1], adjustment)).toEqual(1);
+    expect(adjustedBaseDemand(demands[0], undefined)).toEqual(10);
+    expect(adjustedBaseDemand(undefined, adjustment)).toEqual(0);
+  });
+
+  it("averages the adjusted demands over their patterns", () => {
+    expect(averageAdjustedDemand(demands, adjustment, patterns)).toEqual(
+      10 * 2 * 1.5 + 2 * 0.5,
+    );
+    expect(averageAdjustedDemand(demands, undefined, patterns)).toEqual(
+      10 * 1.5 + 2,
+    );
   });
 });

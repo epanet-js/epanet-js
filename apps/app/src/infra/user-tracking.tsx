@@ -1504,6 +1504,21 @@ type DemandAdjustmentAdded = {
   source: "new" | "clone";
 };
 
+type DemandAdjustmentRenamed = {
+  name: "demandAdjustment.renamed";
+};
+
+type DemandAdjustmentDeleted = {
+  name: "demandAdjustment.deleted";
+  wasActive: boolean;
+};
+
+type DemandAdjustmentPatternRulesAdded = {
+  name: "demandAdjustment.patternRulesAdded";
+  source: "one" | "all";
+  count: number;
+};
+
 type PipeLibraryOpened = {
   name: "pipeLibrary.opened";
   source: "toolbar" | "script";
@@ -2259,6 +2274,9 @@ export type UserEvent =
   | DemandAdjustmentsSaved
   | DemandAdjustmentsClosed
   | DemandAdjustmentAdded
+  | DemandAdjustmentRenamed
+  | DemandAdjustmentDeleted
+  | DemandAdjustmentPatternRulesAdded
   | PipeLibraryOpened
   | PipeLibraryMaterialChanged
   | PipeLibraryRoughnessRowChanged

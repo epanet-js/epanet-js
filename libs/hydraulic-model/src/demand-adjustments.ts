@@ -87,6 +87,41 @@ export const resolveDemands = (
       }))
     : demands;
 
+const factorFor = (
+  demand: Demand,
+  adjustment: DemandAdjustment | undefined,
+): number =>
+  adjustment ? demandAdjustmentFactor(adjustment, demand.patternId) : 1;
+
+export const adjustedBaseDemand = (
+  demand: Demand | undefined,
+  adjustment: DemandAdjustment | undefined,
+): number => (demand ? demand.baseDemand * factorFor(demand, adjustment) : 0);
+
+export const averageAdjustedDemand = (
+  demands: Demand[],
+  adjustment: DemandAdjustment | undefined,
+  patterns: Patterns,
+): number =>
+  demands.reduce(
+    (total, demand) =>
+      total +
+      demand.baseDemand *
+        factorFor(demand, adjustment) *
+        (demand.patternId
+          ? averagePatternMultiplier(demand.patternId, patterns)
+          : 1),
+    0,
+  );
+
+export const isPatternUsedByDemandAdjustments = (
+  adjustments: DemandAdjustment[],
+  patternId: PatternId,
+): boolean =>
+  adjustments.some(
+    (adjustment) => ownPatternFactor(adjustment, patternId) !== undefined,
+  );
+
 export type DemandDistribution = Map<DemandPatternKey, number>;
 
 export function* demandDistributionSteps({
@@ -290,20 +325,33 @@ export const newDemandAdjustmentId = (): DemandAdjustmentId => nanoid();
 
 export const newDemandAdjustmentVersion = (): string => nanoid();
 
+const normalizeLabel = (label: string): string =>
+  label.trim().toLocaleLowerCase();
+
+export const findDemandAdjustmentByLabel = (
+  adjustments: DemandAdjustment[],
+  label: string,
+): DemandAdjustment | undefined => {
+  const normalized = normalizeLabel(label);
+  return adjustments.find(
+    (adjustment) => normalizeLabel(adjustment.label) === normalized,
+  );
+};
+
 export const isDemandAdjustmentLabelAvailable = (
   adjustments: DemandAdjustment[],
   label: string,
   reservedLabels: string[],
   excludeId?: DemandAdjustmentId,
 ): boolean => {
-  const normalized = label.trim().toLocaleLowerCase();
+  const normalized = normalizeLabel(label);
   if (!normalized) return false;
-  if (reservedLabels.some((r) => r.toLocaleLowerCase() === normalized))
+  if (reservedLabels.some((r) => normalizeLabel(r) === normalized))
     return false;
   return !adjustments.some(
     (adjustment) =>
       adjustment.id !== excludeId &&
-      adjustment.label.toLocaleLowerCase() === normalized,
+      normalizeLabel(adjustment.label) === normalized,
   );
 };
 

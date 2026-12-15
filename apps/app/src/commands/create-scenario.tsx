@@ -14,6 +14,7 @@ import { useTranslate } from "src/hooks/use-translate";
 import { notify } from "src/components/notifications";
 import { SuccessIcon } from "src/icons";
 import { useRunSimulation } from "./run-simulation";
+import { useIsSimulationOutdated } from "src/hooks/use-is-simulation-outdated";
 import { userSettingsAtom } from "src/state/user-settings";
 export const createScenarioShortcut = "alt+y";
 
@@ -26,6 +27,7 @@ export const useCreateScenario = () => {
   const translate = useTranslate();
   const simulation = useAtomValue(simulationDerivedAtom);
   const hydraulicModel = useAtomValue(stagingModelDerivedAtom);
+  const isSimulationOutdated = useIsSimulationOutdated();
   const runSimulation = useRunSimulation();
   const userSettings = useAtomValue(userSettingsAtom);
   const isDemoNetwork = useAtomValue(isDemoNetworkAtom);
@@ -86,7 +88,7 @@ export const useCreateScenario = () => {
         const isSimulationUpToDate =
           simulation.status !== "idle" &&
           simulation.status !== "running" &&
-          simulation.modelVersion === hydraulicModel.version;
+          !isSimulationOutdated;
 
         if (!isSimulationUpToDate) {
           void runSimulation({
@@ -113,6 +115,7 @@ export const useCreateScenario = () => {
       translate,
       simulation,
       hydraulicModel,
+      isSimulationOutdated,
       runSimulation,
       userSettings,
       isDemoNetwork,

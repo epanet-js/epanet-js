@@ -42,6 +42,12 @@ export const sortPatternKeys = (
 const toPatternKey = (key: string): DemandPatternKey =>
   key === CONSTANT_PATTERN ? CONSTANT_PATTERN : Number(key);
 
+export const existingPatternKeys = (
+  keys: DemandPatternKey[],
+  patterns: Patterns,
+): DemandPatternKey[] =>
+  keys.filter((key) => key === CONSTANT_PATTERN || patterns.has(key));
+
 export const ruleKeys = (adjustment: DemandAdjustment): DemandPatternKey[] =>
   Object.keys(adjustment.byPattern ?? {}).map(toPatternKey);
 

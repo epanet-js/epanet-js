@@ -42,6 +42,7 @@ import {
   applyRowEdits,
   buildAdjustmentRows,
   constantLastSortingFn,
+  existingPatternKeys,
   fixedWidth,
   patternLabel,
   ruleKeys,
@@ -115,7 +116,6 @@ const adjustmentColumns = (
       decimals: DECIMALS,
       defaultValue: editing?.defaultFactor,
       isReadOnly: editing?.isReadOnly ?? true,
-      validate: (value) => value >= 0,
     }),
   ),
   fixedWidth(
@@ -230,8 +230,12 @@ export const DemandAdjustmentEditor = ({
   );
 
   const rowKeys = useMemo(
-    () => storedRowKeys ?? sortPatternKeys(ruleKeys(adjustment), labelOf),
-    [storedRowKeys, adjustment, labelOf],
+    () =>
+      existingPatternKeys(
+        storedRowKeys ?? sortPatternKeys(ruleKeys(adjustment), labelOf),
+        patterns,
+      ),
+    [storedRowKeys, adjustment, labelOf, patterns],
   );
 
   const rows = useMemo(
@@ -366,7 +370,6 @@ export const DemandAdjustmentEditor = ({
               placeholder={format(1)}
               disabled={readOnly}
               styleOptions={{ padding: "sm", textSize: "sm" }}
-              validate={(value) => value >= 0}
               onChangeValue={(value, isEmpty) =>
                 changeAdjustment(
                   withDefaultFactor(adjustment, isEmpty ? undefined : value),
@@ -458,8 +461,22 @@ export const DemandAdjustmentEditor = ({
             ),
           )} ${flowUnit}`,
         }))}
-        onSelect={(key) => addRows([key])}
-        onSelectAll={() => addRows(sortPatternKeys(otherKeys, labelOf))}
+        onSelect={(key) => {
+          addRows([key]);
+          userTracking.capture({
+            name: "demandAdjustment.patternRulesAdded",
+            source: "one",
+            count: 1,
+          });
+        }}
+        onSelectAll={() => {
+          addRows(sortPatternKeys(otherKeys, labelOf));
+          userTracking.capture({
+            name: "demandAdjustment.patternRulesAdded",
+            source: "all",
+            count: otherKeys.length,
+          });
+        }}
         onLockedClick={rulesLocked ? showPaywall : undefined}
       />
       {rulesLocked && isPaywallShown && (

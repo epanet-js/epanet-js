@@ -4,12 +4,14 @@ import {
   type DemandDistribution,
   type DemandPatternKey,
   type PatternAverages,
+  type Patterns,
 } from "@epanet-js/hydraulic-model";
 import {
   type AdjustmentRow,
   applyRowEdits,
   buildAdjustmentRows,
   constantLastSortingFn,
+  existingPatternKeys,
   sortPatternKeys,
   unadjustedKeys,
 } from "./adjustment-rows";
@@ -64,6 +66,21 @@ describe("sortPatternKeys", () => {
         labelOf,
       ),
     ).toEqual([INDUSTRIAL, LEAKAGE, RESIDENTIAL, CONSTANT_PATTERN]);
+  });
+});
+
+describe("existingPatternKeys", () => {
+  it("leaves out patterns that are no longer in the model", () => {
+    const patterns: Patterns = new Map([
+      [
+        RESIDENTIAL,
+        { id: RESIDENTIAL, label: "RESIDENTIAL", multipliers: [1] },
+      ],
+    ]);
+
+    expect(
+      existingPatternKeys([RESIDENTIAL, LEAKAGE, CONSTANT_PATTERN], patterns),
+    ).toEqual([RESIDENTIAL, CONSTANT_PATTERN]);
   });
 });
 

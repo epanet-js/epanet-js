@@ -16,11 +16,16 @@ import {
 } from "src/hydraulic-model";
 import { PatternsIcon } from "src/icons";
 import {
+  demandAdjustmentsDerivedAtom,
   stagingModelDerivedAtom,
   simulationSettingsDerivedAtom,
 } from "src/state/derived-branch-state";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
-import { isPatternInUse } from "@epanet-js/hydraulic-model";
+import {
+  isPatternInUse,
+  isPatternUsedByDemandAdjustments,
+} from "@epanet-js/hydraulic-model";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { notify } from "src/components/notifications";
 import { useUserTracking } from "src/infra/user-tracking";
 import { modelFactoriesAtom } from "src/state/model-factories";
@@ -60,6 +65,8 @@ export const PatternsDialog = ({
   const { timing, energyGlobalPatternId } = useAtomValue(
     simulationSettingsDerivedAtom,
   );
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
+  const demandAdjustments = useAtomValue(demandAdjustmentsDerivedAtom);
   const hasPatterns = editedPatterns.size > 0;
   const patternTimestepSeconds = timing.patternTimestep;
   const totalDurationSeconds = timing.duration;
@@ -129,7 +136,14 @@ export const PatternsDialog = ({
 
   const handleDeletePattern = useCallback(
     (patternId: PatternId) => {
-      if (isPatternInUse(hydraulicModel, patternId, energyGlobalPatternId)) {
+      if (
+        isPatternInUse(hydraulicModel, patternId, energyGlobalPatternId) ||
+        (isDemandScalingOn &&
+          isPatternUsedByDemandAdjustments(
+            demandAdjustments.adjustments,
+            patternId,
+          ))
+      ) {
         notify({
           variant: "error",
           title: translate("patterns.deletePatternInUse"),
@@ -153,6 +167,8 @@ export const PatternsDialog = ({
       translate,
       userTracking,
       energyGlobalPatternId,
+      isDemandScalingOn,
+      demandAdjustments,
     ],
   );
 

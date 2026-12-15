@@ -189,7 +189,10 @@ export const useRunScript = () => {
       const editsApplied =
         outcome.edits && applyEdits(outcome.edits, modelVersion);
       if (editsApplied === "refused") return false;
-      if (outcome.demandAdjustmentSwitch !== null) {
+      if (
+        outcome.demandAdjustmentSwitch !== null &&
+        editsApplied !== "rejected"
+      ) {
         switchDemandAdjustment(outcome.demandAdjustmentSwitch, branchId);
       }
       const { assets, customerPoints } = store.get(stagingModelDerivedAtom);
