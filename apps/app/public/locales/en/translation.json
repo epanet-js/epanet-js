@@ -71,6 +71,8 @@
       "remoteSetpointScheduleUnsupported_other": "{{count}} PRVs with a remote setpoint have setting schedules, which are not supported, so their schedules were imported but will not work as in the source",
       "flowModulatedSetpointUnsupported_one": "1 Valve sets its pressure from a flow curve that could not be imported, so the control was left out",
       "flowModulatedSetpointUnsupported_other": "{{count}} Valves set their pressure from flow curves that could not be imported, so those controls were left out",
+      "flowModulatedSourceNotFound_one": "1 Valve sets its pressure from the flow through a link that could not be found, so it reads the flow through itself instead",
+      "flowModulatedSourceNotFound_other": "{{count}} Valves set their pressure from the flow through links that could not be found, so they read the flow through themselves instead",
       "tankFloatControlUnsupported_one": "1 Float valve on a tank inlet is not supported, so it keeps the position the file gave it and does not close as the tank fills",
       "tankFloatControlUnsupported_other": "{{count}} Float valves on tank inlets are not supported, so they keep the positions the file gave them and do not close as the tanks fill",
       "valveOperatingRuleUnsupported_one": "1 Valve is opened and closed by a tank level rule, which is not imported yet, so it keeps its starting status",

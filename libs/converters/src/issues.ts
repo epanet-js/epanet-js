@@ -37,6 +37,7 @@ export const issueCodes = [
   "remoteSetpointNodeMissing",
   "remoteSetpointScheduleUnsupported",
   "flowModulatedSetpointUnsupported",
+  "flowModulatedSourceNotFound",
   "tankFloatControlUnsupported",
   "customAttributeValueUnreadable",
   "zoneGeometryUnreadable",
