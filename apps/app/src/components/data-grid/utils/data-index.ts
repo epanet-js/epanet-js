@@ -16,3 +16,11 @@ export const resolveDataIndex = <TData extends RowData>(
   const { orderByDataIndex } = table.getLazyRowOrder();
   return orderByDataIndex ? orderByDataIndex[visualRow] : visualRow;
 };
+
+export const resolveVisualIndex = <TData extends RowData>(
+  table: Table<TData>,
+  dataIndex: number,
+): number => {
+  const { visualByDataIndex } = table.getLazyRowOrder();
+  return visualByDataIndex?.[dataIndex] ?? dataIndex;
+};

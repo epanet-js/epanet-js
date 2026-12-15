@@ -153,16 +153,6 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
     ? Math.max(1, Math.floor(viewportHeight / rowHeight))
     : 10;
 
-  useGridKeyboard({
-    ref,
-    table,
-    selectCells,
-    clearSelection,
-    blurGrid,
-    visibleRowCount,
-    skipReadOnly: isForm,
-  });
-
   const {
     menuTarget,
     clearMenuTarget,
@@ -171,10 +161,19 @@ export const VirtualGrid = forwardRef(function VirtualGrid<
   } = useContextMenuTarget({ onCellContextMenu, onGutterContextMenu });
 
   const rowVirtualizer = useVirtualizer({
-    count: table.getRowModel().rows.length,
+    count: isForm ? 0 : table.getRowModel().rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => rowHeight,
     overscan: 5,
+  });
+
+  useGridKeyboard({
+    ref,
+    table,
+    selectCells,
+    clearSelection,
+    blurGrid,
+    visibleRowCount,
   });
 
   const gutterWidth = gutterColumn ? FIXED_COLUMN_SIZE : 0;

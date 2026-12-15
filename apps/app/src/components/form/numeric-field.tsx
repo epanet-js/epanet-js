@@ -126,7 +126,10 @@ export const NumericField = ({
   const handleFocus: FocusEventHandler<HTMLInputElement> = (e) => {
     e.preventDefault();
     setInputValue(reformatWithoutGroups(displayValue));
-    setTimeout(() => inputRef.current && inputRef.current.select(), 0);
+    setTimeout(() => {
+      const input = inputRef.current;
+      if (input && input === document.activeElement) input.select();
+    }, 0);
   };
 
   const handleCommitLastChange = () => {

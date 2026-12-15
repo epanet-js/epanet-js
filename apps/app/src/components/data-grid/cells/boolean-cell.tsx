@@ -9,6 +9,7 @@ export function BooleanCell({
   isActive,
   readOnly,
   onChange,
+  variant,
 }: CellProps<boolean | null>) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -55,7 +56,7 @@ export function BooleanCell({
       <input
         ref={inputRef}
         type="checkbox"
-        tabIndex={-1}
+        tabIndex={variant === "form" ? 0 : -1}
         checked={!!value}
         disabled={readOnly}
         onChange={toggle}

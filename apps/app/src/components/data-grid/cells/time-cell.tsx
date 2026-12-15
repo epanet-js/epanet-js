@@ -26,11 +26,12 @@ export function TimeCell({
   variant,
   value,
   rowIndex,
-  editMode,
+  editMode: gridEditMode,
   onChange,
   stopEditing,
   emptyValue = null,
   readonly,
+  readOnly,
   placeholder,
   validate,
   commitInvalidValues = false,
@@ -53,18 +54,18 @@ export function TimeCell({
   );
 
   const {
-    inputRef,
+    editMode,
     editValue,
     setEditValue,
     hasError,
     setHasError,
     committedDisplay,
-    handleBlur,
-    handleKeyDown,
-    handlePaste,
+    inputProps,
+    inputClassName,
   } = useEditableTextInput<number | null>({
     value,
-    editMode,
+    variant,
+    editMode: gridEditMode,
     onChange,
     stopEditing,
     parse,
@@ -92,7 +93,7 @@ export function TimeCell({
   const displayValue =
     !editMode && committedDisplay !== null ? committedDisplay : formattedValue;
 
-  if (readonly) {
+  if (readonly || (variant === "form" && readOnly)) {
     return (
       <div
         className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)}`}
@@ -114,19 +115,15 @@ export function TimeCell({
       )}
     >
       <input
-        ref={inputRef}
+        {...inputProps}
         type="text"
         inputMode="numeric"
         value={editMode ? editValue : displayValue}
         placeholder={placeholder}
         onChange={handleChange}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        readOnly={!editMode}
         className={clsx(
           "w-full px-2 text-size-base tabular-nums outline-hidden border-none ring-0 focus:outline-hidden focus:ring-0 bg-transparent truncate placeholder:italic placeholder:text-subtle",
-          !editMode && "mousetrap pointer-events-none",
+          inputClassName,
         )}
       />
     </div>

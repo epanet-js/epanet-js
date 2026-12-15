@@ -72,10 +72,8 @@ export function GridDataCell<TData extends Record<string, unknown>>({
         key={cell.id}
         role="gridcell"
         aria-colindex={colIndex + 1}
-        aria-selected={isSelected && !readOnly}
         className={clsx(
-          "relative h-10 shrink-0 select-none p-1 border-t bg-base",
-          !readOnly && "cursor-cell",
+          "relative h-10 shrink-0 p-1 border-t bg-base",
           { grow: cell.column.getCanGrow() },
           isPinnedLeft && "sticky z-5",
         )}
@@ -92,16 +90,10 @@ export function GridDataCell<TData extends Record<string, unknown>>({
         <div
           className={clsx(
             "w-full h-full overflow-hidden rounded-base border",
-            isActive && !readOnly
-              ? "border-accent ring-1 ring-accent"
-              : readOnly
-                ? "border-transparent"
-                : "border-strong",
-            hasWarning
-              ? "bg-warning-subtle"
-              : isSelected && !readOnly
-                ? "bg-purple-300/10"
-                : "bg-base",
+            readOnly
+              ? "border-transparent"
+              : "border-strong focus-within:border-accent focus-within:ring-1 focus-within:ring-accent",
+            hasWarning ? "bg-warning-subtle" : "bg-base",
           )}
         >
           {content}

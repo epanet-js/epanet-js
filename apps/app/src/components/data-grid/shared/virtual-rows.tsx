@@ -3,6 +3,13 @@ import { Virtualizer } from "@tanstack/react-virtual";
 import clsx from "clsx";
 import { DataGridVariant, RowAction } from "../types";
 import { GridRow } from "./grid-row";
+import { FORM_ROW_HEIGHT } from "./dimensions";
+
+const everyRow = (rowCount: number) =>
+  Array.from({ length: rowCount }, (_, index) => ({
+    index,
+    start: index * FORM_ROW_HEIGHT,
+  }));
 
 export type VirtualRowsProps<TData extends Record<string, unknown>> = {
   rowVirtualizer: Virtualizer<HTMLDivElement, Element>;
@@ -41,8 +48,14 @@ export function VirtualRows<TData extends Record<string, unknown>>({
   variant,
   cellHasWarning,
 }: VirtualRowsProps<TData>) {
-  const totalSize = rowVirtualizer.getTotalSize();
-  const virtualRows = rowVirtualizer.getVirtualItems();
+  const isForm = variant === "form";
+  const rowCount = table.getRowModel().rows.length;
+  const totalSize = isForm
+    ? rowCount * FORM_ROW_HEIGHT
+    : rowVirtualizer.getTotalSize();
+  const virtualRows = isForm
+    ? everyRow(rowCount)
+    : rowVirtualizer.getVirtualItems();
 
   return (
     <div
@@ -65,7 +78,7 @@ export function VirtualRows<TData extends Record<string, unknown>>({
             aria-rowindex={visualIndex + 2}
             className={clsx(
               "flex absolute",
-              variant === "form" ? "h-10" : "h-8",
+              isForm ? "h-10" : "h-8",
               table.options.enableColumnResizing ? "w-max" : "w-full",
             )}
             style={{ transform: `translateY(${virtualRow.start}px)` }}

@@ -1,12 +1,19 @@
 import userEvent from "@testing-library/user-event";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createRef, useState } from "react";
+import { BaseDialog } from "src/components/dialog";
 import { DataGrid, type DataGridRef } from "./data-grid";
 import { booleanColumn } from "./cells/boolean-cell";
 import { floatColumn } from "./cells/float-cell";
 import { filterableSelectColumn } from "./cells/filterable-select-cell";
 import { textColumn } from "./cells/text-cell";
-import type { GridColumn, SelectedCells } from "./types";
+import type { GridColumn, RowAction, SelectedCells } from "./types";
 
 const setupUser = () => userEvent.setup({ pointerEventsCheck: 0 });
 
@@ -411,6 +418,33 @@ describe("DataGrid", () => {
           columnIndexes: [1],
         });
       });
+    });
+  });
+
+  describe("tabbing out of the last column", () => {
+    it("leaves the grid when editing the last cell of a row", async () => {
+      const user = setupUser();
+      const twoColumns: GridColumn<TestRow>[] = [
+        textColumn("label", { header: "Label", isReadOnly: true }),
+        floatColumn("value", { header: "Value", emptyValue: null }),
+      ];
+      render(
+        <>
+          <DataGrid
+            data={defaultData}
+            columns={twoColumns}
+            onChange={vi.fn()}
+            createRow={createRow}
+          />
+          <button type="button">After</button>
+        </>,
+      );
+
+      await user.click(screen.getByDisplayValue("10.5"));
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Tab}");
+
+      expect(document.activeElement?.closest('[role="gridcell"]')).toBeNull();
     });
   });
 
@@ -2394,51 +2428,613 @@ describe("DataGrid", () => {
   });
 
   describe("form variant", () => {
-    it("does not select a read-only cell when it is clicked", async () => {
-      const user = setupUser();
-
-      render(
-        <DataGrid
-          data={defaultData}
-          columns={columns}
-          onChange={vi.fn()}
-          createRow={createRow}
-          variant="form"
-        />,
-      );
-
-      await user.click(screen.getByText("Row 2"));
-
-      expect(
-        screen.getByText("Row 2").closest('[role="gridcell"]'),
-      ).toHaveAttribute("aria-selected", "false");
-    });
-
-    it("selects one cell at a time, even with shift-click", async () => {
-      const user = setupUser();
-
-      const { container } = render(
-        <DataGrid
-          data={defaultData}
-          columns={columns}
-          onChange={vi.fn()}
-          createRow={createRow}
-          variant="form"
-        />,
-      );
-
-      const valueCells = () => [
-        ...container.querySelectorAll('[role="gridcell"][aria-colindex="2"]'),
+    describe("keyboard", () => {
+      const formColumns: GridColumn<TestRow>[] = [
+        textColumn("label", { header: "Label", size: 80, isReadOnly: true }),
+        floatColumn("value", { header: "Value", size: 100, emptyValue: null }),
+        filterableSelectColumn("category", {
+          header: "Category",
+          options: categoryOptions,
+          placeholder: "Select...",
+          minOptionsForSearch: 10,
+          emptyValue: null,
+        }),
       ];
-      await user.click(valueCells()[0]);
-      await user.keyboard("{Shift>}");
-      await user.click(valueCells()[2]);
-      await user.keyboard("{/Shift}");
 
-      expect(
-        container.querySelectorAll('[role="gridcell"][aria-selected="true"]'),
-      ).toHaveLength(1);
-      expect(valueCells()[2]).toHaveAttribute("aria-selected", "true");
+      type FormOptions = {
+        data?: TestRow[];
+        columns?: GridColumn<TestRow>[];
+        onChange?: (rows: TestRow[]) => void;
+        ref?: React.Ref<DataGridRef>;
+        readOnly?: boolean;
+        addRowLabel?: string;
+        sortedByValueDesc?: boolean;
+        rowActions?: RowAction[];
+      };
+      const formGrid = ({
+        data = defaultData,
+        columns = formColumns,
+        onChange = vi.fn(),
+        ref,
+        readOnly,
+        addRowLabel,
+        sortedByValueDesc,
+        rowActions,
+      }: FormOptions = {}) => (
+        <BaseDialog isOpen onClose={closeDialog}>
+          <DataGrid
+            ref={ref}
+            data={data}
+            columns={columns}
+            onChange={onChange}
+            createRow={createRow}
+            getRowId={(row) => String(row.id)}
+            variant="form"
+            readOnly={readOnly}
+            addRowLabel={addRowLabel}
+            rowActions={rowActions}
+            sortable={sortedByValueDesc}
+            initialGridState={
+              sortedByValueDesc
+                ? { sorting: [{ id: "value", desc: true }] }
+                : undefined
+            }
+            headerRows={[
+              {
+                id: "fallback",
+                cells: {
+                  value: { fill: <input aria-label="Header value" /> },
+                },
+              },
+            ]}
+          />
+          <button type="button">After</button>
+        </BaseDialog>
+      );
+      const renderForm = (options: FormOptions = {}) =>
+        render(formGrid(options));
+
+      const cellAt = (row: number, col: number) =>
+        document.querySelector(
+          `[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][aria-colindex="${col}"]`,
+        );
+      const valueInput = (row: number) =>
+        cellAt(row, 2)?.querySelector("input");
+      const categoryButton = (row: number) =>
+        cellAt(row, 3)?.querySelector("button");
+      const actionsButton = (row: number) =>
+        document
+          .querySelector(`[role="row"][aria-rowindex="${row + 2}"]`)
+          ?.querySelector<HTMLElement>('button[aria-label="Actions"]');
+      const removeAction: RowAction[] = [
+        { label: "Remove", icon: <span />, onSelect: () => {} },
+      ];
+      const headerInput = () => screen.getByLabelText("Header value");
+      const afterButton = () => screen.getByRole("button", { name: "After" });
+
+      const closeDialog = vi.fn();
+      beforeEach(() => closeDialog.mockClear());
+
+      describe("tab order", () => {
+        it("tabs through the editable cells row by row, then out of the grid", async () => {
+          const user = setupUser();
+          renderForm();
+
+          const order = [
+            valueInput(0),
+            categoryButton(0),
+            valueInput(1),
+            categoryButton(1),
+            valueInput(2),
+            categoryButton(2),
+            afterButton(),
+          ];
+          await user.click(headerInput());
+          for (const element of order) {
+            await user.tab();
+            expect(element).toHaveFocus();
+          }
+        });
+
+        it("walks the same order backwards with Shift+Tab", async () => {
+          const user = setupUser();
+          renderForm();
+
+          const order = [
+            categoryButton(2),
+            valueInput(2),
+            categoryButton(1),
+            valueInput(1),
+            categoryButton(0),
+            valueInput(0),
+            headerInput(),
+          ];
+          await user.click(afterButton());
+          for (const element of order) {
+            await user.tab({ shift: true });
+            expect(element).toHaveFocus();
+          }
+        });
+
+        it("tabs into a checkbox and toggles it with Space", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          renderForm({
+            onChange,
+            columns: [
+              floatColumn("value", { header: "Value", emptyValue: null }),
+              booleanColumn("active", { header: "Active", emptyValue: false }),
+            ],
+          });
+          const checkbox = (row: number) =>
+            cellAt(row, 2)?.querySelector("input");
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          expect(checkbox(0)).toHaveFocus();
+          await user.keyboard(" ");
+
+          expect(onChange).toHaveBeenLastCalledWith(
+            expect.arrayContaining([
+              expect.objectContaining({ id: 1, active: false }),
+            ]),
+          );
+          await user.tab();
+          expect(cellAt(1, 1)?.querySelector("input")).toHaveFocus();
+        });
+
+        it("tabs through each row's actions after its cells", async () => {
+          const user = setupUser();
+          renderForm({ rowActions: removeAction });
+
+          const order = [
+            valueInput(0),
+            categoryButton(0),
+            actionsButton(0),
+            valueInput(1),
+            categoryButton(1),
+            actionsButton(1),
+            valueInput(2),
+          ];
+          await user.click(headerInput());
+          for (const element of order) {
+            await user.tab();
+            expect(element).toHaveFocus();
+          }
+        });
+
+        it("tabs past a column that has nothing to focus", async () => {
+          const user = setupUser();
+          renderForm({
+            columns: [
+              floatColumn("value", { header: "Value", emptyValue: null }),
+              { accessorKey: "label", header: "Label" } as GridColumn<TestRow>,
+              filterableSelectColumn("category", {
+                header: "Category",
+                options: categoryOptions,
+                placeholder: "Select...",
+                minOptionsForSearch: 10,
+                emptyValue: null,
+              }),
+            ],
+          });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+
+          expect(cellAt(0, 3)?.querySelector("button")).toHaveFocus();
+        });
+
+        it("has nothing to tab into when the grid is read-only", async () => {
+          const user = setupUser();
+          renderForm({ readOnly: true });
+
+          await user.click(headerInput());
+          await user.tab();
+
+          expect(afterButton()).toHaveFocus();
+        });
+
+        it("focusRow focuses a row by its index in the data when sorted", () => {
+          const ref = createRef<DataGridRef>();
+          renderForm({ ref, sortedByValueDesc: true });
+
+          act(() => ref.current!.focusRow(0));
+
+          expect(document.activeElement).toHaveValue("10.5");
+        });
+
+        it("focuses the row added with the add row button", async () => {
+          const user = setupUser();
+          const GrowingForm = () => {
+            const [data, setData] = useState(defaultData);
+            return formGrid({
+              data,
+              onChange: setData,
+              addRowLabel: "Add row",
+            });
+          };
+          render(<GrowingForm />);
+
+          await user.click(screen.getByRole("button", { name: "Add row" }));
+
+          await waitFor(() => expect(valueInput(3)).toHaveFocus());
+        });
+
+        it("does not focus a later row after an added row was rejected", async () => {
+          const user = setupUser();
+          const { rerender } = renderForm({ addRowLabel: "Add row" });
+
+          await user.click(screen.getByRole("button", { name: "Add row" }));
+          const grown = [
+            ...defaultData,
+            { id: 4, label: "Row 4", value: 40.5, category: 0, active: null },
+          ];
+          rerender(formGrid({ data: grown, addRowLabel: "Add row" }));
+
+          await waitFor(() => expect(valueInput(3)).toBeTruthy());
+          expect(valueInput(3)).not.toHaveFocus();
+        });
+
+        describe("with more rows than fit on screen", () => {
+          const rowCount = 40;
+          const longData: TestRow[] = Array.from(
+            { length: rowCount },
+            (_, i) => ({
+              id: i + 1,
+              label: `Row ${i + 1}`,
+              value: i,
+              category: 0,
+              active: null,
+            }),
+          );
+
+          it("reaches the last row from after the grid", async () => {
+            const user = setupUser();
+            renderForm({ data: longData });
+
+            await user.click(afterButton());
+            await user.tab({ shift: true });
+
+            expect(categoryButton(rowCount - 1)).toHaveFocus();
+          });
+
+          it("reaches the last row's actions from after the grid", async () => {
+            const user = setupUser();
+            renderForm({ data: longData, rowActions: removeAction });
+
+            await user.click(afterButton());
+            await user.tab({ shift: true });
+
+            expect(actionsButton(rowCount - 1)).toHaveFocus();
+          });
+
+          it("focuses the last row through focusRow", () => {
+            const ref = createRef<DataGridRef>();
+            renderForm({ data: longData, ref });
+
+            act(() => ref.current!.focusRow(rowCount - 1));
+
+            expect(valueInput(rowCount - 1)).toHaveFocus();
+          });
+        });
+
+        it("keeps focus in the cell on arrow keys", async () => {
+          const user = setupUser();
+          renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("{ArrowDown}{ArrowRight}{ArrowUp}");
+
+          expect(valueInput(0)).toHaveFocus();
+        });
+
+        it("focuses the first editable cell of a row through focusRow", () => {
+          const ref = createRef<DataGridRef>();
+          renderForm({ ref });
+
+          act(() => ref.current!.focusRow(1));
+
+          expect(valueInput(1)).toHaveFocus();
+        });
+      });
+
+      describe("editing a value", () => {
+        it("replaces the value with what is typed and commits it on Tab", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("42");
+          await user.tab();
+
+          expect(onChange).toHaveBeenLastCalledWith(
+            expect.arrayContaining([
+              expect.objectContaining({ id: 1, value: 42 }),
+            ]),
+          );
+          expect(categoryButton(0)).toHaveFocus();
+        });
+
+        it("commits on Enter and keeps focus on the cell", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("42{Enter}");
+
+          expect(onChange).toHaveBeenLastCalledWith(
+            expect.arrayContaining([
+              expect.objectContaining({ id: 1, value: 42 }),
+            ]),
+          );
+          expect(valueInput(0)).toHaveFocus();
+        });
+
+        it("drops a typed value when its row is removed while focused", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          const { rerender } = renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          await user.tab();
+          expect(valueInput(1)).toHaveFocus();
+          await user.keyboard("42");
+          rerender(
+            formGrid({
+              data: defaultData.filter((row) => row.id !== 2),
+              onChange,
+            }),
+          );
+
+          await waitFor(() => expect(valueInput(1)).toHaveValue("30.5"));
+          expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it("commits and leaves edit mode when the grid turns read-only mid-edit", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          const { rerender } = renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("42");
+          rerender(formGrid({ onChange, readOnly: true }));
+          rerender(formGrid({ onChange }));
+
+          expect(onChange).toHaveBeenCalledTimes(1);
+          expect(onChange).toHaveBeenLastCalledWith(
+            expect.arrayContaining([
+              expect.objectContaining({ id: 1, value: 42 }),
+            ]),
+          );
+          await waitFor(() => expect(valueInput(0)).toHaveValue("10.5"));
+        });
+
+        it("does not mark an editable field as read-only before it is focused", () => {
+          renderForm();
+
+          expect(valueInput(0)).not.toHaveAttribute("readonly");
+        });
+
+        it("shows the stored value after Enter when it differs from what was typed", async () => {
+          const user = setupUser();
+          const CappedForm = () => {
+            const [data, setData] = useState(defaultData);
+            return formGrid({
+              data,
+              onChange: (rows) =>
+                setData(
+                  rows.map((row) => ({
+                    ...row,
+                    value: Math.min(row.value ?? 0, 100),
+                  })),
+                ),
+            });
+          };
+          render(<CappedForm />);
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("500{Enter}");
+
+          expect(valueInput(0)).toHaveValue("100");
+          expect(valueInput(0)).toHaveFocus();
+        });
+
+        it("edits a value that is not a number", async () => {
+          const user = setupUser();
+          renderForm({
+            data: [
+              { ...defaultData[0], value: Number.NaN },
+              ...defaultData.slice(1),
+            ],
+          });
+
+          await user.click(headerInput());
+          await user.tab();
+
+          expect(valueInput(0)).toHaveFocus();
+        });
+
+        it("reverts to a value that changed elsewhere while typing", async () => {
+          const user = setupUser();
+          const { rerender } = renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("12");
+          rerender(
+            formGrid({
+              data: [{ ...defaultData[0], value: 20 }, ...defaultData.slice(1)],
+            }),
+          );
+          expect(valueInput(0)).toHaveValue("12");
+          await user.keyboard("{Escape}");
+
+          expect(valueInput(0)).toHaveValue("20");
+        });
+
+        it("reverts a typed value on Escape without closing the dialog", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("42{Escape}");
+
+          expect(valueInput(0)).toHaveValue("10.5");
+          expect(valueInput(0)).toHaveFocus();
+          expect(closeDialog).not.toHaveBeenCalled();
+
+          await user.tab();
+
+          expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it("closes the dialog on Escape when there is nothing to revert", async () => {
+          const user = setupUser();
+          renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.keyboard("42{Enter}{Escape}");
+
+          expect(closeDialog).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      describe("select cells", () => {
+        it("opens with Enter, commits the pick with Enter and keeps focus on the cell", async () => {
+          const user = setupUser();
+          const onChange = vi.fn();
+          renderForm({ onChange });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          expect(categoryButton(0)).toHaveFocus();
+
+          await user.keyboard("{Enter}");
+          expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+          await user.keyboard("{ArrowDown}{Enter}");
+
+          expect(onChange).toHaveBeenLastCalledWith(
+            expect.arrayContaining([
+              expect.objectContaining({ id: 1, category: 1 }),
+            ]),
+          );
+          expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+          expect(categoryButton(0)).toHaveFocus();
+        });
+
+        it("opens with the search pre-filled when typing on the cell", async () => {
+          const user = setupUser();
+          const manyOptions = [
+            "Alpha",
+            "Beta",
+            "Gamma",
+            "Delta",
+            "Epsilon",
+            "Zeta",
+            "Eta",
+            "Theta",
+            "Iota",
+          ].map((label, value) => ({ value, label }));
+          renderForm({
+            columns: [
+              textColumn("label", {
+                header: "Label",
+                size: 80,
+                isReadOnly: true,
+              }),
+              floatColumn("value", {
+                header: "Value",
+                size: 100,
+                emptyValue: null,
+              }),
+              filterableSelectColumn("category", {
+                header: "Category",
+                options: manyOptions,
+                placeholder: "Select...",
+                minOptionsForSearch: 8,
+              }),
+            ],
+          });
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          await user.keyboard("B");
+
+          expect(screen.getByPlaceholderText("Search…")).toHaveValue("B");
+          const options = screen.getAllByRole("option");
+          expect(options).toHaveLength(1);
+          expect(options[0]).toHaveTextContent("Beta");
+        });
+
+        it("keeps the key that opens the list away from handlers outside the grid", async () => {
+          const user = setupUser();
+          const onKeyDown = vi.fn();
+          window.addEventListener("keydown", onKeyDown);
+          renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          onKeyDown.mockClear();
+          await user.keyboard("{Enter}");
+          window.removeEventListener("keydown", onKeyDown);
+
+          expect(screen.getByRole("listbox")).toBeInTheDocument();
+          expect(onKeyDown).not.toHaveBeenCalled();
+        });
+
+        it("keeps the list closed after the grid was read-only for a while", async () => {
+          const user = setupUser();
+          const { rerender } = renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          await user.keyboard("{Enter}");
+          expect(screen.getByRole("listbox")).toBeInTheDocument();
+          rerender(formGrid({ readOnly: true }));
+          rerender(formGrid());
+
+          expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+        });
+
+        it("closes the list on Escape, then the dialog on a second Escape", async () => {
+          const user = setupUser();
+          renderForm();
+
+          await user.click(headerInput());
+          await user.tab();
+          await user.tab();
+          await user.keyboard("{Enter}");
+          await user.keyboard("{Escape}");
+
+          expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+          expect(categoryButton(0)).toHaveFocus();
+          expect(closeDialog).not.toHaveBeenCalled();
+
+          await user.keyboard("{Escape}");
+
+          expect(closeDialog).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 });

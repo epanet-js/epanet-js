@@ -8,15 +8,11 @@ type UseMouseSelectionOptions = {
     rowIndex?: number;
     extend?: boolean;
   }) => void;
-  canSelectCell?: (col: number, row: number) => boolean;
-  allowDrag?: boolean;
 };
 
 export function useMouseSelection({
   editMode,
   selectCells,
-  canSelectCell,
-  allowDrag = true,
 }: UseMouseSelectionOptions) {
   const [isDragging, setIsDragging] = useState(false);
 
@@ -26,13 +22,12 @@ export function useMouseSelection({
   const handleCellMouseDown = useCallback(
     (col: number, row: number, e: React.MouseEvent) => {
       if (e.button !== 0) return;
-      if (canSelectCell && !canSelectCell(col, row)) return;
       selectCells({ colIndex: col, rowIndex: row, extend: e.shiftKey });
-      if (allowDrag && !e.shiftKey && editMode !== "full") {
+      if (!e.shiftKey && editMode !== "full") {
         startDrag();
       }
     },
-    [selectCells, startDrag, editMode, canSelectCell, allowDrag],
+    [selectCells, startDrag, editMode],
   );
 
   const handleCellMouseEnter = useCallback(

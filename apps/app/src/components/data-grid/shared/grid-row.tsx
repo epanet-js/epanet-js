@@ -5,6 +5,16 @@ import { RowGutterCell } from "./row-gutter-cell";
 import { RowActionsCell } from "./row-actions-cell";
 import { FIXED_COLUMN_SIZE } from "./dimensions";
 
+const isStillAtIndex = <TData extends Record<string, unknown>>(
+  table: Table<TData>,
+  row: Row<TData>,
+) => {
+  const current = table.options.data[row.index];
+  return (
+    current !== undefined && table._getRowId(current, row.index) === row.id
+  );
+};
+
 export type GridRowProps<TData extends Record<string, unknown>> = {
   table: Table<TData>;
   row: Row<TData>;
@@ -83,7 +93,10 @@ export function GridRow<TData extends Record<string, unknown>>({
             onStartEditing={table.startEditing}
             onChange={
               accessorKey
-                ? (value) => onCellChange(row.index, accessorKey, value)
+                ? (value) => {
+                    if (!isStillAtIndex(table, row)) return;
+                    onCellChange(row.index, accessorKey, value);
+                  }
                 : undefined
             }
             variant={variant}

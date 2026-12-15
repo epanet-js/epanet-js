@@ -20,11 +20,12 @@ export function TextCell<TData = unknown>({
   variant,
   value,
   row,
-  editMode,
+  editMode: gridEditMode,
   onChange,
   stopEditing,
   emptyValue,
   readonly,
+  readOnly,
   placeholder,
   validate,
   sanitize,
@@ -48,18 +49,18 @@ export function TextCell<TData = unknown>({
   const format = useCallback((v: string | null) => v ?? "", []);
 
   const {
-    inputRef,
+    editMode,
     editValue,
     setEditValue,
     hasError,
     setHasError,
     committedDisplay,
-    handleBlur,
-    handleKeyDown,
-    handlePaste,
+    inputProps,
+    inputClassName,
   } = useEditableTextInput<string | null>({
     value,
-    editMode,
+    variant,
+    editMode: gridEditMode,
     onChange,
     stopEditing,
     parse,
@@ -88,7 +89,7 @@ export function TextCell<TData = unknown>({
     [validate, row, setEditValue, setHasError, sanitize],
   );
 
-  if (readonly) {
+  if (readonly || (variant === "form" && readOnly)) {
     return (
       <div
         className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)} overflow-hidden`}
@@ -113,19 +114,13 @@ export function TextCell<TData = unknown>({
       )}
     >
       <input
-        ref={inputRef}
+        {...inputProps}
         type="text"
         value={editMode ? editValue : (committedDisplay ?? value ?? "")}
         onChange={handleChange}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        readOnly={!editMode}
         className={clsx(
           "w-full px-2 text-size-base tabular-nums outline-hidden border-none ring-0 focus:outline-hidden focus:ring-0 bg-transparent truncate",
-          // Mousetrap forces availability of global hot keys when not editing
-          // pointer-events-none prevents text selection highlight when not editing
-          !editMode && "mousetrap pointer-events-none",
+          inputClassName,
         )}
       />
     </div>

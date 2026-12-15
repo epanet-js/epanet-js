@@ -14,6 +14,7 @@ import {
   SelectorList,
   SelectorListOption,
   isSelectorEmpty,
+  useSelectorPortalContainer,
 } from "@epanet-js/ui-kit";
 import { CellProps, GridColumn } from "../types";
 import { type ColumnKey, resolveColumnKey } from "./column-key";
@@ -77,8 +78,20 @@ export function FilterableSelectCell({
   onHighlightChange,
 }: CellProps<string | number | boolean | null> &
   FilterableSelectCellProps<string | number | boolean>) {
-  const isOpen = !!editMode;
+  const isForm = variant === "form";
+  const [isFormOpen, setFormOpen] = useState(false);
+  if (readOnly && isFormOpen) setFormOpen(false);
+  const isOpen = isForm ? isFormOpen : !!editMode;
+  const open = useCallback(
+    () => (isForm ? setFormOpen(true) : startEditing()),
+    [isForm, startEditing],
+  );
+  const close = useCallback(
+    () => (isForm ? setFormOpen(false) : stopEditing()),
+    [isForm, stopEditing],
+  );
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const portalContainer = useSelectorPortalContainer();
   const [initialQuery, setInitialQuery] = useState("");
 
   const listOptions: SelectorListOption<string | number | boolean>[] = useMemo(
@@ -132,6 +145,16 @@ export function FilterableSelectCell({
         "Backspace",
         "Tab",
       ];
+      if (
+        isForm &&
+        !isOpen &&
+        ["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        open();
+        return;
+      }
       if (EXCLUDED_KEYS.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
@@ -139,15 +162,15 @@ export function FilterableSelectCell({
         e.preventDefault();
         e.stopPropagation();
         setInitialQuery(e.key);
-        startEditing();
+        open();
       }
     },
-    [startEditing],
+    [isForm, isOpen, open],
   );
 
   const handleCommit = (v: string | number | boolean | null) => {
     onChange(v);
-    stopEditing();
+    close();
   };
 
   const hoverHandlers = onHighlightChange
@@ -182,16 +205,13 @@ export function FilterableSelectCell({
     <div className="w-full h-full" {...hoverHandlers}>
       <Popover.Root
         open={isOpen}
-        onOpenChange={(open) => {
-          if (open) startEditing();
-          else stopEditing();
-        }}
+        onOpenChange={(nextOpen) => (nextOpen ? open() : close())}
       >
         <Popover.Trigger asChild>
           <button
             ref={buttonRef}
             type="button"
-            tabIndex={-1}
+            tabIndex={isForm ? 0 : -1}
             onKeyDown={handleTriggerKeyDown}
             className="w-full h-full pl-2 flex items-center justify-between gap-1 text-size-base text-default bg-transparent border-none outline-hidden text-left min-w-0"
           >
@@ -204,7 +224,7 @@ export function FilterableSelectCell({
           </button>
         </Popover.Trigger>
 
-        <Popover.Portal>
+        <Popover.Portal container={portalContainer ?? undefined}>
           <Popover.Content
             side="bottom"
             align="start"
@@ -222,7 +242,7 @@ export function FilterableSelectCell({
                 selected={value}
                 nullable
                 onCommit={handleCommit}
-                onClose={stopEditing}
+                onClose={close}
                 clearLabel={emptyOptionLabel}
                 actions={actions}
                 allowNew={allowNew}

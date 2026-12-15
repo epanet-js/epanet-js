@@ -47,6 +47,7 @@ export function RowActionsCell({
           rowIndex={dataIndex}
           actions={visibleActions}
           disabled={disabled}
+          tabbable={variant === "form"}
         />
       )}
     </div>

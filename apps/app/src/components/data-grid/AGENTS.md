@@ -59,6 +59,10 @@ There is a **single** row model — the lazy one — for every table at every si
 - The lazy model is a **fork of table-core** (8.17.3) and is load-bearing for *all* tables with no unforked fallback — the lazy-model tests are the safety net, keep them strong.
 - Column auto-sizing measures **materialized (visible) rows only** for every table (`rowsToMeasure` in `column-sizing-feature.ts`) — there is no "measure all rows" path.
 
+### Form grids render every row
+
+The `"form"` variant is not virtualized: every row is mounted so the browser's Tab order reaches all of them. Don't use it for large datasets, and don't virtualize it — rows that aren't in the DOM drop out of the Tab order.
+
 ---
 
 ## Features

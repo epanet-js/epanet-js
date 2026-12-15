@@ -1,14 +1,13 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import type { EditMode } from "../types";
+import { useState } from "react";
+import clsx from "clsx";
+import type { DataGridVariant, EditMode } from "../types";
+import { useTextDraft } from "./use-text-draft";
+import { useEditModeTextInput } from "./use-edit-mode-text-input";
+import { useFocusTextInput } from "./use-focus-text-input";
 
 type UseEditableTextInputOptions<T> = {
   value: T;
+  variant?: DataGridVariant;
   editMode: EditMode;
   onChange: (value: T) => void;
   stopEditing: () => void;
@@ -31,19 +30,10 @@ type UseEditableTextInputOptions<T> = {
 
 const DEFAULT_QUICK_NAV_KEYS = ["ArrowUp", "ArrowDown", "Tab"] as const;
 
-/**
- * Shared edit-mode plumbing for text-input-based cells (text, float, …).
- * Owns: input ref, edit-value state, error state, commit-on-blur tracking,
- * edit-mode transitions, focus/select on entry, selection clear on exit, the
- * committed-display flicker bridge, and the Enter/Escape/quick-nav keymap.
- *
- * Per-cell responsibility (passed in): `parse`, `format`, `formatForEdit`,
- * `quickNavKeys`, and `handleChange` (the cell builds its own change handler
- * since input normalization / async validation differ).
- */
 export function useEditableTextInput<T>({
   value,
-  editMode,
+  variant,
+  editMode: gridEditMode,
   onChange,
   stopEditing,
   parse,
@@ -51,117 +41,49 @@ export function useEditableTextInput<T>({
   formatForEdit,
   quickNavKeys = DEFAULT_QUICK_NAV_KEYS,
 }: UseEditableTextInputOptions<T>) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [editValue, setEditValue] = useState("");
-  const [hasError, setHasError] = useState(false);
-  const shouldCommitOnBlurRef = useRef(false);
-  const [prevEditMode, setPrevEditMode] = useState<EditMode>(false);
+  const editsOnFocus = variant === "form";
+  const [isFocused, setIsFocused] = useState(false);
+  const editMode: EditMode = editsOnFocus ? isFocused && "full" : gridEditMode;
 
-  const initFormatter = formatForEdit ?? format;
+  const draft = useTextDraft({
+    value,
+    editMode,
+    editsOnFocus,
+    onChange,
+    parse,
+    format,
+    formatForEdit,
+  });
 
-  if (editMode && editMode !== prevEditMode) {
-    setPrevEditMode(editMode);
-    setEditValue(initFormatter(value));
-    setHasError(false);
-    shouldCommitOnBlurRef.current = true;
-  }
-  if (!editMode && prevEditMode) {
-    setPrevEditMode(false);
-    setHasError(false);
-  }
-
-  useLayoutEffect(
-    function syncInputFocusAndSelection() {
-      const input = inputRef.current;
-      if (!input) return;
-      if (editMode) {
-        input.focus();
-        input.select();
-      } else {
-        // Collapse any leftover text selection when exiting edit mode.
-        input.setSelectionRange(0, 0);
-      }
-    },
-    [editMode],
-  );
-
-  // Bridges the gap between an in-cell commit and the parent re-rendering
-  // with the new prop value. Without this, the cell flickers back to the
-  // previous value when edit mode exits but `value` hasn't propagated yet
-  // (e.g. async row derivation upstream).
-  const [committedDisplay, setCommittedDisplay] = useState<string | null>(null);
-  const committedValueRef = useRef<T | undefined>(undefined);
-
-  useEffect(
-    function preventOldValueFlickerOnCommit() {
-      if (committedDisplay === null) return;
-      if (value === committedValueRef.current) {
-        setCommittedDisplay(null);
-        return;
-      }
-      // Failsafe: if the change is rejected upstream and `value` never
-      // catches up, clear after a short delay so the cell doesn't get
-      // stuck showing the committed string.
-      const id = setTimeout(() => setCommittedDisplay(null), 100);
-      return () => clearTimeout(id);
-    },
-    [value, committedDisplay],
-  );
-
-  if (editMode && committedDisplay !== null) {
-    setCommittedDisplay(null);
-  }
-
-  const commit = useCallback(() => {
-    const newValue = parse(editValue);
-    if (newValue === undefined) return;
-    committedValueRef.current = newValue;
-    setCommittedDisplay(format(newValue));
-    onChange(newValue);
-  }, [editValue, parse, format, onChange]);
-
-  const handleBlur = useCallback(() => {
-    if (!shouldCommitOnBlurRef.current) return;
-    shouldCommitOnBlurRef.current = false;
-    commit();
-  }, [commit]);
-
-  const handlePaste = useCallback(() => {
-    if (!editMode) return;
-    shouldCommitOnBlurRef.current = false;
-  }, [editMode]);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      // The input keeps focus when the cell isn't in edit mode (it's just
-      // readonly), so onKeyDown still fires. Bail out so keys bubble to the
-      // grid for selection/navigation — otherwise commit() would run with
-      // an empty editValue and wipe the cell.
-      if (!editMode) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        shouldCommitOnBlurRef.current = false;
-        commit();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        shouldCommitOnBlurRef.current = false;
-        stopEditing();
-      } else if (editMode === "quick" && quickNavKeys.includes(e.key)) {
-        commit();
-      }
-    },
-    [editMode, commit, stopEditing, quickNavKeys],
-  );
+  const editModeInput = useEditModeTextInput({
+    draft,
+    editMode,
+    stopEditing,
+    quickNavKeys,
+  });
+  const focusInput = useFocusTextInput({
+    draft,
+    enabled: editsOnFocus,
+    setIsFocused,
+  });
 
   return {
-    inputRef,
-    editValue,
-    setEditValue,
-    hasError,
-    setHasError,
-    committedDisplay,
-    handleBlur,
-    handleKeyDown,
-    handlePaste,
+    editMode,
+    editValue: draft.editValue,
+    setEditValue: draft.setEditValue,
+    hasError: draft.hasError,
+    setHasError: draft.setHasError,
+    committedDisplay: draft.committedDisplay,
+    inputProps: {
+      ...(editsOnFocus ? focusInput : editModeInput),
+      readOnly: !editMode && !editsOnFocus,
+      tabIndex: editsOnFocus ? undefined : -1,
+    },
+    inputClassName: clsx(
+      // Mousetrap forces availability of global hot keys when not editing
+      // pointer-events-none prevents text selection highlight when not editing
+      !editMode && "mousetrap",
+      !editMode && !editsOnFocus && "pointer-events-none",
+    ),
   };
 }

@@ -10,12 +10,14 @@ type ActionsCellProps = {
   rowIndex: number;
   actions: RowAction[];
   disabled?: boolean;
+  tabbable?: boolean;
 };
 
 export function ActionsCell({
   rowIndex,
   actions,
   disabled = false,
+  tabbable = false,
 }: ActionsCellProps) {
   if (actions.every((action) => action.showAsButton)) {
     return (
@@ -27,7 +29,7 @@ export function ActionsCell({
               size="sm"
               className="w-8 h-full max-h-8 shrink-0 justify-center"
               aria-label={action.label}
-              tabIndex={-1}
+              tabIndex={tabbable ? 0 : -1}
               disabled={disabled || (action.disabled?.(rowIndex) ?? false)}
               onClick={() => action.onSelect(rowIndex)}
             >
@@ -55,7 +57,7 @@ export function ActionsCell({
           size="sm"
           className="w-full h-full justify-center"
           aria-label="Actions"
-          tabIndex={-1}
+          tabIndex={tabbable ? 0 : -1}
           disabled={disabled}
         >
           <MoreActionsIcon size="md" />

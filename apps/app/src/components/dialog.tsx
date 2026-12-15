@@ -124,9 +124,12 @@ export const BaseDialog = ({
             size={size}
             height={height}
             onOpenAutoFocus={(e) => e.preventDefault()}
-            onEscapeKeyDown={
-              preventClose ? (e) => e.preventDefault() : undefined
-            }
+            onEscapeKeyDown={(e) => {
+              const target = e.target as HTMLElement | null;
+              if (preventClose || target?.closest?.("[data-escape-reverts]")) {
+                e.preventDefault();
+              }
+            }}
             onPointerDownOutside={(e) => {
               const target = e.detail.originalEvent
                 .target as HTMLElement | null;

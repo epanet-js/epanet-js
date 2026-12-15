@@ -42,7 +42,7 @@ export function FloatCell({
   variant,
   value,
   rowIndex,
-  editMode,
+  editMode: gridEditMode,
   onChange,
   stopEditing,
   emptyValue,
@@ -50,6 +50,7 @@ export function FloatCell({
   commitInvalidValues = false,
   decimals,
   readonly,
+  readOnly,
   placeholder,
   toDisplay,
   fromDisplay,
@@ -87,18 +88,18 @@ export function FloatCell({
   );
 
   const {
-    inputRef,
+    editMode,
     editValue,
     setEditValue,
     hasError,
     setHasError,
     committedDisplay,
-    handleBlur,
-    handleKeyDown,
-    handlePaste,
+    inputProps,
+    inputClassName,
   } = useEditableTextInput<number | null>({
     value,
-    editMode,
+    variant,
+    editMode: gridEditMode,
     onChange,
     stopEditing,
     parse,
@@ -132,7 +133,7 @@ export function FloatCell({
   const displayValue =
     !editMode && committedDisplay !== null ? committedDisplay : baseDisplay;
 
-  if (readonly) {
+  if (readonly || (variant === "form" && readOnly)) {
     return (
       <div
         className={`w-full h-full flex items-center px-2 text-size-base tabular-nums ${readOnlyCellColors(variant)}`}
@@ -154,21 +155,15 @@ export function FloatCell({
       )}
     >
       <input
-        ref={inputRef}
+        {...inputProps}
         type="text"
         inputMode="decimal"
         value={editMode ? editValue : displayValue}
         placeholder={placeholder}
         onChange={handleChange}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        readOnly={!editMode}
         className={clsx(
           "w-full px-2 text-size-base tabular-nums outline-hidden border-none ring-0 focus:outline-hidden focus:ring-0 bg-transparent truncate placeholder:italic placeholder:text-subtle",
-          // Mousetrap forces availability of global hot keys when not editing
-          // pointer-events-none prevents text selection highlight when not editing
-          !editMode && "mousetrap pointer-events-none",
+          inputClassName,
         )}
       />
     </div>

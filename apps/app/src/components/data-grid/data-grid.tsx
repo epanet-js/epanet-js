@@ -5,6 +5,7 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { type ColumnDef, useReactTable } from "@tanstack/react-table";
 import { getLazyCoreRowModel } from "./models/lazy-core-row-model";
@@ -40,7 +41,7 @@ import {
 import type { CellPosition } from "./types";
 import { InlineGrid, GridRef, VirtualGrid, AddRowButton } from "./shared";
 import { defaultPatchRow, type PatchRowFn } from "./utils/patch-row";
-import { resolveDataIndex } from "./utils/data-index";
+import { resolveDataIndex, resolveVisualIndex } from "./utils/data-index";
 import type { DataGridState, ExtraRow } from "./types";
 import {
   captureGridState,
@@ -55,7 +56,7 @@ export type DataGridRef = {
     extend?: boolean;
   }) => void;
   clearSelection: () => void;
-  focusRow: (rowIndex: number) => void;
+  focusRow: (dataIndex: number) => void;
   copySelection: (options?: CopySelectionOptions) => Promise<void>;
   captureState: () => DataGridState;
   selection: GridSelection | null;
@@ -95,6 +96,22 @@ type DataGridProps<TData extends Record<string, unknown>> = {
   footerRows?: ExtraRow[];
   scrollFooter?: React.ReactNode;
 };
+
+const ignoreCellPointer = () => {};
+
+const fieldNavigation = {
+  root: { tabIndex: -1 },
+  cells: {
+    onCellMouseDown: ignoreCellPointer,
+    onCellMouseEnter: ignoreCellPointer,
+    onCellDoubleClick: ignoreCellPointer,
+  },
+};
+
+const firstFieldInRow = (grid: HTMLElement | null, rowIndex: number) =>
+  grid?.querySelector<HTMLElement>(
+    `[role="row"][aria-rowindex="${rowIndex + 2}"] [role="gridcell"][aria-colindex] :is(input, button):not(:disabled)`,
+  ) ?? null;
 
 export const DataGrid = forwardRef(function DataGrid<
   TData extends Record<string, unknown>,
@@ -244,13 +261,13 @@ export const DataGrid = forwardRef(function DataGrid<
   const selection = table.getSelection();
   const editMode = table.getEditMode();
 
+  const isForm = variant === "form";
+
   const selectCells = useCallback(
     (options?: { colIndex?: number; rowIndex?: number; extend?: boolean }) => {
-      const singleCell = variant === "form";
+      if (isForm) return;
       const { colIndex, rowIndex } = options ?? {};
-      if (singleCell && (colIndex === undefined || rowIndex === undefined))
-        return;
-      const extend = singleCell ? false : (options?.extend ?? false);
+      const extend = options?.extend ?? false;
       const result = table.updateSelection({
         col: colIndex,
         row: rowIndex,
@@ -277,7 +294,7 @@ export const DataGrid = forwardRef(function DataGrid<
 
       table.setActiveCell(nextActiveCell);
     },
-    [table, variant],
+    [table, isForm],
   );
 
   const clearSelection = useCallback(() => {
@@ -302,47 +319,56 @@ export const DataGrid = forwardRef(function DataGrid<
     [selection, rowOrder, data.length, onSelectionChange],
   );
 
-  const canSelectEditableCell = useCallback(
-    (col: number, row: number) =>
-      !table
-        .getVisibleLeafColumns()
-        [col]?.isReadOnly(resolveDataIndex(table, row)),
-    [table],
-  );
-
   const { handleCellMouseDown, handleCellMouseEnter } = useMouseSelection({
     editMode,
     selectCells,
-    allowDrag: variant !== "form",
-    canSelectCell: variant === "form" ? canSelectEditableCell : undefined,
   });
 
   const blurGrid = useCallback(() => {
     gridRef.current?.blur();
   }, []);
 
-  const focusRow = useCallback(
+  const focusVisualRow = useCallback(
     (rowIndex: number) => {
+      if (isForm) {
+        firstFieldInRow(gridRef.current, rowIndex)?.focus();
+        return;
+      }
       const leafColumns = table.getVisibleLeafColumns();
       if (leafColumns.length === 0) return;
+      gridRef.current?.focus();
       const dataIndex = resolveDataIndex(table, rowIndex);
       const firstEditableCol = leafColumns.findIndex(
         (col) => !col.isReadOnly(dataIndex),
       );
-      gridRef.current?.focus();
-      if (firstEditableCol === -1 && variant === "form") return;
       const colIndex = firstEditableCol !== -1 ? firstEditableCol : 0;
       selectCells({ colIndex, rowIndex });
     },
-    [table, selectCells, variant],
+    [table, selectCells, isForm],
+  );
+
+  const focusRow = useCallback(
+    (dataIndex: number) => focusVisualRow(resolveVisualIndex(table, dataIndex)),
+    [table, focusVisualRow],
+  );
+
+  const [addedFormRow, setAddedFormRow] = useState<number | null>(null);
+  useEffect(
+    function focusAddedFormRowOnceRendered() {
+      if (addedFormRow === null) return;
+      setAddedFormRow(null);
+      focusRow(addedFormRow);
+    },
+    [addedFormRow, focusRow],
   );
 
   const handleAddRow = useCallback(() => {
     const currentData = dataRef.current;
     const newRow = createRow();
     void onChange([...currentData, newRow]);
-    focusRow(currentData.length);
-  }, [createRow, onChange, focusRow]);
+    if (isForm) setAddedFormRow(currentData.length);
+    else focusRow(currentData.length);
+  }, [createRow, onChange, focusRow, isForm]);
 
   const handleEditingKeyDown = useGridEditing({
     table,
@@ -474,9 +500,9 @@ export const DataGrid = forwardRef(function DataGrid<
       // click so it never lands. Let the pointer handlers do the selecting;
       // only keyboard Tab-in falls through to focusRow.
       if (focusFromPointerRef.current) return;
-      focusRow(0);
+      focusVisualRow(0);
     },
-    [activeCell, data.length, focusRow],
+    [activeCell, data.length, focusVisualRow],
   );
 
   const handleCopy = useCallback(
@@ -528,12 +554,28 @@ export const DataGrid = forwardRef(function DataGrid<
 
   const isScrolling = variant !== "inline";
 
+  const cellNavigation = {
+    root: {
+      tabIndex: 0,
+      "aria-multiselectable": true,
+      onKeyDown: handleKeyDown,
+      onMouseDown: handleGridMouseDown,
+      onFocus: handleFocus,
+      onCopy: handleCopy,
+      onPaste: handlePaste,
+    },
+    cells: {
+      onCellMouseDown: handleCellMouseDown,
+      onCellMouseEnter: handleCellMouseEnter,
+      onCellDoubleClick: handleCellDoubleClick,
+    },
+  };
+  const navigation = isForm ? fieldNavigation : cellNavigation;
+
   const rowsProps = {
     table,
     columns,
-    onCellMouseDown: handleCellMouseDown,
-    onCellMouseEnter: handleCellMouseEnter,
-    onCellDoubleClick: handleCellDoubleClick,
+    ...navigation.cells,
     onCellContextMenu: cellContextActions
       ? (col: number, row: number) => handleCellContextMenu(col, row)
       : undefined,
@@ -577,13 +619,7 @@ export const DataGrid = forwardRef(function DataGrid<
           role="grid"
           aria-rowcount={data.length}
           aria-colcount={columns.length}
-          aria-multiselectable={true}
-          tabIndex={0}
-          onKeyDown={handleKeyDown}
-          onMouseDown={handleGridMouseDown}
-          onFocus={handleFocus}
-          onCopy={handleCopy}
-          onPaste={handlePaste}
+          {...navigation.root}
           className={
             isScrolling
               ? "relative flex flex-col flex-1 min-h-0 outline-hidden"
