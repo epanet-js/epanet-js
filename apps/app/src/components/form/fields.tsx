@@ -126,6 +126,7 @@ export const InlineField = ({
   hasChanged = false,
   baseDisplayValue,
   baseLabel,
+  tooltipContent,
   labelAction,
   children,
 }: {
@@ -136,6 +137,7 @@ export const InlineField = ({
   hasChanged?: boolean;
   baseDisplayValue?: React.ReactNode;
   baseLabel?: string;
+  tooltipContent?: React.ReactNode;
   labelAction?: React.ReactNode;
   children: React.ReactNode;
 }) => {
@@ -173,6 +175,7 @@ export const InlineField = ({
       hasChanged={hasChanged}
       baseDisplayValue={baseDisplayValue}
       baseLabel={baseLabel}
+      tooltipContent={tooltipContent}
     >
       <div
         className={clsx("flex", spacingClass, {

@@ -23,8 +23,9 @@ import {
 } from "src/__helpers__/branches";
 import FeatureEditor from "../feature-editor";
 import {
-  useResolvedDemandComparison,
-  useDemandsReference,
+  differsFromAny,
+  useAverageDemandComparison,
+  useDemandsReferences,
 } from "./demands-editor";
 
 vi.mock("src/hooks/use-permissions", async () => {
@@ -58,12 +59,14 @@ const differsFrom = (mainDemands: Demand[]): PropertyComparison<Demand[]> => ({
   baseValue: mainDemands,
 });
 
-describe("useDemandsReference", () => {
+describe("useDemandsReferences", () => {
   beforeEach(() => {
     stubFeatureOn("FLAG_DEMAND_SCALING");
   });
 
-  it("refers to all of Main's rows with Main's adjustment when they differ", () => {
+  it("refers to the scenario's Base rows and to Main's adjusted rows", () => {
+    const demands = [{ baseDemand: 12 }];
+    const scenarioModel = aModel(demands);
     const mainModel = aModel([
       { baseDemand: 10, patternId: RESIDENTIAL },
       { baseDemand: 4 },
@@ -77,21 +80,34 @@ describe("useDemandsReference", () => {
         model: mainModel,
         demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
       },
-      scenario: { model: aModel([{ baseDemand: 12 }]) },
+      scenario: {
+        model: scenarioModel,
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
     });
 
-    const reference = renderReference(store, {
-      demands: [{ baseDemand: 12 }],
+    const references = renderReferences(store, {
+      demands,
       demandAdjustment: MIN_NIGHT,
       mainComparison: differsFrom(resolvedMainDemands),
     });
 
-    expect(reference).toEqual({
-      branchName: "Main",
-      adjustmentLabel: "Min night",
-      demands: resolvedMainDemands,
-      patterns: mainModel.patterns,
-    });
+    expect(references).toEqual([
+      {
+        branchName: SCENARIO_NAME,
+        adjustmentLabel: "Base",
+        demands,
+        patterns: scenarioModel.patterns,
+        hasChanged: true,
+      },
+      {
+        branchName: "Main",
+        adjustmentLabel: "Min night",
+        demands: resolvedMainDemands,
+        patterns: mainModel.patterns,
+        hasChanged: true,
+      },
+    ]);
   });
 
   it("names Base when Main has no adjustment active", () => {
@@ -101,13 +117,18 @@ describe("useDemandsReference", () => {
       scenario: { model: aModel([{ baseDemand: 12 }]) },
     });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands: [{ baseDemand: 12 }],
       mainComparison: differsFrom(mainDemands),
     });
 
-    expect(reference?.adjustmentLabel).toEqual("Base");
-    expect(reference?.demands).toEqual(mainDemands);
+    expect(references).toEqual([
+      expect.objectContaining({
+        branchName: "Main",
+        adjustmentLabel: "Base",
+        demands: mainDemands,
+      }),
+    ]);
   });
 
   it("leaves the adjustment out when demand scaling is off", () => {
@@ -121,66 +142,71 @@ describe("useDemandsReference", () => {
       scenario: { model: aModel([{ baseDemand: 12 }]) },
     });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands: [{ baseDemand: 12 }],
       mainComparison: differsFrom(mainDemands),
     });
 
-    expect(reference?.branchName).toEqual("Main");
-    expect(reference?.adjustmentLabel).toBeUndefined();
-    expect(reference?.demands).toEqual(mainDemands);
+    expect(references).toEqual([
+      expect.objectContaining({
+        branchName: "Main",
+        adjustmentLabel: undefined,
+        demands: mainDemands,
+      }),
+    ]);
   });
 
-  it("refers to the scenario's own Base rows when only the adjustment changes them", () => {
-    const demands = [
-      { baseDemand: 10, patternId: RESIDENTIAL },
-      { baseDemand: 4 },
-    ];
-    const scenarioModel = aModel(demands);
+  it("keeps Main's rows when only the adjustment changes the scenario's demands", () => {
+    const demands = [{ baseDemand: 10 }];
     const store = setBranchesState({
       main: {
         model: aModel(demands),
         demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
       },
       scenario: {
-        model: scenarioModel,
+        model: aModel(demands),
         demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
       },
     });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands,
       demandAdjustment: MIN_NIGHT,
-      mainComparison: { hasChanged: false, baseValue: demands },
+      mainComparison: { hasChanged: false, baseValue: [{ baseDemand: 5 }] },
     });
 
-    expect(reference).toEqual({
-      branchName: SCENARIO_NAME,
-      adjustmentLabel: "Base",
-      demands,
-      patterns: scenarioModel.patterns,
-    });
+    expect(
+      references.map(({ branchName, hasChanged }) => [branchName, hasChanged]),
+    ).toEqual([
+      [SCENARIO_NAME, true],
+      ["Main", false],
+    ]);
   });
 
-  it("names Main as the branch outside a scenario", () => {
+  it("only refers to the Base rows outside a scenario", () => {
     const demands = [{ baseDemand: 10 }];
     const store = setBranchesState({ main: { model: aModel(demands) } });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands,
       demandAdjustment: MIN_NIGHT,
       mainComparison: unchanged,
     });
 
-    expect(reference?.branchName).toEqual("Main");
-    expect(reference?.adjustmentLabel).toEqual("Base");
+    expect(references).toEqual([
+      expect.objectContaining({
+        branchName: "Main",
+        adjustmentLabel: "Base",
+        hasChanged: true,
+      }),
+    ]);
   });
 
-  it("has no reference when the adjustment leaves every row at ×1", () => {
+  it("does not differ from Base when the adjustment leaves every row at ×1", () => {
     const demands = [{ baseDemand: 10, patternId: RESIDENTIAL }];
     const store = setBranchesState({ main: { model: aModel(demands) } });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands,
       demandAdjustment: {
         ...MIN_NIGHT,
@@ -189,56 +215,102 @@ describe("useDemandsReference", () => {
       mainComparison: unchanged,
     });
 
-    expect(reference).toBeUndefined();
+    expect(differsFromAny(references)).toBe(false);
   });
 
-  it("has no reference when only zero demands are scaled", () => {
+  it("does not differ from Base when only zero demands are scaled", () => {
     const demands = [{ baseDemand: 0 }];
     const store = setBranchesState({ main: { model: aModel(demands) } });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands,
       demandAdjustment: MIN_NIGHT,
       mainComparison: unchanged,
     });
 
-    expect(reference).toBeUndefined();
+    expect(differsFromAny(references)).toBe(false);
   });
 
-  it("has no reference without a difference or an adjustment", () => {
+  it("has no references on Main without an adjustment", () => {
     const demands = [{ baseDemand: 10 }];
     const store = setBranchesState({ main: { model: aModel(demands) } });
 
-    const reference = renderReference(store, {
+    const references = renderReferences(store, {
       demands,
       mainComparison: unchanged,
     });
 
-    expect(reference).toBeUndefined();
+    expect(references).toEqual([]);
   });
 });
 
-describe("useResolvedDemandComparison", () => {
-  it("keeps the comparison with Main when it differs", () => {
-    const resolvedComparison = renderResolvedComparison();
-
-    expect(resolvedComparison(averageChanged, 10, 5)).toBe(averageChanged);
+describe("useAverageDemandComparison", () => {
+  beforeEach(() => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
   });
 
-  it("compares with Base when the adjustment changes the value", () => {
-    const resolvedComparison = renderResolvedComparison();
+  const aScenarioOnMinNight = () =>
+    setBranchesState({
+      main: {
+        model: aModel([{ baseDemand: 10 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+      scenario: {
+        model: aModel([{ baseDemand: 10 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+    });
 
-    expect(resolvedComparison(unchanged, 10, 5)).toEqual({
+  it("lists the scenario's Base value and Main's adjusted value when both differ", () => {
+    const compare = renderAverageComparison(aScenarioOnMinNight());
+
+    expect(compare({ hasChanged: true, baseValue: 5 }, 10, 6, true)).toEqual({
       hasChanged: true,
-      baseValue: 10,
-      baseLabel: "Base",
+      references: [
+        { label: `${SCENARIO_NAME} · Base`, value: 10 },
+        { label: "Main · Min night", value: 5 },
+      ],
     });
   });
 
-  it("does not differ when the adjustment leaves the value alone", () => {
-    const resolvedComparison = renderResolvedComparison();
+  it("leaves out Main's value when it does not differ", () => {
+    const compare = renderAverageComparison(aScenarioOnMinNight());
 
-    expect(resolvedComparison(unchanged, 10, 10)).toEqual(unchanged);
+    expect(
+      compare({ hasChanged: false, baseValue: 5 }, 10, 5, true).references,
+    ).toEqual([{ label: `${SCENARIO_NAME} · Base`, value: 10 }]);
+  });
+
+  it("leaves out the Base value when the adjustment does not change it", () => {
+    const compare = renderAverageComparison(aScenarioOnMinNight());
+
+    expect(compare(averageChanged, 5, 5, true).references).toEqual([
+      { label: "Main · Min night", value: 10 },
+    ]);
+  });
+
+  it("differs when only Main's value differs", () => {
+    const compare = renderAverageComparison(aScenarioOnMinNight());
+
+    expect(compare(averageChanged, 5, 5, true).hasChanged).toBe(true);
+  });
+
+  it("does not differ when neither Base nor Main differ", () => {
+    const compare = renderAverageComparison(aScenarioOnMinNight());
+
+    expect(
+      compare({ hasChanged: false, baseValue: 5 }, 5, 5, true).hasChanged,
+    ).toBe(false);
+  });
+
+  it("names Main alone when demand scaling is off", () => {
+    stubFeatureOff("FLAG_DEMAND_SCALING");
+    const compare = renderAverageComparison(aScenarioOnMinNight());
+
+    expect(compare(averageChanged, 12, 12, false)).toEqual({
+      hasChanged: true,
+      references: [{ label: "Main", value: 10 }],
+    });
   });
 });
 
@@ -266,10 +338,14 @@ describe("demand categories tooltip", () => {
 
     const tooltip = await hoverDemandCategories();
 
-    expect(tooltip).toHaveTextContent("Main · Demands: Base");
-    expect(tooltipRows(tooltip)).toEqual([
-      ["10", "RESIDENTIAL"],
-      ["4", "Constant"],
+    expect(blocksOf(tooltip)).toEqual([
+      {
+        title: "Main · Demands: Base",
+        rows: [
+          ["10", "RESIDENTIAL"],
+          ["4", "Constant"],
+        ],
+      },
     ]);
   });
 
@@ -284,8 +360,102 @@ describe("demand categories tooltip", () => {
 
     const tooltip = await hoverDemandCategories();
 
-    expect(tooltip).toHaveTextContent("Main · Demands: Base");
-    expect(tooltipRows(tooltip)).toEqual([["10", "INDUSTRIAL"]]);
+    expect(blocksOf(tooltip)).toEqual([
+      { title: "Main · Demands: Base", rows: [["10", "INDUSTRIAL"]] },
+    ]);
+  });
+
+  it("lists the scenario's Base rows and Main's adjusted rows", async () => {
+    const store = setBranchesState({
+      main: {
+        model: aModel([{ baseDemand: 10 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+      scenario: {
+        model: aModel([{ baseDemand: 12 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+    });
+    renderPanel(store);
+
+    const tooltip = await hoverDemandCategories();
+
+    expect(blocksOf(tooltip)).toEqual([
+      { title: `${SCENARIO_NAME} · Demands: Base`, rows: [["12", "Constant"]] },
+      { title: "Main · Demands: Min night", rows: [["5", "Constant"]] },
+    ]);
+  });
+
+  it("leaves out the Base rows when the adjustment does not change them", async () => {
+    const residentialOnly: DemandAdjustment = {
+      id: "residential",
+      version: "residential-v1",
+      label: "Residential",
+      byPattern: { [RESIDENTIAL]: { factor: 2 } },
+    };
+    const store = setBranchesState({
+      main: { model: aModel([{ baseDemand: 10 }]) },
+      scenario: {
+        model: aModel([{ baseDemand: 12 }]),
+        demandAdjustments: activeDemandAdjustment(residentialOnly),
+      },
+    });
+    renderPanel(store);
+
+    const tooltip = await hoverDemandCategories();
+
+    expect(blocksOf(tooltip)).toEqual([
+      { title: "Main · Demands: Base", rows: [["10", "Constant"]] },
+    ]);
+  });
+
+  it("highlights the demands section when only the adjustment changes them", () => {
+    const store = setBranchesState({
+      main: {
+        model: aModel([{ baseDemand: 10 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+    });
+    renderPanel(store);
+
+    expect(isHighlighted(demandsSectionTitle())).toBe(true);
+  });
+
+  it("does not highlight the demands section when nothing differs", () => {
+    const store = setBranchesState({
+      main: { model: aModel([{ baseDemand: 10 }]) },
+      scenario: { model: aModel([{ baseDemand: 10 }]) },
+    });
+    renderPanel(store);
+
+    expect(isHighlighted(demandsSectionTitle())).toBe(false);
+  });
+});
+
+describe("average demand tooltip", () => {
+  beforeEach(() => {
+    stubFeatureOn("FLAG_DEMAND_SCALING");
+  });
+
+  it("shows the scenario's Base value and Main's adjusted value", async () => {
+    const store = setBranchesState({
+      main: {
+        model: aModel([{ baseDemand: 10 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+      scenario: {
+        model: aModel([{ baseDemand: 12 }]),
+        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
+      },
+    });
+    renderPanel(store);
+
+    const user = userEvent.setup();
+    await user.hover(screen.getByLabelText(/label: Direct demand/));
+    const tooltip = await screen.findByRole("tooltip");
+
+    expect(tooltip).toHaveTextContent(`${SCENARIO_NAME} · Base: 12`);
+    expect(tooltip).toHaveTextContent("Main · Min night: 5");
   });
 });
 
@@ -297,7 +467,7 @@ const aModel = (demands: Demand[]): HydraulicModel =>
     .aJunctionDemand(J1, demands)
     .build();
 
-const renderReference = (
+const renderReferences = (
   store: Store,
   {
     demands,
@@ -312,7 +482,7 @@ const renderReference = (
   const patterns = store.get(stagingModelDerivedAtom).patterns;
   return renderHook(
     () =>
-      useDemandsReference({
+      useDemandsReferences({
         demands,
         patterns,
         demandAdjustment,
@@ -326,8 +496,12 @@ const renderReference = (
   ).result.current;
 };
 
-const renderResolvedComparison = () =>
-  renderHook(() => useResolvedDemandComparison()).result.current;
+const renderAverageComparison = (store: Store) =>
+  renderHook(() => useAverageDemandComparison(), {
+    wrapper: ({ children }) => (
+      <JotaiProvider store={store}>{children}</JotaiProvider>
+    ),
+  }).result.current;
 
 const renderPanel = (store: Store) => {
   store.set(selectionAtom, USelection.fromAssetIds([J1]));
@@ -350,7 +524,18 @@ const hoverDemandCategories = async () => {
   return screen.findByRole("tooltip");
 };
 
-const tooltipRows = (tooltip: HTMLElement): string[][] =>
-  Array.from(tooltip.querySelectorAll(".contents")).map((row) =>
-    Array.from(row.children).map((cell) => cell.textContent ?? ""),
+const blocksOf = (tooltip: HTMLElement) =>
+  Array.from(tooltip.firstElementChild?.children ?? []).map((block) => ({
+    title: block.firstElementChild?.textContent ?? "",
+    rows: Array.from(block.querySelectorAll(".contents")).map((row) =>
+      Array.from(row.children).map((cell) => cell.textContent ?? ""),
+    ),
+  }));
+
+const demandsSectionTitle = () =>
+  screen.getByRole("button", { name: /^Demands/ });
+
+const isHighlighted = (element: HTMLElement) =>
+  Array.from(element.closest(".relative")?.children ?? []).some((child) =>
+    child.classList.contains("bg-accent"),
   );

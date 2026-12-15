@@ -10,7 +10,10 @@ import { Button } from "src/components/elements";
 import { Patterns, PatternId } from "src/hydraulic-model";
 import { useTranslate } from "src/hooks/use-translate";
 import { DeleteIcon, AddIcon } from "src/icons";
-import { PropertyComparison } from "src/hooks/use-asset-comparison";
+import type {
+  ComparisonReference,
+  PropertyComparison,
+} from "src/hooks/use-asset-comparison";
 import {
   calculateAverageDemand,
   type Demand,
@@ -40,7 +43,7 @@ type Props = {
   demands: Demand[];
   patterns: Patterns;
   onDemandsChange: (newDemands: Demand[]) => void;
-  reference?: DemandsReference;
+  references?: DemandsReference[];
   readOnly?: boolean;
 };
 
@@ -49,6 +52,7 @@ export type DemandsReference = {
   adjustmentLabel?: string;
   demands: Demand[];
   patterns: Patterns;
+  hasChanged: boolean;
 };
 
 const patternLabel = (
@@ -65,7 +69,30 @@ const resolvesDifferently = (demands: Demand[], adjustment: DemandAdjustment) =>
       demandAdjustmentFactor(adjustment, demand.patternId) !== 1,
   );
 
-export const useDemandsReference = ({
+const useReferenceNames = () => {
+  const translate = useTranslate();
+  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
+  const mainDemandAdjustment = useMainActiveDemandAdjustment();
+  const worktree = useAtomValue(worktreeAtom);
+  const baseLabel = translate("demandAdjustments.base");
+  const mainLabel = translate("scenarios.main");
+  return {
+    baseLabel,
+    mainLabel,
+    currentBranchName:
+      worktree.activeBranchId === worktree.mainId
+        ? mainLabel
+        : (worktree.branches.get(worktree.activeBranchId)?.name ?? mainLabel),
+    mainAdjustmentLabel: isDemandScalingOn
+      ? (mainDemandAdjustment?.label ?? baseLabel)
+      : undefined,
+  };
+};
+
+export const differsFromAny = (references: { hasChanged: boolean }[]) =>
+  references.some((reference) => reference.hasChanged);
+
+export const useDemandsReferences = ({
   demands,
   patterns,
   demandAdjustment,
@@ -75,42 +102,77 @@ export const useDemandsReference = ({
   patterns: Patterns;
   demandAdjustment?: DemandAdjustment;
   mainComparison: PropertyComparison<Demand[]>;
-}): DemandsReference | undefined => {
-  const translate = useTranslate();
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
-  const mainDemandAdjustment = useMainActiveDemandAdjustment();
+}): DemandsReference[] => {
+  const names = useReferenceNames();
   const mainPatterns = useAtomValue(baseModelDerivedAtom).patterns;
-  const worktree = useAtomValue(worktreeAtom);
-  const baseLabel = translate("demandAdjustments.base");
-  const mainLabel = translate("scenarios.main");
-
-  if (mainComparison.hasChanged && mainComparison.baseValue) {
-    return {
-      branchName: mainLabel,
-      adjustmentLabel: isDemandScalingOn
-        ? (mainDemandAdjustment?.label ?? baseLabel)
-        : undefined,
-      demands: mainComparison.baseValue,
-      patterns: mainPatterns,
-    };
-  }
-
-  if (demandAdjustment && resolvesDifferently(demands, demandAdjustment)) {
-    return {
-      branchName:
-        worktree.activeBranchId === worktree.mainId
-          ? mainLabel
-          : (worktree.branches.get(worktree.activeBranchId)?.name ?? mainLabel),
-      adjustmentLabel: baseLabel,
+  const references: DemandsReference[] = [];
+  if (demandAdjustment) {
+    references.push({
+      branchName: names.currentBranchName,
+      adjustmentLabel: names.baseLabel,
       demands,
       patterns,
-    };
+      hasChanged: resolvesDifferently(demands, demandAdjustment),
+    });
   }
-
-  return undefined;
+  if (mainComparison.baseValue) {
+    references.push({
+      branchName: names.mainLabel,
+      adjustmentLabel: names.mainAdjustmentLabel,
+      demands: mainComparison.baseValue,
+      patterns: mainPatterns,
+      hasChanged: mainComparison.hasChanged,
+    });
+  }
+  return references;
 };
 
-const DemandsReferenceTooltip = ({
+export const useAverageDemandComparison = () => {
+  const names = useReferenceNames();
+  return (
+    mainComparison: PropertyComparison<number>,
+    baseValue: number,
+    resolvedValue: number,
+    isAdjusted: boolean,
+  ): PropertyComparison<number> => {
+    const references: ComparisonReference<number>[] = [];
+    const differsFromBase = isAdjusted && baseValue !== resolvedValue;
+    if (differsFromBase) {
+      references.push({
+        label: `${names.currentBranchName} · ${names.baseLabel}`,
+        value: baseValue,
+      });
+    }
+    if (mainComparison.hasChanged && mainComparison.baseValue !== undefined) {
+      references.push({
+        label: names.mainAdjustmentLabel
+          ? `${names.mainLabel} · ${names.mainAdjustmentLabel}`
+          : names.mainLabel,
+        value: mainComparison.baseValue,
+      });
+    }
+    return {
+      hasChanged: mainComparison.hasChanged || differsFromBase,
+      references,
+    };
+  };
+};
+
+const DemandsReferencesTooltip = ({
+  references,
+}: {
+  references: DemandsReference[];
+}) => (
+  <div className="flex flex-col gap-3">
+    {references
+      .filter((reference) => reference.hasChanged)
+      .map((reference, index) => (
+        <DemandsReferenceBlock key={index} reference={reference} />
+      ))}
+  </div>
+);
+
+const DemandsReferenceBlock = ({
   reference,
 }: {
   reference: DemandsReference;
@@ -180,7 +242,7 @@ export const DemandCategoriesEditor = ({
   demands,
   patterns,
   onDemandsChange,
-  reference,
+  references = [],
   readOnly = false,
 }: Props) => {
   const translate = useTranslate();
@@ -401,10 +463,8 @@ export const DemandCategoriesEditor = ({
 
   return (
     <BlockComparisonField
-      hasChanged={reference !== undefined}
-      tooltipContent={
-        reference && <DemandsReferenceTooltip reference={reference} />
-      }
+      hasChanged={differsFromAny(references)}
+      tooltipContent={<DemandsReferencesTooltip references={references} />}
     >
       <div ref={containerRef} className="flex flex-col gap-2">
         <label
@@ -421,32 +481,16 @@ export const DemandCategoriesEditor = ({
   );
 };
 
-export const useResolvedDemandComparison = () => {
-  const translate = useTranslate();
-  return (
-    comparison: PropertyComparison<number>,
-    baseValue: number,
-    resolvedValue: number,
-  ): PropertyComparison<number> =>
-    comparison.hasChanged || baseValue === resolvedValue
-      ? comparison
-      : {
-          hasChanged: true,
-          baseValue,
-          baseLabel: translate("demandAdjustments.base"),
-        };
-};
-
 export const ResolvedDemandCategories = ({
   demands,
   patterns,
   adjustment,
-  reference,
+  references,
 }: {
   demands: Demand[];
   patterns: Patterns;
   adjustment: DemandAdjustment;
-  reference?: DemandsReference;
+  references: DemandsReference[];
 }) => {
   const translate = useTranslate();
   if (demands.length === 0) return null;
@@ -455,10 +499,8 @@ export const ResolvedDemandCategories = ({
 
   return (
     <BlockComparisonField
-      hasChanged={reference !== undefined}
-      tooltipContent={
-        reference && <DemandsReferenceTooltip reference={reference} />
-      }
+      hasChanged={differsFromAny(references)}
+      tooltipContent={<DemandsReferencesTooltip references={references} />}
     >
       <div className="flex flex-col gap-2">
         <span className="text-size-base text-subtle w-full shrink-0">
@@ -519,28 +561,20 @@ export const ResolvedDemandCategories = ({
   );
 };
 
-export const DemandsEditor = ({
+export const useDemandsComparison = ({
   demands,
   patterns,
-  units,
-  name,
-  onChange,
-  demandComparator,
-  readOnly,
   demandAdjustment,
+  demandComparator,
   demandsComparator,
 }: {
   demands: Demand[];
   patterns: Patterns;
-  units: UnitsSpec;
-  name: string;
-  onChange: (demands: Demand[]) => void;
-  demandComparator: (demands: number) => PropertyComparison<number>;
-  readOnly: boolean;
   demandAdjustment?: DemandAdjustment;
+  demandComparator: (demand: number) => PropertyComparison<number>;
   demandsComparator: (demands: Demand[]) => PropertyComparison<Demand[]>;
 }) => {
-  const resolvedComparison = useResolvedDemandComparison();
+  const averageComparison = useAverageDemandComparison();
   const baseAverageDemand = useMemo(
     () => calculateAverageDemand(demands, patterns),
     [demands, patterns],
@@ -556,46 +590,70 @@ export const DemandsEditor = ({
         : baseAverageDemand,
     [demandAdjustment, resolvedDemands, patterns, baseAverageDemand],
   );
-
-  const demandComparison = resolvedComparison(
-    demandComparator(averageDemand),
-    baseAverageDemand,
-    averageDemand,
-  );
-  const reference = useDemandsReference({
+  const references = useDemandsReferences({
     demands,
     patterns,
     demandAdjustment,
     mainComparison: demandsComparator(resolvedDemands),
   });
-
-  return (
-    <BlockComparisonField
-      hasChanged={demandComparison.hasChanged || reference !== undefined}
-    >
-      {demandAdjustment ? (
-        <ResolvedDemandCategories
-          demands={demands}
-          patterns={patterns}
-          adjustment={demandAdjustment}
-          reference={reference}
-        />
-      ) : (
-        <DemandCategoriesEditor
-          demands={demands}
-          patterns={patterns}
-          onDemandsChange={onChange}
-          reference={reference}
-          readOnly={readOnly}
-        />
-      )}
-      <QuantityRow
-        name={name}
-        value={averageDemand}
-        unit={units.directDemand}
-        comparison={demandComparison}
-        readOnly={true}
-      />
-    </BlockComparisonField>
+  const demandComparison = averageComparison(
+    demandComparator(averageDemand),
+    baseAverageDemand,
+    averageDemand,
+    demandAdjustment !== undefined,
   );
+  return {
+    averageDemand,
+    references,
+    demandComparison,
+    hasChanged: differsFromAny(references) || demandComparison.hasChanged,
+  };
 };
+
+export type DemandsComparison = ReturnType<typeof useDemandsComparison>;
+
+export const DemandsEditor = ({
+  demands,
+  patterns,
+  units,
+  name,
+  onChange,
+  readOnly,
+  demandAdjustment,
+  comparison,
+}: {
+  demands: Demand[];
+  patterns: Patterns;
+  units: UnitsSpec;
+  name: string;
+  onChange: (demands: Demand[]) => void;
+  readOnly: boolean;
+  demandAdjustment?: DemandAdjustment;
+  comparison: DemandsComparison;
+}) => (
+  <BlockComparisonField hasChanged={comparison.hasChanged}>
+    {demandAdjustment ? (
+      <ResolvedDemandCategories
+        demands={demands}
+        patterns={patterns}
+        adjustment={demandAdjustment}
+        references={comparison.references}
+      />
+    ) : (
+      <DemandCategoriesEditor
+        demands={demands}
+        patterns={patterns}
+        onDemandsChange={onChange}
+        references={comparison.references}
+        readOnly={readOnly}
+      />
+    )}
+    <QuantityRow
+      name={name}
+      value={comparison.averageDemand}
+      unit={units.directDemand}
+      comparison={comparison.demandComparison}
+      readOnly={true}
+    />
+  </BlockComparisonField>
+);

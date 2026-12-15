@@ -23,8 +23,9 @@ import { TextRow, QuantityRow } from "./asset-panel/ui-components";
 import {
   DemandCategoriesEditor,
   ResolvedDemandCategories,
-  useResolvedDemandComparison,
-  useDemandsReference,
+  differsFromAny,
+  useAverageDemandComparison,
+  useDemandsReferences,
 } from "./asset-panel/demands-editor";
 import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { CustomerPointCustomAttributesSection } from "./customer-point-custom-attributes-section";
@@ -100,7 +101,7 @@ export function CustomerPointPanel() {
     useCustomerPointComparison(customerPoint?.id);
 
   const demandAdjustment = useActiveDemandAdjustment();
-  const resolvedComparison = useResolvedDemandComparison();
+  const averageDemandComparison = useAverageDemandComparison();
   const baseAverageDemand = useMemo(
     () => calculateAverageDemand(storedDemands, hydraulicModel.patterns),
     [storedDemands, hydraulicModel.patterns],
@@ -128,18 +129,18 @@ export function CustomerPointPanel() {
   );
 
   const demandComparisonRaw = getDemandComparison(averageDemand);
-  const demandComparison: PropertyComparison<number> =
-    demandComparisonRaw.hasChanged && demandComparisonRaw.baseValue != null
-      ? {
-          hasChanged: true,
-          baseValue: convertTo(
+  const demandComparison: PropertyComparison<number> = {
+    hasChanged: demandComparisonRaw.hasChanged,
+    baseValue:
+      demandComparisonRaw.baseValue === undefined
+        ? undefined
+        : convertTo(
             { value: demandComparisonRaw.baseValue, unit: flowUnit },
             perDayUnit,
           ),
-        }
-      : { hasChanged: demandComparisonRaw.hasChanged };
+  };
   const demandsComparison = getDemandsComparison(resolvedDemands);
-  const demandsReference = useDemandsReference({
+  const demandsReferences = useDemandsReferences({
     demands: demandsInPerDay,
     patterns: hydraulicModel.patterns,
     demandAdjustment,
@@ -154,10 +155,11 @@ export function CustomerPointPanel() {
       })),
     },
   });
-  const resolvedDemandComparison = resolvedComparison(
+  const resolvedDemandComparison = averageDemandComparison(
     demandComparison,
     convertTo({ value: baseAverageDemand, unit: flowUnit }, perDayUnit),
     averageDemandInPerDay,
+    demandAdjustment !== undefined,
   );
 
   const handleDemandsChange = useCallback(
@@ -314,7 +316,8 @@ export function CustomerPointPanel() {
           title={<DemandsSectionTitle demandAdjustment={demandAdjustment} />}
           section="demands"
           hasChanged={
-            demandComparison.hasChanged || demandsComparison.hasChanged
+            differsFromAny(demandsReferences) ||
+            resolvedDemandComparison.hasChanged
           }
         >
           {demandAdjustment ? (
@@ -322,14 +325,14 @@ export function CustomerPointPanel() {
               demands={demandsInPerDay}
               patterns={hydraulicModel.patterns}
               adjustment={demandAdjustment}
-              reference={demandsReference}
+              references={demandsReferences}
             />
           ) : (
             <DemandCategoriesEditor
               demands={demandsInPerDay}
               patterns={hydraulicModel.patterns}
               onDemandsChange={handleDemandsChange}
-              reference={demandsReference}
+              references={demandsReferences}
             />
           )}
           <QuantityRow

@@ -127,7 +127,11 @@ import type {
   PumpSimulation,
   ValveSimulation,
 } from "@epanet-js/simulation";
-import { DemandsEditor, useResolvedDemandComparison } from "./demands-editor";
+import {
+  DemandsEditor,
+  useAverageDemandComparison,
+  useDemandsComparison,
+} from "./demands-editor";
 import { PumpControlsEditor } from "./pump-controls-editor";
 import {
   ValveControlsEditor,
@@ -493,7 +497,7 @@ const JunctionEditor = ({
   const simHead = junctionSimulation?.head ?? null;
   const simDemand = junctionSimulation?.demand ?? null;
   const demandAdjustment = useActiveDemandAdjustment();
-  const resolvedComparison = useResolvedDemandComparison();
+  const averageDemandComparison = useAverageDemandComparison();
   const simLeakage = junctionSimulation
     ? (junctionSimulation.leakage ?? 0)
     : null;
@@ -547,17 +551,27 @@ const JunctionEditor = ({
     (property) =>
       getComparison(property, junction.getProperty(property)).hasChanged,
   );
-  const resolvedDirectDemands = resolveDemands(
-    getJunctionDemands(hydraulicModel.demands, junction.id),
+  const directDemands = useMemo(
+    () => getJunctionDemands(hydraulicModel.demands, junction.id),
+    [hydraulicModel.demands, junction.id],
+  );
+  const directDemandsComparison = useDemandsComparison({
+    demands: directDemands,
+    patterns: hydraulicModel.patterns,
     demandAdjustment,
+    demandComparator: getDirectDemandComparison,
+    demandsComparator: getDirectDemandsComparison,
+  });
+  const customerDemandComparison = averageDemandComparison(
+    getCustomerDemandComparison(totalDemand),
+    baseTotalDemand,
+    totalDemand,
+    demandAdjustment !== undefined,
   );
   const hasDemandChanges =
-    getDirectDemandsComparison(resolvedDirectDemands).hasChanged ||
-    getDirectDemandComparison(
-      calculateAverageDemand(resolvedDirectDemands, hydraulicModel.patterns),
-    ).hasChanged ||
+    directDemandsComparison.hasChanged ||
     getCustomerCountComparison(customerCount).hasChanged ||
-    getCustomerDemandComparison(totalDemand).hasChanged;
+    customerDemandComparison.hasChanged;
 
   return (
     <AssetEditorContent
@@ -626,15 +640,14 @@ const JunctionEditor = ({
         hasChanged={hasDemandChanges}
       >
         <DemandsEditor
-          demands={getJunctionDemands(hydraulicModel.demands, junction.id)}
+          demands={directDemands}
           patterns={hydraulicModel.patterns}
           units={units}
           name="directDemand"
           onChange={onDemandsChange}
-          demandComparator={getDirectDemandComparison}
           readOnly={readonly}
           demandAdjustment={demandAdjustment}
-          demandsComparator={getDirectDemandsComparison}
+          comparison={directDemandsComparison}
         />
         {(customerCount > 0 ||
           getCustomerCountComparison(customerCount).hasChanged) && (
@@ -643,11 +656,7 @@ const JunctionEditor = ({
               name="customerDemand"
               value={totalDemand}
               unit={units.baseDemand}
-              comparison={resolvedComparison(
-                getCustomerDemandComparison(totalDemand),
-                baseTotalDemand,
-                totalDemand,
-              )}
+              comparison={customerDemandComparison}
               readOnly={true}
             />
             {!!customerDemandPattern && (
@@ -832,7 +841,7 @@ const PipeEditor = ({
   );
 
   const demandAdjustment = useActiveDemandAdjustment();
-  const resolvedComparison = useResolvedDemandComparison();
+  const averageDemandComparison = useAverageDemandComparison();
   const customerPoints = useMemo(() => {
     const connectedCustomerPoints =
       hydraulicModel.customerPointsLookup.getCustomerPoints(pipe.id);
@@ -911,9 +920,15 @@ const PipeEditor = ({
     modelAttributeProperties.some(
       (p) => getComparison(p, pipe.getProperty(p)).hasChanged,
     );
+  const customerDemandComparison = averageDemandComparison(
+    getCustomerDemandComparison(totalDemand),
+    baseTotalDemand,
+    totalDemand,
+    demandAdjustment !== undefined,
+  );
   const hasDemandChanges =
     getCustomerCountComparison(customerCount).hasChanged ||
-    getCustomerDemandComparison(totalDemand).hasChanged;
+    customerDemandComparison.hasChanged;
   const leakageUnits = getLeakageUnits(units);
   const leakAreaComparison = getComparison("leakArea", pipe.leakArea);
   const leakExpansionComparison = getComparison(
@@ -1075,11 +1090,7 @@ const PipeEditor = ({
             name="customerDemand"
             value={totalDemand}
             unit={units.baseDemand}
-            comparison={resolvedComparison(
-              getCustomerDemandComparison(totalDemand),
-              baseTotalDemand,
-              totalDemand,
-            )}
+            comparison={customerDemandComparison}
             readOnly={true}
           />
           {!!customerDemandPattern && (

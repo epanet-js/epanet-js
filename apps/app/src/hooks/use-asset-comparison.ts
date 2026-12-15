@@ -24,10 +24,15 @@ import {
   resolveDemands,
 } from "@epanet-js/hydraulic-model";
 
+export type ComparisonReference<T = unknown> = {
+  label: string;
+  value: T;
+};
+
 export type PropertyComparison<T = unknown> = {
   hasChanged: boolean;
   baseValue?: T;
-  baseLabel?: string;
+  references?: ComparisonReference<T>[];
 };
 
 export type PumpCurveComparison = PropertyComparison<

@@ -326,6 +326,18 @@ export const QuantityRow = <
         : translate("none")
     : undefined;
 
+  const referencesContent =
+    comparison?.hasChanged && comparison.references ? (
+      <div className="flex flex-col">
+        {comparison.references.map((reference, index) => (
+          <span key={index}>
+            {reference.label}:{" "}
+            {formatValue(reference.value as number, name as QuantityProperty)}
+          </span>
+        ))}
+      </div>
+    ) : undefined;
+
   const handleChange = (newValue: number, isEmpty: boolean) => {
     lastChange.current = Date.now();
     if (isEmpty) {
@@ -342,7 +354,7 @@ export const QuantityRow = <
       labelSize="md"
       hasChanged={comparison?.hasChanged}
       baseDisplayValue={baseDisplayValue}
-      baseLabel={comparison?.baseLabel}
+      tooltipContent={referencesContent}
       paywall={paywall}
     >
       {readOnly ? (
