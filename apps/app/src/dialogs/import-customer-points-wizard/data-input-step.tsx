@@ -202,7 +202,7 @@ export const DataInputStep: React.FC<{
           </h2>
           <div
             style={{ height: 216 }}
-            className="relative overflow-hidden rounded-base shadow-lg cursor-pointer"
+            className="relative overflow-hidden rounded-base cursor-pointer"
             onClick={() =>
               window.open(
                 customerPointsImportVideoUrl,
