@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { useId, useMemo, useRef } from "react";
+import { useId, useRef } from "react";
 import { useAtomValue } from "jotai";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { Selector, Tooltip } from "@epanet-js/ui-kit";
@@ -12,23 +11,11 @@ import { Button } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { ChevronLeftIcon, CloseIcon, InfoIcon, PencilIcon } from "src/icons";
-import type {
-  ScriptParameter,
-  ScriptParameterValue,
-  ScriptTargets,
-} from "src/lib/scripting";
-import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
+import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
+import type { ScriptParameter, ScriptParameterValue } from "src/lib/scripting";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
-import { selectionAtom } from "src/state/selection";
-import {
-  describeOneOf,
-  describeSingle,
-  describeTargets,
-  describeTypes,
-  matchingTargets,
-  targetsIn,
-} from "./parameter-assets";
+import { AssetInput, AssetsInput } from "./assets-input";
+import { describeOneOf, describeTypes } from "./parameter-assets";
 import { LibraryInput } from "./library-input";
 import { isLibraryParameter, type LibraryParameter } from "./library-items";
 import { AssistantFooter } from "./script-assistant";
@@ -47,7 +34,7 @@ const PROBLEMS: Record<ParameterProblem, string> = {
 export const focusFirstProblem = (container: HTMLElement | null) =>
   container
     ?.querySelector<HTMLElement>(
-      "[data-parameter-problem] :is(input, [role=group], [role=combobox])",
+      "[data-parameter-problem] :is(input, [role=combobox])",
     )
     ?.focus();
 
@@ -203,7 +190,7 @@ const ParameterInput = ({
             describedBy={problem ? problemId : undefined}
             isPicking={isPicking}
             onTogglePick={() => onTogglePick(parameter.key, parameter.types)}
-            onClear={() => onChange(null)}
+            onChange={onChange}
           />
         ) : (
           <AssetsInput
@@ -216,8 +203,8 @@ const ParameterInput = ({
         {problem && (
           <span id={problemId} className="text-size-small text-subtle">
             {parameter.type === "asset"
-              ? `Required. Press Pick on map, then click ${describeOneOf(parameter.types)}.`
-              : `Required. Select ${describeTypes(parameter.types)} on the map, then press Use selection.`}
+              ? `Required. Choose "Pick from the map", then click ${describeOneOf(parameter.types)}.`
+              : `Required. Select ${describeTypes(parameter.types)} on the map, then choose "Use selection".`}
           </span>
         )}
       </VerticalField>
@@ -334,147 +321,6 @@ const OptionsInput = ({
     styleOptions={{ variant: describedBy ? "warning" : "default" }}
   />
 );
-
-const AssetsInput = ({
-  parameter,
-  value,
-  describedBy,
-  onChange,
-}: {
-  parameter: AssetsParameter;
-  value: ScriptTargets | null;
-  describedBy: string | undefined;
-  onChange: (value: ScriptTargets | null) => void;
-}) => {
-  const model = useAtomValue(stagingModelDerivedAtom);
-  const selection = useAtomValue(selectionAtom);
-  const { label, types } = parameter;
-  const selected = useMemo(
-    () => matchingTargets(targetsIn(selection), types, model),
-    [selection, types, model],
-  );
-  const summary = useMemo(
-    () => value && describeTargets(value, model),
-    [value, model],
-  );
-
-  return (
-    <AssetsBox
-      parameter={parameter}
-      summary={summary}
-      describedBy={describedBy}
-      onClear={() => onChange(null)}
-    >
-      <Button
-        variant="quiet"
-        className="shrink-0"
-        aria-label={`Use selection for ${label}`}
-        title={
-          selected
-            ? `Use ${describeTargets(selected, model)}`
-            : `Select ${describeTypes(types)} on the map first`
-        }
-        disabled={!selected}
-        onClick={() => onChange(selected)}
-      >
-        Use selection
-      </Button>
-    </AssetsBox>
-  );
-};
-
-const AssetInput = ({
-  parameter,
-  value,
-  describedBy,
-  isPicking,
-  onTogglePick,
-  onClear,
-}: {
-  parameter: AssetsParameter;
-  value: ScriptTargets | null;
-  describedBy: string | undefined;
-  isPicking: boolean;
-  onTogglePick: () => void;
-  onClear: () => void;
-}) => {
-  const model = useAtomValue(stagingModelDerivedAtom);
-  const { label, types } = parameter;
-
-  return (
-    <AssetsBox
-      parameter={parameter}
-      summary={value && describeSingle(value, model)}
-      prompt={isPicking ? `Click ${describeOneOf(types)}` : undefined}
-      describedBy={describedBy}
-      onClear={onClear}
-    >
-      <Button
-        variant="quiet"
-        className="shrink-0"
-        aria-label={
-          isPicking ? `Cancel picking ${label}` : `Pick ${label} on map`
-        }
-        onClick={onTogglePick}
-      >
-        {isPicking ? "Cancel" : "Pick on map"}
-      </Button>
-    </AssetsBox>
-  );
-};
-
-const AssetsBox = ({
-  parameter: { label, optional },
-  summary,
-  prompt,
-  describedBy,
-  onClear,
-  children,
-}: {
-  parameter: AssetsParameter;
-  summary: string | null;
-  prompt?: string;
-  describedBy: string | undefined;
-  onClear: () => void;
-  children: React.ReactNode;
-}) => {
-  const shown = prompt ? null : summary;
-
-  return (
-    <div
-      role="group"
-      tabIndex={-1}
-      aria-label={`Value for: ${label}`}
-      aria-describedby={describedBy}
-      className={clsx(
-        "flex items-center gap-1 h-[38px] pl-2 pr-1 border rounded-base bg-base text-size-base focus-visible:outline-none focus-visible:ring-1",
-        describedBy
-          ? "border-warning focus-visible:ring-warning"
-          : "border-strong focus-visible:ring-accent",
-      )}
-    >
-      <span
-        title={shown ?? undefined}
-        className={clsx("flex-auto min-w-0 truncate", {
-          "italic text-subtle": !shown,
-        })}
-      >
-        {prompt ?? summary ?? (optional ? "Optional" : "None")}
-      </span>
-      {shown && (
-        <Button
-          variant="quiet"
-          aria-label={`Clear ${label}`}
-          title="Clear"
-          onClick={onClear}
-        >
-          <CloseIcon />
-        </Button>
-      )}
-      {children}
-    </div>
-  );
-};
 
 const isRequiredWithoutDefault = (parameter: ValueParameter) =>
   parameter.type !== "boolean" &&

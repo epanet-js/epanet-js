@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { TooltipProvider } from "@epanet-js/ui-kit";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { presets, type UnitsSpec } from "@epanet-js/project-settings";
@@ -1759,11 +1759,11 @@ describe("ScriptsPanel", () => {
       };
 
       const field = () =>
-        screen.getByRole("group", { name: "Value for: Pipes to close" });
-      const useSelectionButton = () =>
-        screen.getByRole("button", {
-          name: "Use selection for Pipes to close",
-        });
+        screen.getByRole("combobox", { name: "Value for: Pipes to close" });
+      const choose = async (user: UserEvent, name: string) => {
+        await user.click(field());
+        await user.click(screen.getByRole("button", { name }));
+      };
 
       const expectRunWith = (pipes: unknown) =>
         expect(startScriptRun).toHaveBeenCalledWith(
@@ -1788,7 +1788,7 @@ describe("ScriptsPanel", () => {
         select([IDS.P2]);
         expect(field()).toHaveTextContent("2 pipes");
 
-        await user.click(useSelectionButton());
+        await choose(user, "Use selection (1 pipe)");
         expect(field()).toHaveTextContent("1 pipe");
         await user.click(runButton());
 
@@ -1800,29 +1800,33 @@ describe("ScriptsPanel", () => {
           startsFromSelection: false,
         });
 
-        expect(field()).toHaveTextContent("None");
+        expect(field()).toHaveTextContent("Select...");
         await user.click(runButton());
 
         expect(startScriptRun).not.toHaveBeenCalled();
         expect(field()).toHaveFocus();
         expect(field()).toHaveAccessibleDescription(
-          "Required. Select pipes on the map, then press Use selection.",
+          'Required. Select pipes on the map, then choose "Use selection".',
         );
       });
 
       it("cannot use a selection with nothing it accepts", async () => {
-        await openWithSelection([IDS.J1]);
+        const { user } = await openWithSelection([IDS.J1]);
 
-        expect(field()).toHaveTextContent("None");
-        expect(useSelectionButton()).toBeDisabled();
+        expect(field()).toHaveTextContent("Select...");
+        await choose(user, "Use selection (no pipes selected)");
+        expect(
+          screen.getByRole("button", {
+            name: "Use selection (no pipes selected)",
+          }),
+        ).toHaveAttribute("aria-disabled", "true");
+        expect(field()).toHaveTextContent("Select...");
       });
 
       it("hands the run null for an optional one that is cleared", async () => {
         const { user } = await openWithSelection([IDS.P1], { optional: true });
 
-        await user.click(
-          screen.getByRole("button", { name: "Clear Pipes to close" }),
-        );
+        await choose(user, "None");
         expect(field()).toHaveTextContent("Optional");
         await user.click(runButton());
 
@@ -1861,7 +1865,7 @@ describe("ScriptsPanel", () => {
             }),
           );
         });
-        expect(field()).toHaveTextContent("None");
+        expect(field()).toHaveTextContent("Select...");
         await user.click(runButton());
         expect(startScriptRun).not.toHaveBeenCalled();
       });
@@ -1869,8 +1873,6 @@ describe("ScriptsPanel", () => {
       describe("picking a single one", () => {
         const openSingle = (selectedIds: number[]) =>
           openWithSelection(selectedIds, { type: "asset" });
-        const pickButton = () =>
-          screen.getByRole("button", { name: "Pick Pipes to close on map" });
         const pickOnMap = (store: Store, id: number) =>
           act(() => {
             const pick = store.get(scriptAssetPickAtom)!;
@@ -1892,20 +1894,20 @@ describe("ScriptsPanel", () => {
         it("starts empty when several fit", async () => {
           const { user } = await openSingle([IDS.P1, IDS.P2]);
 
-          expect(field()).toHaveTextContent("None");
+          expect(field()).toHaveTextContent("Select...");
           await user.click(runButton());
 
           expect(startScriptRun).not.toHaveBeenCalled();
           expect(field()).toHaveFocus();
           expect(field()).toHaveAccessibleDescription(
-            "Required. Press Pick on map, then click a pipe.",
+            'Required. Choose "Pick from the map", then click a pipe.',
           );
         });
 
         it("takes the asset picked on the map", async () => {
           const { user, store } = await openSingle([]);
 
-          await user.click(pickButton());
+          await choose(user, "Pick from the map");
           expect(store.get(modeAtom).mode).toEqual(Mode.PICK_ASSET);
           expect(store.get(scriptAssetPickAtom)).toMatchObject({
             types: ["pipe"],
@@ -1922,12 +1924,8 @@ describe("ScriptsPanel", () => {
         it("keeps what it had when picking is cancelled", async () => {
           const { user, store } = await openSingle([IDS.P1]);
 
-          await user.click(pickButton());
-          await user.click(
-            screen.getByRole("button", {
-              name: "Cancel picking Pipes to close",
-            }),
-          );
+          await choose(user, "Pick from the map");
+          await choose(user, "Cancel picking");
 
           expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
           expect(field()).toHaveTextContent("P1 (pipe)");
@@ -1936,7 +1934,7 @@ describe("ScriptsPanel", () => {
         it("stops picking when the script is closed", async () => {
           const { user, store } = await openSingle([]);
 
-          await user.click(pickButton());
+          await choose(user, "Pick from the map");
           await user.click(screen.getByRole("button", { name: /back/i }));
 
           expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
