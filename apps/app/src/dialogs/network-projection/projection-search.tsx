@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { MapPin, Sparkles } from "lucide-react";
+import { Globe, MapPin } from "lucide-react";
 import { captureError } from "src/infra/error-tracking";
 import {
   SearchableSelector,
@@ -111,7 +111,7 @@ export const ProjectionSearch = ({
     }
     return (
       <div className="flex items-start gap-2">
-        <Sparkles className="w-4 h-4 text-subtle shrink-0 mt-0.5" />
+        <Globe className="w-4 h-4 text-subtle shrink-0 mt-0.5" />
         <div>
           <span className="block">{option.data.projection.name}</span>
           <span className="block text-size-small text-subtle">
