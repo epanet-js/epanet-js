@@ -48,6 +48,7 @@ export type ScriptParameters = {
   reset: () => void;
   pickingKey: string | null;
   togglePick: (key: string, types: ScriptTargetType[]) => void;
+  stopPicking: () => void;
 };
 
 const NO_PARAMETERS: ScriptParametersReading = { status: "none" };
@@ -109,10 +110,14 @@ export const useScriptParameters = (
     [declaration, pickingKey, setEphemeralState, setMode, setPick],
   );
 
+  const stopPicking = useCallback(() => {
+    if (pickingKey !== null) setMode({ mode: Mode.NONE });
+  }, [pickingKey, setMode]);
+
   const reset = useCallback(() => {
     setStored(null);
-    if (pickingKey !== null) setMode({ mode: Mode.NONE });
-  }, [pickingKey, setStored, setMode]);
+    stopPicking();
+  }, [setStored, stopPicking]);
 
   const fields = useMemo(() => {
     const parameters = reading.status === "valid" ? reading.parameters : [];
@@ -150,6 +155,7 @@ export const useScriptParameters = (
     reset,
     pickingKey,
     togglePick,
+    stopPicking,
   };
 };
 

@@ -2662,6 +2662,25 @@ describe("ScriptsPanel", () => {
         expect(screen.getByText("My scripts")).toBeVisible();
       });
 
+      it("deletes the script from the parameters view, below the reset", async () => {
+        const user = userEvent.setup();
+        const store = aStoreWithScripts();
+        renderPanel(store);
+        await user.click(screen.getByRole("button", { name: "Renew" }));
+
+        await user.click(screen.getByRole("button", { name: "More actions" }));
+        expect(
+          screen.getAllByRole("menuitem").map((item) => item.textContent),
+        ).toEqual(["Reset to defaults", "Delete"]);
+        await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+        await user.click(screen.getByRole("button", { name: "Delete script" }));
+
+        expect(
+          store.get(userScriptsAtom).map((script) => script.name),
+        ).not.toContain("Renew");
+        expect(screen.getByText("My scripts")).toBeVisible();
+      });
+
       it("opens the editor directly from the row's edit action", async () => {
         const user = userEvent.setup();
         renderPanel(aStoreWithScripts());

@@ -1,9 +1,8 @@
-import * as DD from "@radix-ui/react-dropdown-menu";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import clsx from "clsx";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button, DDContent, StyledItem } from "src/components/elements";
+import { Button } from "src/components/elements";
 import { EditableTextField } from "src/components/form/editable-text-field";
 import { CollapsibleSection } from "src/components/form/fields";
 import { HeightResizer } from "src/components/resizer";
@@ -40,7 +39,6 @@ import {
   ChevronLeftIcon,
   DeleteIcon,
   DocsIcon,
-  MoreActionsIcon,
   PaywallLockIcon,
   PencilIcon,
   PlayIcon,
@@ -65,6 +63,7 @@ import {
   type ScriptPanelView,
 } from "src/state/scripts";
 import { CodeEditor } from "./code-editor";
+import { ScriptMenu } from "./script-menu";
 import { exampleNameKey } from "./example-names";
 import {
   AssistantComposer,
@@ -84,7 +83,6 @@ import {
 } from "./use-script-parameters";
 import {
   focusFirstProblem,
-  ResetParametersItem,
   ScriptParametersForm,
   ScriptParametersView,
 } from "./script-parameters";
@@ -664,7 +662,6 @@ const ScriptEditor = ({
   const scripts = useAtomValue(userScriptsAtom);
   const { save: saveScript } = useScriptsTransaction();
   const userTracking = useUserTracking();
-  const setDialog = useSetAtom(dialogAtom);
   const translate = useTranslate();
   const { isLocked: isEditLocked, openPaywall: openEditPaywall } =
     useFeatureLock("editScripts");
@@ -880,43 +877,7 @@ const ScriptEditor = ({
               <PlayIcon />
             </Button>
           )}
-          {(draft.scriptId !== null || parameters.fields.length > 0) && (
-            <DD.Root modal={false}>
-              <DD.Trigger asChild>
-                <Button
-                  variant="quiet"
-                  aria-label={translate("moreActions")}
-                  className="h-8"
-                >
-                  <MoreActionsIcon />
-                </Button>
-              </DD.Trigger>
-              <DD.Portal>
-                <DDContent align="end" side="bottom" className="z-50">
-                  {parameters.fields.length > 0 && (
-                    <ResetParametersItem parameters={parameters} />
-                  )}
-                  {draft.scriptId !== null && (
-                    <StyledItem
-                      variant="destructive"
-                      onSelect={() => {
-                        if (isEditLocked) return openEditPaywall();
-                        if (draft.scriptId === null) return;
-                        setDialog({
-                          type: "deleteScriptConfirmation",
-                          scriptId: draft.scriptId,
-                          scriptName: draft.name,
-                        });
-                      }}
-                    >
-                      <DeleteIcon size="sm" />
-                      {translate("delete")}
-                    </StyledItem>
-                  )}
-                </DDContent>
-              </DD.Portal>
-            </DD.Root>
-          )}
+          <ScriptMenu draft={draft} parameters={parameters} />
         </div>
       </div>
       {confirmingDiscard && (
