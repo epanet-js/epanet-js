@@ -31,6 +31,7 @@
   Avoid raw `gray-*` / `dark:gray-*` utilities; the tokens handle light/dark
   automatically.
 - Maintain existing spacing and layout patterns
+- Inset content with padding on its container, not negative margins
 - Respect existing responsive design patterns
 
 ### Accessibility
