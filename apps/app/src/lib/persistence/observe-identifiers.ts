@@ -3,10 +3,14 @@ import {
   type DemandAdjustment,
   LabelManager,
   type LabelType,
+  type AssetId,
   type ModelFactories,
+  type PatternId,
 } from "@epanet-js/hydraulic-model";
 import type { ChangeSet, EntityKind } from "@epanet-js/change-set";
 import type { IdPool } from "@epanet-js/id-generator";
+import type { SelectionSet } from "src/lib/collections";
+import { USelection } from "src/selection";
 
 type Identifiers = { pool: IdPool; labelType: LabelType | null };
 
@@ -54,14 +58,54 @@ export const observeIdentifiers = (
   }
 };
 
-export const observeDemandAdjustmentPatterns = (
+type SettingsReferences = {
+  energyGlobalPatternId: PatternId | null;
+  qualityTraceNodeId: AssetId | null;
+};
+
+const NO_SETTINGS_REFERENCES: SettingsReferences = {
+  energyGlobalPatternId: null,
+  qualityTraceNodeId: null,
+};
+
+export type References = {
+  selectionSets?: readonly SelectionSet[];
+  simulationSettings?: SettingsReferences;
+  demandAdjustments?: readonly DemandAdjustment[];
+};
+
+export const observeReferencedIds = (
   factories: ModelFactories,
-  adjustments: DemandAdjustment[] | undefined,
+  {
+    selectionSets = [],
+    simulationSettings = NO_SETTINGS_REFERENCES,
+    demandAdjustments = [],
+  }: References,
 ): void => {
-  const patterns = factories.idPools.forPool("pattern");
-  for (const adjustment of adjustments ?? []) {
-    for (const key of Object.keys(adjustment.byPattern ?? {})) {
-      if (key !== CONSTANT_PATTERN) patterns.observe(Number(key));
-    }
+  const { idPools } = factories;
+  const observeAll = (pool: IdPool, ids: Iterable<number>) => {
+    const target = idPools.forPool(pool);
+    for (const id of ids) target.observe(id);
+  };
+
+  for (const { selection } of selectionSets) {
+    observeAll("asset", USelection.getAssetIds(selection));
+    observeAll("customerPoint", USelection.getCustomerPointIds(selection));
+    observeAll("zone", USelection.getZoneIds(selection));
+  }
+  const { energyGlobalPatternId, qualityTraceNodeId } = simulationSettings;
+  if (energyGlobalPatternId !== null) {
+    idPools.forPool("pattern").observe(energyGlobalPatternId);
+  }
+  if (qualityTraceNodeId !== null) {
+    idPools.forPool("asset").observe(qualityTraceNodeId);
+  }
+  for (const adjustment of demandAdjustments) {
+    observeAll(
+      "pattern",
+      Object.keys(adjustment.byPattern ?? {})
+        .filter((key) => key !== CONSTANT_PATTERN)
+        .map(Number),
+    );
   }
 };

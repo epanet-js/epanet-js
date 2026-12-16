@@ -50,7 +50,11 @@ export const useFixOrphanAsset = () => {
       if (!kind || !asset) return;
 
       if (kind !== "isolatedLink") {
-        const data = { assetIds: [assetId], shouldUpdateCustomerPoints: true };
+        const data = {
+          assetIds: [assetId],
+          shouldUpdateCustomerPoints: true,
+          shouldRemoveRawControls: true,
+        };
         transact(() => deleteAssets(hydraulicModel, data));
       } else {
         transact(() =>

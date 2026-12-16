@@ -319,6 +319,73 @@ describe("fetch-project id pools", () => {
     expect(factories.idPools.newId("pattern")).toBe(DELETED_PATTERN + 1);
   });
 
+  it("does not reuse the ids a selection set still names", async () => {
+    const DELETED = { ASSET: IDS.J1 + 10, CUSTOMER_POINT: 5, ZONE: 7 };
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with().aJunction(IDS.J1).build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+      selectionSets: [
+        {
+          id: "set-1",
+          label: "NORTH",
+          selection: USelection.fromIds(
+            [DELETED.ASSET],
+            [DELETED.CUSTOMER_POINT],
+            [DELETED.ZONE],
+          ),
+          groupId: null,
+        },
+      ],
+    });
+
+    const { factories } = await fetchProject();
+
+    expect(factories.idPools.newId("asset")).toBe(DELETED.ASSET + 1);
+    expect(factories.idPools.newId("customerPoint")).toBe(
+      DELETED.CUSTOMER_POINT + 1,
+    );
+    expect(factories.idPools.newId("zone")).toBe(DELETED.ZONE + 1);
+  });
+
+  it("does not reuse the id of a deleted global energy price pattern", async () => {
+    const DELETED_PATTERN = IDS.PAT1 + 5;
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aDemandPattern(IDS.PAT1, "PAT1", [1])
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: {
+        ...defaultSimulationSettings,
+        energyGlobalPatternId: DELETED_PATTERN,
+      },
+    });
+
+    const { factories } = await fetchProject();
+
+    expect(factories.idPools.newId("pattern")).toBe(DELETED_PATTERN + 1);
+  });
+
+  it("does not reuse the id of a deleted water quality trace node", async () => {
+    const DELETED_NODE = IDS.J1 + 10;
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with().aJunction(IDS.J1).build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: {
+        ...defaultSimulationSettings,
+        qualityTraceNodeId: DELETED_NODE,
+      },
+    });
+
+    const { factories } = await fetchProject();
+
+    expect(factories.idPools.newId("asset")).toBe(DELETED_NODE + 1);
+  });
+
   it("continues the curve pool from the curves table, not the asset maximum", async () => {
     await importProject({
       newDb: true,

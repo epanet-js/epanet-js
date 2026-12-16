@@ -44,7 +44,7 @@ import {
   type DemandAdjustments,
   withActiveDemandAdjustment,
 } from "@epanet-js/hydraulic-model";
-import { observeDemandAdjustmentPatterns } from "src/lib/persistence/observe-identifiers";
+import { observeReferencedIds } from "src/lib/persistence/observe-identifiers";
 
 export type Project = {
   projectSettings: ProjectSettings;
@@ -190,7 +190,6 @@ export const fetchProject = async (
 
         const factories = buildFactories(idMaxima);
         const storedAdjustments = buildDemandAdjustments(demandAdjustmentsData);
-        observeDemandAdjustmentPatterns(factories, storedAdjustments);
         const { idGenerator } = factories;
 
         const { assets, assetIndex, topology } = buildAssetsData(
@@ -221,6 +220,11 @@ export const fetchProject = async (
           simulationSettingsData,
           defaultSimulationSettings,
         );
+        observeReferencedIds(factories, {
+          selectionSets,
+          simulationSettings,
+          demandAdjustments: storedAdjustments,
+        });
         const junctionDemands = buildJunctionDemandsData(junctionDemandsRaw);
 
         const hydraulicModel = initializeHydraulicModel({

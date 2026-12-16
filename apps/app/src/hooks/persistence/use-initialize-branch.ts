@@ -9,7 +9,7 @@ import {
 } from "@epanet-js/hydraulic-model";
 import type { ChangeSet } from "@epanet-js/change-set";
 import {
-  observeDemandAdjustmentPatterns,
+  observeReferencedIds,
   observeIdentifiers,
 } from "src/lib/persistence/observe-identifiers";
 import { copyModel } from "src/hydraulic-model";
@@ -106,25 +106,27 @@ export const buildUnloadedBranchStates = async (
       stored,
       mainState.demandAdjustments,
     );
-    if (stored.demandAdjustments !== null) {
-      observeDemandAdjustmentPatterns(
-        factories,
-        demandAdjustments?.adjustments,
-      );
-    }
+    const branchSimulationSettings =
+      simulationSettings !== null
+        ? buildSimulationSettingsData(
+            simulationSettings,
+            defaultSimulationSettings,
+          )
+        : mainState.simulationSettings;
+    observeReferencedIds(factories, {
+      simulationSettings: branchSimulationSettings,
+      demandAdjustments:
+        stored.demandAdjustments !== null
+          ? demandAdjustments?.adjustments
+          : undefined,
+    });
 
     branchStates.set(branchId, {
       version,
       sessionHistory: new SessionHistory(version),
       simulation: mainState.simulation,
       simulationSourceId: mainState.simulationSourceId,
-      simulationSettings:
-        simulationSettings !== null
-          ? buildSimulationSettingsData(
-              simulationSettings,
-              defaultSimulationSettings,
-            )
-          : mainState.simulationSettings,
+      simulationSettings: branchSimulationSettings,
       demandAdjustments,
     });
   }

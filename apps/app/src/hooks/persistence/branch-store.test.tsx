@@ -813,6 +813,52 @@ describe("branch store", () => {
     ).toBeGreaterThan(scenarioMaxId);
   });
 
+  it("keeps the pattern id pool above the patterns a scenario's demand adjustment rules name", async () => {
+    const MISSING_PATTERN = 50;
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    switchToScenario(store);
+    setDemandAdjustments(store, {
+      adjustments: [
+        { ...MAX_DAY, byPattern: { [MISSING_PATTERN]: { factor: 2 } } },
+      ],
+      activeId: MAX_DAY.id,
+    });
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(store.get(modelFactoriesAtom).idPools.newId("pattern")).toBe(
+      MISSING_PATTERN + 1,
+    );
+  });
+
+  it("keeps the pattern id pool above a scenario's energy price pattern", async () => {
+    const MISSING_PATTERN = 60;
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    switchToScenario(store);
+    const { result } = renderHook(
+      () => useSimulationSettingsTransaction(),
+      withStore(store),
+    );
+    act(() => {
+      result.current.transact({
+        ...store.get(simulationSettingsDerivedAtom),
+        energyGlobalPatternId: MISSING_PATTERN,
+      });
+    });
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(store.get(modelFactoriesAtom).idPools.newId("pattern")).toBe(
+      MISSING_PATTERN + 1,
+    );
+  });
+
   it("keeps a scenario's zones out of main", async () => {
     const { store: branchStore } = aRecordingStore();
     registerBranchStore(branchStore);
