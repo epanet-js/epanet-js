@@ -7,6 +7,7 @@ import { Checkbox } from "src/components/form/Checkbox";
 import { EditableTextField } from "src/components/form/editable-text-field";
 import { VerticalField } from "src/components/form/fields";
 import { NumericField } from "src/components/form/numeric-field";
+import { PaywallOverlay, useFeatureLock } from "src/components/form/paywall";
 import { Button } from "src/components/elements";
 import { InlineError } from "src/components/inline-error";
 import { useTranslate } from "src/hooks/use-translate";
@@ -51,12 +52,16 @@ export const ScriptParametersView = ({
   const translate = useTranslate();
   const runScript = useRunScript();
   const isRunning = useAtomValue(scriptRunAtom)?.status === "running";
-  const parameters = useScriptParameters(draft.source, true);
-  const formRef = useRef<HTMLElement>(null);
   const isExample = draft.scriptId === null && draft.savedAs !== null;
+  const { isLocked: isRunLocked } = useFeatureLock("runScripts");
+  const parameters = useScriptParameters(draft.source, {
+    isOn: true,
+    isLocked: isRunLocked && !isExample,
+  });
+  const formRef = useRef<HTMLElement>(null);
 
   const handleRun = () => {
-    if (parameters.isDeclarationInvalid) return;
+    if (parameters.isRunBlocked) return;
     if (parameters.hasProblems) return focusFirstProblem(formRef.current);
     runScript(
       {
@@ -111,7 +116,7 @@ export const ScriptParametersView = ({
       </section>
       <AssistantFooter
         onRun={handleRun}
-        isRunDisabled={isRunning || parameters.isDeclarationInvalid}
+        isRunDisabled={isRunning || parameters.isRunBlocked}
       />
     </div>
   );
@@ -122,7 +127,8 @@ export const ScriptParametersForm = ({
 }: {
   parameters: ScriptParameters;
 }) => {
-  const { reading, fields, setValue, pickingKey, togglePick } = parameters;
+  const { reading, fields, isLocked, setValue, pickingKey, togglePick } =
+    parameters;
 
   if (reading.status === "invalid") {
     return (
@@ -139,6 +145,7 @@ export const ScriptParametersForm = ({
         >
           <ParameterInput
             field={field}
+            isLocked={isLocked}
             onChange={(value) => setValue(field.parameter.key, value)}
             isPicking={field.parameter.key === pickingKey}
             onTogglePick={togglePick}
@@ -151,11 +158,13 @@ export const ScriptParametersForm = ({
 
 const ParameterInput = ({
   field: { parameter, value, problem },
+  isLocked,
   onChange,
   isPicking,
   onTogglePick,
 }: {
   field: ParameterField;
+  isLocked: boolean;
   onChange: (value: ScriptParameterValue) => void;
   isPicking: boolean;
   onTogglePick: ScriptParameters["togglePick"];
@@ -170,13 +179,15 @@ const ParameterInput = ({
   if (parameter.type === "boolean") {
     return (
       <div className="flex items-center gap-1 min-w-0">
-        <label className="flex items-center gap-2 cursor-pointer text-size-base text-subtle">
-          <Checkbox
-            checked={value === true}
-            onChange={(e) => onChange(e.target.checked)}
-          />
-          {parameter.label}
-        </label>
+        <Lockable isLocked={isLocked} label={parameter.label}>
+          <label className="flex items-center gap-2 cursor-pointer text-size-base text-subtle">
+            <Checkbox
+              checked={value === true}
+              onChange={(e) => onChange(e.target.checked)}
+            />
+            {parameter.label}
+          </label>
+        </Lockable>
         {description}
       </div>
     );
@@ -185,23 +196,25 @@ const ParameterInput = ({
   if ("types" in parameter) {
     return (
       <VerticalField name={parameter.label} labelAction={description}>
-        {parameter.type === "asset" ? (
-          <AssetInput
-            parameter={parameter}
-            value={typeof value === "object" ? value : null}
-            describedBy={problem ? problemId : undefined}
-            isPicking={isPicking}
-            onTogglePick={() => onTogglePick(parameter.key, parameter.types)}
-            onChange={onChange}
-          />
-        ) : (
-          <AssetsInput
-            parameter={parameter}
-            value={typeof value === "object" ? value : null}
-            describedBy={problem ? problemId : undefined}
-            onChange={onChange}
-          />
-        )}
+        <Lockable isLocked={isLocked} label={parameter.label}>
+          {parameter.type === "asset" ? (
+            <AssetInput
+              parameter={parameter}
+              value={typeof value === "object" ? value : null}
+              describedBy={problem ? problemId : undefined}
+              isPicking={isPicking}
+              onTogglePick={() => onTogglePick(parameter.key, parameter.types)}
+              onChange={onChange}
+            />
+          ) : (
+            <AssetsInput
+              parameter={parameter}
+              value={typeof value === "object" ? value : null}
+              describedBy={problem ? problemId : undefined}
+              onChange={onChange}
+            />
+          )}
+        </Lockable>
         {problem && (
           <span id={problemId} className="text-size-small text-subtle">
             {parameter.type === "asset"
@@ -216,16 +229,18 @@ const ParameterInput = ({
   if (isLibraryParameter(parameter)) {
     return (
       <VerticalField name={parameter.label} labelAction={description}>
-        <LibraryInput
-          parameter={parameter}
-          value={
-            typeof value === "string" || typeof value === "number"
-              ? value
-              : null
-          }
-          describedBy={problem ? problemId : undefined}
-          onChange={onChange}
-        />
+        <Lockable isLocked={isLocked} label={parameter.label}>
+          <LibraryInput
+            parameter={parameter}
+            value={
+              typeof value === "string" || typeof value === "number"
+                ? value
+                : null
+            }
+            describedBy={problem ? problemId : undefined}
+            onChange={onChange}
+          />
+        </Lockable>
         {problem && (
           <span id={problemId} className="text-size-small text-subtle">
             {PROBLEMS[problem]}
@@ -242,42 +257,48 @@ const ParameterInput = ({
 
   return (
     <VerticalField name={label} labelAction={description}>
-      {parameter.options ? (
-        <OptionsInput
-          label={label}
-          parameter={parameter}
-          value={value}
-          describedBy={problem ? problemId : undefined}
-          onChange={onChange}
-        />
-      ) : parameter.type !== "text" ? (
-        <NumericField
-          label={label}
-          displayValue={typeof value === "number" ? localizeDecimal(value) : ""}
-          placeholder={placeholderOf(parameter)}
-          isRequired={isRequiredWithoutDefault(parameter)}
-          describedBy={problem ? problemId : undefined}
-          onChangeValue={(number, isEmpty) => onChange(isEmpty ? null : number)}
-          styleOptions={{ padding: "md" }}
-        />
-      ) : (
-        <EditableTextField
-          label={label}
-          value={typeof value === "string" ? value : ""}
-          placeholder={placeholderOf(parameter)}
-          allowEmpty
-          describedBy={problem ? problemId : undefined}
-          onChangeValue={(text) => {
-            onChange(text === "" ? null : text);
-            return false;
-          }}
-          styleOptions={{
-            padding: "md",
-            textSize: "sm",
-            variant: problem ? "warning" : "default",
-          }}
-        />
-      )}
+      <Lockable isLocked={isLocked} label={label}>
+        {parameter.options ? (
+          <OptionsInput
+            label={label}
+            parameter={parameter}
+            value={value}
+            describedBy={problem ? problemId : undefined}
+            onChange={onChange}
+          />
+        ) : parameter.type !== "text" ? (
+          <NumericField
+            label={label}
+            displayValue={
+              typeof value === "number" ? localizeDecimal(value) : ""
+            }
+            placeholder={placeholderOf(parameter)}
+            isRequired={isRequiredWithoutDefault(parameter)}
+            describedBy={problem ? problemId : undefined}
+            onChangeValue={(number, isEmpty) =>
+              onChange(isEmpty ? null : number)
+            }
+            styleOptions={{ padding: "md" }}
+          />
+        ) : (
+          <EditableTextField
+            label={label}
+            value={typeof value === "string" ? value : ""}
+            placeholder={placeholderOf(parameter)}
+            allowEmpty
+            describedBy={problem ? problemId : undefined}
+            onChangeValue={(text) => {
+              onChange(text === "" ? null : text);
+              return false;
+            }}
+            styleOptions={{
+              padding: "md",
+              textSize: "sm",
+              variant: problem ? "warning" : "default",
+            }}
+          />
+        )}
+      </Lockable>
       {problem && (
         <span id={problemId} className="text-size-small text-subtle">
           {PROBLEMS[problem]}
@@ -286,6 +307,26 @@ const ParameterInput = ({
     </VerticalField>
   );
 };
+
+const makeInert = (element: HTMLDivElement | null) =>
+  element?.setAttribute("inert", "");
+
+const Lockable = ({
+  isLocked,
+  label,
+  children,
+}: {
+  isLocked: boolean;
+  label: string;
+  children: React.ReactElement;
+}) =>
+  isLocked ? (
+    <PaywallOverlay feature="runScripts" ariaLabel={label}>
+      <div ref={makeInert}>{children}</div>
+    </PaywallOverlay>
+  ) : (
+    children
+  );
 
 type ValueParameter = Exclude<
   ScriptParameter,

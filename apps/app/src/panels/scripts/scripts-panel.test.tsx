@@ -2694,6 +2694,120 @@ describe("ScriptsPanel", () => {
       });
     });
 
+    describe("on a free plan", () => {
+      beforeEach(() => {
+        permissionsRef.current = resolvePermissions(
+          "free",
+          false,
+          false,
+          false,
+        );
+      });
+
+      it.each([
+        ["parameters view", openScript],
+        ["editor", openEditor],
+      ])(
+        "offers the paywall instead of asking for missing values in the %s",
+        async (_, open) => {
+          const user = await open(SOURCE);
+
+          expect(screen.queryByText("Required")).not.toBeInTheDocument();
+
+          await user.click(runButton());
+
+          expect(startScriptRun).not.toHaveBeenCalled();
+          expect(startUpgrade).toHaveBeenLastCalledWith("runScripts");
+        },
+      );
+
+      it.each([
+        ["parameters view", openScript],
+        ["editor", openEditor],
+      ])(
+        "offers the paywall instead of changing a value in the %s",
+        async (_, open) => {
+          const user = await open(SOURCE);
+
+          for (const label of ["Minimum diameter", "Zone", "Dry run"]) {
+            startUpgrade.mockClear();
+            await user.click(
+              screen.getByRole("button", { name: `Paid feature: ${label}` }),
+            );
+            expect(startUpgrade).toHaveBeenLastCalledWith("runScripts");
+          }
+
+          expect(screen.getByLabelText("Dry run")).toBeChecked();
+          await user.click(
+            screen.getByRole("button", { name: "More actions" }),
+          );
+          expect(
+            screen.getByRole("menuitem", { name: "Reset to defaults" }),
+          ).toHaveAttribute("aria-disabled", "true");
+        },
+      );
+
+      it("offers the paywall from the row instead of opening the parameters", async () => {
+        const user = userEvent.setup();
+        renderPanel(
+          aStoreWith([
+            {
+              id: "1",
+              name: "Renew",
+              source: SOURCE,
+              apiVersion: 1,
+              updatedAt: 0,
+            },
+          ]),
+        );
+
+        await user.click(screen.getByRole("button", { name: "Run Renew" }));
+
+        expect(startUpgrade).toHaveBeenLastCalledWith("runScripts");
+        expect(screen.getByText("My scripts")).toBeVisible();
+      });
+
+      it("offers the paywall instead of deleting the script", async () => {
+        const user = await openScript(SOURCE);
+
+        await user.click(screen.getByRole("button", { name: "More actions" }));
+        await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+        expect(startUpgrade).toHaveBeenLastCalledWith("editScripts");
+      });
+
+      it("lets an example's values be changed and run", async () => {
+        const user = userEvent.setup();
+        registerScripting({
+          readScriptParameters: (source) =>
+            source.includes("parameters({")
+              ? READINGS[SOURCE]
+              : { status: "none" },
+          startScriptRun,
+          exampleScripts: [
+            {
+              id: "select-small-pipes",
+              name: "Select small pipes",
+              source: SOURCE,
+              paid: false,
+            },
+          ],
+        });
+        renderPanel(aStoreWith([]));
+
+        await user.click(
+          screen.getByRole("button", { name: "Run Select small pipes" }),
+        );
+        await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");
+        await user.click(runButton());
+
+        expect(startUpgrade).not.toHaveBeenCalled();
+        expect(startScriptRun).toHaveBeenCalledWith(
+          expect.objectContaining({ parameterValues: { zone: "NORTH" } }),
+        );
+      });
+    });
+
     it("forgets the values entered once the script is closed", async () => {
       const user = await openScript(SOURCE);
       await user.type(screen.getByLabelText("Value for: Zone"), "NORTH");

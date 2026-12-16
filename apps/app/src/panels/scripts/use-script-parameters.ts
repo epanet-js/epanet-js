@@ -41,7 +41,8 @@ export type ScriptParameters = {
   reading: ScriptParametersReading;
   fields: ParameterField[];
   values: Record<string, ScriptParameterValue>;
-  isDeclarationInvalid: boolean;
+  isLocked: boolean;
+  isRunBlocked: boolean;
   hasProblems: boolean;
   setValue: (key: string, value: ScriptParameterValue) => void;
   canReset: boolean;
@@ -66,7 +67,7 @@ const NO_INPUTS: Record<string, ScriptParameterValue> = {};
 
 export const useScriptParameters = (
   source: string,
-  isOn: boolean,
+  { isOn, isLocked }: { isOn: boolean; isLocked: boolean },
 ): ScriptParameters => {
   const { units } = useAtomValue(projectSettingsAtom);
   const reading = useMemo(
@@ -128,9 +129,10 @@ export const useScriptParameters = (
       );
       const input = isTouched ? inputs[parameter.key] : undefined;
       const value = valueOf(parameter, input, startingSelection, model);
-      return { parameter, value, problem: problemOf(parameter, value) };
+      const problem = isLocked ? null : problemOf(parameter, value);
+      return { parameter, value, problem };
     });
-  }, [reading, inputs, startingSelection, model]);
+  }, [reading, inputs, startingSelection, model, isLocked]);
 
   const values = useMemo(
     () =>
@@ -148,7 +150,8 @@ export const useScriptParameters = (
     reading,
     fields,
     values,
-    isDeclarationInvalid: reading.status === "invalid",
+    isLocked,
+    isRunBlocked: !isLocked && reading.status === "invalid",
     hasProblems: fields.some((field) => field.problem !== null),
     setValue,
     canReset: Object.keys(inputs).length > 0,

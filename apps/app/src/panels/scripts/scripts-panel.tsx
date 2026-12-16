@@ -436,7 +436,8 @@ const ScriptList = ({
   );
 
   const runRow = (row: Row) => {
-    if (isParametersOn) {
+    const isRunLocked = row.run.paywalled && !canRunScripts;
+    if (isParametersOn && !isRunLocked) {
       const reading = readParameters(row.run.source, units);
       if (declaresParameters(reading)) return onOpen(row.draft, "parameters");
       if (reading.status === "invalid") return onOpen(row.draft, "editor");
@@ -670,7 +671,11 @@ const ScriptEditor = ({
   const isGenerating = assistant?.generation != null;
   const generationStatus = useGenerationStatus(assistant?.generation ?? null);
   const isParametersOn = useFeatureFlag("FLAG_SCRIPT_PARAMETERS");
-  const parameters = useScriptParameters(draft.source, isParametersOn);
+  const { isLocked: isRunLocked } = useFeatureLock("runScripts");
+  const parameters = useScriptParameters(draft.source, {
+    isOn: isParametersOn,
+    isLocked: isRunLocked && !isExample(draft),
+  });
   const parametersRef = useRef(parameters);
   parametersRef.current = parameters;
   const hasParameters =
@@ -706,7 +711,7 @@ const ScriptEditor = ({
 
   const handleRun = useCallback(
     (trigger: "editor" | "shortcut") => {
-      if (parametersRef.current.isDeclarationInvalid) return;
+      if (parametersRef.current.isRunBlocked) return;
       if (parametersRef.current.hasProblems) {
         flushSync(() => setIsParametersOpen(true));
         focusFirstProblem(parametersSectionRef.current);
@@ -872,7 +877,7 @@ const ScriptEditor = ({
               title={translate("scripting.run")}
               className="h-8"
               onClick={() => handleRun("editor")}
-              disabled={isRunning || parameters.isDeclarationInvalid}
+              disabled={isRunning || parameters.isRunBlocked}
             >
               <PlayIcon />
             </Button>
@@ -1016,9 +1021,7 @@ const ScriptEditor = ({
       {assistant && (
         <AssistantFooter
           onRun={() => handleRun("editor")}
-          isRunDisabled={
-            isRunning || isGenerating || parameters.isDeclarationInvalid
-          }
+          isRunDisabled={isRunning || isGenerating || parameters.isRunBlocked}
         />
       )}
     </div>
