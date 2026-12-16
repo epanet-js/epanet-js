@@ -44,6 +44,7 @@ import {
   type DemandAdjustments,
   withActiveDemandAdjustment,
 } from "@epanet-js/hydraulic-model";
+import { observeDemandAdjustmentPatterns } from "src/lib/persistence/observe-identifiers";
 
 export type Project = {
   projectSettings: ProjectSettings;
@@ -188,6 +189,8 @@ export const fetchProject = async (
         const mapThemes = buildMapThemesData(mapThemesRaw);
 
         const factories = buildFactories(idMaxima);
+        const storedAdjustments = buildDemandAdjustments(demandAdjustmentsData);
+        observeDemandAdjustmentPatterns(factories, storedAdjustments);
         const { idGenerator } = factories;
 
         const { assets, assetIndex, topology } = buildAssetsData(
@@ -253,7 +256,7 @@ export const fetchProject = async (
           factories,
           simulationSettings,
           demandAdjustments: combineDemandAdjustments(
-            buildDemandAdjustments(demandAdjustmentsData),
+            storedAdjustments,
             activeDemandAdjustmentId,
           ),
         };

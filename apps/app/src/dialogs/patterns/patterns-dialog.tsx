@@ -22,8 +22,10 @@ import {
 } from "src/state/derived-branch-state";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import {
-  isPatternInUse,
-  isPatternUsedByDemandAdjustments,
+  type DemandAdjustment,
+  type PatternUse,
+  demandAdjustmentUsingPattern,
+  findPatternUse,
 } from "@epanet-js/hydraulic-model";
 import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { notify } from "src/components/notifications";
@@ -136,17 +138,21 @@ export const PatternsDialog = ({
 
   const handleDeletePattern = useCallback(
     (patternId: PatternId) => {
-      if (
-        isPatternInUse(hydraulicModel, patternId, energyGlobalPatternId) ||
-        (isDemandScalingOn &&
-          isPatternUsedByDemandAdjustments(
-            demandAdjustments.adjustments,
-            patternId,
-          ))
-      ) {
+      const usedBy = patternUser(
+        translate,
+        findPatternUse(hydraulicModel, patternId, energyGlobalPatternId),
+        isDemandScalingOn
+          ? demandAdjustmentUsingPattern(
+              demandAdjustments.adjustments,
+              patternId,
+            )
+          : undefined,
+      );
+      if (usedBy !== null) {
         notify({
           variant: "error",
           title: translate("patterns.deletePatternInUse"),
+          description: usedBy,
         });
         return;
       }
@@ -300,6 +306,25 @@ export const PatternsDialog = ({
       </div>
     </BaseDialog>
   );
+};
+
+const patternUser = (
+  translate: ReturnType<typeof useTranslate>,
+  use: PatternUse | null,
+  adjustment: DemandAdjustment | undefined,
+): string | null => {
+  if (use) {
+    return "label" in use
+      ? translate(`patterns.patternUsedBy.${use.kind}`, use.label)
+      : translate(`patterns.patternUsedBy.${use.kind}`);
+  }
+  if (adjustment) {
+    return translate(
+      "patterns.patternUsedBy.demandAdjustment",
+      adjustment.label,
+    );
+  }
+  return null;
 };
 
 const NoSelectionState = () => {

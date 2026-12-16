@@ -114,13 +114,19 @@ export const averageAdjustedDemand = (
     0,
   );
 
+export const demandAdjustmentUsingPattern = (
+  adjustments: DemandAdjustment[],
+  patternId: PatternId,
+): DemandAdjustment | undefined =>
+  adjustments.find(
+    (adjustment) => ownPatternFactor(adjustment, patternId) !== undefined,
+  );
+
 export const isPatternUsedByDemandAdjustments = (
   adjustments: DemandAdjustment[],
   patternId: PatternId,
 ): boolean =>
-  adjustments.some(
-    (adjustment) => ownPatternFactor(adjustment, patternId) !== undefined,
-  );
+  demandAdjustmentUsingPattern(adjustments, patternId) !== undefined;
 
 export type DemandDistribution = Map<DemandPatternKey, number>;
 

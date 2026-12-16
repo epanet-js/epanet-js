@@ -8,7 +8,10 @@ import {
   withActiveDemandAdjustment,
 } from "@epanet-js/hydraulic-model";
 import type { ChangeSet } from "@epanet-js/change-set";
-import { observeIdentifiers } from "src/lib/persistence/observe-identifiers";
+import {
+  observeDemandAdjustmentPatterns,
+  observeIdentifiers,
+} from "src/lib/persistence/observe-identifiers";
 import { copyModel } from "src/hydraulic-model";
 import { applyChangeSet } from "@epanet-js/hydraulic-model-operations";
 import {
@@ -99,6 +102,16 @@ export const buildUnloadedBranchStates = async (
       );
       version = nanoid();
     }
+    const demandAdjustments = storedDemandAdjustments(
+      stored,
+      mainState.demandAdjustments,
+    );
+    if (stored.demandAdjustments !== null) {
+      observeDemandAdjustmentPatterns(
+        factories,
+        demandAdjustments?.adjustments,
+      );
+    }
 
     branchStates.set(branchId, {
       version,
@@ -112,10 +125,7 @@ export const buildUnloadedBranchStates = async (
               defaultSimulationSettings,
             )
           : mainState.simulationSettings,
-      demandAdjustments: storedDemandAdjustments(
-        stored,
-        mainState.demandAdjustments,
-      ),
+      demandAdjustments,
     });
   }
 

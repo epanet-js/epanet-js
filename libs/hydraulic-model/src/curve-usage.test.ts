@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isCurveInUse } from "./curve-usage";
+import { findCurveUse, isCurveInUse } from "./curve-usage";
 import type { Curves } from "./curves";
 import { initializeHydraulicModel } from "./hydraulic-model";
 import type { Asset } from "./asset-types";
@@ -7,7 +7,6 @@ import { buildPump, buildTank, buildValve } from "./test-helpers";
 
 describe("isCurveInUse", () => {
   const IDS = { CURVE: 10, OTHER_CURVE: 11, J1: 1, J2: 2, LINK: 3, T1: 4 };
-  const points = [{ x: 0, y: 0 }];
 
   it("detects a tank volume curve", () => {
     const hydraulicModel = aModel(
@@ -57,13 +56,29 @@ describe("isCurveInUse", () => {
 
     expect(isCurveInUse(hydraulicModel, IDS.CURVE)).toBe(false);
   });
+});
 
-  const curves = (
-    ...entries: [number, "volume" | "headloss" | "efficiency"][]
-  ): Curves =>
-    new Map(
-      entries.map(([id, type]) => [id, { id, label: `C${id}`, type, points }]),
+describe("findCurveUse", () => {
+  const IDS = { CURVE: 10, J1: 1, J2: 2, PU1: 3 };
+
+  it("names the pump that uses the curve as its efficiency curve", () => {
+    const hydraulicModel = aModel(
+      [
+        buildPump({
+          id: IDS.PU1,
+          label: "PU1",
+          connections: [IDS.J1, IDS.J2],
+          efficiencyCurveId: IDS.CURVE,
+        }),
+      ],
+      curves([IDS.CURVE, "efficiency"]),
     );
+
+    expect(findCurveUse(hydraulicModel, IDS.CURVE)).toEqual({
+      kind: "pumpEfficiency",
+      label: "PU1",
+    });
+  });
 });
 
 const aModel = (assets: Asset[], curves: Curves) =>
@@ -71,3 +86,12 @@ const aModel = (assets: Asset[], curves: Curves) =>
     assets: new Map(assets.map((asset) => [asset.id, asset])),
     curves,
   });
+
+const points = [{ x: 0, y: 0 }];
+
+const curves = (
+  ...entries: [number, "volume" | "headloss" | "efficiency"][]
+): Curves =>
+  new Map(
+    entries.map(([id, type]) => [id, { id, label: `C${id}`, type, points }]),
+  );

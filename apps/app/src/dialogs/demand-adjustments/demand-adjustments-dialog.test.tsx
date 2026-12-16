@@ -149,6 +149,23 @@ describe("DemandAdjustmentsDialog", () => {
     expect(within(grid).getByText("RESIDENTIAL")).toBeInTheDocument();
   });
 
+  it("moves on with Tab after editing a factor", async () => {
+    const user = setupUser();
+    renderDialog(aStoreWithMaxDayActive());
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add pattern rule" }),
+    );
+    await user.click(screen.getByText("Add all used patterns"));
+    await user.keyboard("2");
+    await user.tab();
+    await user.keyboard("3");
+    await user.tab();
+
+    const grid = screen.getByRole("grid");
+    expect(grid).toContainElement(document.activeElement as HTMLElement);
+  });
+
   it("keeps a negative factor", async () => {
     const user = setupUser();
     const store = aStoreWithMaxDayActive();

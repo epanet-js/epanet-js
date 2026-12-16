@@ -291,6 +291,34 @@ describe("fetch-project id pools", () => {
     expect(factories.idPools.newId("asset")).toBe(IDS.J1 + 1);
   });
 
+  it("does not reuse the id of a deleted pattern that a demand adjustment rule still names", async () => {
+    const DELETED_PATTERN = IDS.PAT1 + 5;
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aDemandPattern(IDS.PAT1, "PAT1", [1])
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+      demandAdjustments: {
+        adjustments: [
+          {
+            id: "max-day",
+            version: "v1",
+            label: "Max day",
+            byPattern: { [DELETED_PATTERN]: { factor: 5 } },
+          },
+        ],
+        activeId: "max-day",
+      },
+    });
+
+    const { factories } = await fetchProject();
+
+    expect(factories.idPools.newId("pattern")).toBe(DELETED_PATTERN + 1);
+  });
+
   it("continues the curve pool from the curves table, not the asset maximum", async () => {
     await importProject({
       newDb: true,

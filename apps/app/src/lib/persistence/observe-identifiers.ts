@@ -1,4 +1,6 @@
 import {
+  CONSTANT_PATTERN,
+  type DemandAdjustment,
   LabelManager,
   type LabelType,
   type ModelFactories,
@@ -48,6 +50,18 @@ export const observeIdentifiers = (
     const index = LabelManager.generatedIndex(label, labelType);
     if (index !== null && index + 1 > (counters.get(labelType) ?? 0)) {
       counters.set(labelType, index + 1);
+    }
+  }
+};
+
+export const observeDemandAdjustmentPatterns = (
+  factories: ModelFactories,
+  adjustments: DemandAdjustment[] | undefined,
+): void => {
+  const patterns = factories.idPools.forPool("pattern");
+  for (const adjustment of adjustments ?? []) {
+    for (const key of Object.keys(adjustment.byPattern ?? {})) {
+      if (key !== CONSTANT_PATTERN) patterns.observe(Number(key));
     }
   }
 };

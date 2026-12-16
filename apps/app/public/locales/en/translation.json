@@ -2033,6 +2033,16 @@
     "emptyDescription": "Add a pattern to get started.",
     "noSelection": "Select a pattern to view its details.",
     "deletePatternInUse": "Cannot delete a pattern that is in use",
+    "patternUsedBy": {
+      "energyGlobalPrice": "The simulation's global energy price uses it.",
+      "junctionDemand": "A demand on junction {{1}} uses it.",
+      "customerPointDemand": "A demand on customer point {{1}} uses it.",
+      "qualitySource": "The quality source on {{1}} uses it.",
+      "reservoirHead": "Reservoir {{1}} uses it for its head.",
+      "pumpSpeed": "Pump {{1}} uses it for its speed.",
+      "pumpEnergyPrice": "Pump {{1}} uses it for its energy price.",
+      "demandAdjustment": "Demand adjustment \"{{1}}\" has a pattern rule for it."
+    },
     "demandPatterns": "Demand",
     "reservoirHeadPatterns": "Reservoir head",
     "pumpSpeedPatterns": "Pump speed",
@@ -2110,6 +2120,12 @@
     "emptyDescription": "Add a curve to get started.",
     "noSelection": "Select a curve to edit.",
     "deleteCurveInUse": "Cannot delete a curve that is in use",
+    "curveUsedBy": {
+      "pumpCurve": "Pump {{1}} uses it as its pump curve.",
+      "pumpEfficiency": "Pump {{1}} uses it as its efficiency curve.",
+      "tankVolume": "Tank {{1}} uses it as its volume curve.",
+      "valveCurve": "Valve {{1}} uses it as its curve."
+    },
     "invalidCurve": "Invalid curve",
     "pumpCurves": "Pump head",
     "efficiencyCurves": "Pump efficiency",

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import {
+  CONSTANT_PATTERN,
   type DemandAdjustment,
   type DemandDistribution,
   type DemandPatternKey,
   type PatternAverages,
+  type Patterns,
   adjustedAverageDemand,
   demandAdjustmentDefaultFactor,
   factorForAverageDemand,
+  ownPatternFactor,
   totalAdjustedAverageDemand,
   totalBaseDemand,
   weightedPatternFactor,
@@ -38,19 +41,85 @@ import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { AddPatternRuleButton } from "./add-pattern-rule-button";
 import {
-  type AdjustmentRow,
-  applyRowEdits,
-  buildAdjustmentRows,
-  constantLastSortingFn,
-  existingPatternKeys,
+  withPatternNameSorting,
   fixedWidth,
   patternLabel,
-  ruleKeys,
   sortPatternKeys,
-  unadjustedKeys,
 } from "./adjustment-rows";
 
 const DECIMALS = 3;
+
+export type AdjustmentRow = {
+  key: DemandPatternKey;
+  label: string;
+  base: number;
+  factor: number | null;
+  average: number | null;
+};
+
+const toPatternKey = (key: string): DemandPatternKey =>
+  key === CONSTANT_PATTERN ? CONSTANT_PATTERN : Number(key);
+
+export const existingPatternKeys = (
+  keys: DemandPatternKey[],
+  patterns: Patterns,
+): DemandPatternKey[] =>
+  keys.filter((key) => key === CONSTANT_PATTERN || patterns.has(key));
+
+export const ruleKeys = (adjustment: DemandAdjustment): DemandPatternKey[] =>
+  Object.keys(adjustment.byPattern ?? {}).map(toPatternKey);
+
+export const buildAdjustmentRows = (
+  keys: DemandPatternKey[],
+  adjustment: DemandAdjustment,
+  distribution: DemandDistribution,
+  labelOf: (key: DemandPatternKey) => string,
+): AdjustmentRow[] =>
+  keys.map((key) => ({
+    key,
+    label: labelOf(key),
+    base: distribution.get(key) ?? 0,
+    factor: ownPatternFactor(adjustment, key) ?? null,
+    average: null,
+  }));
+
+export const unadjustedKeys = (
+  distribution: DemandDistribution,
+  keys: DemandPatternKey[],
+): DemandPatternKey[] => {
+  const taken = new Set(keys);
+  return [...distribution.keys()].filter((key) => !taken.has(key));
+};
+
+export const applyRowEdits = (
+  adjustment: DemandAdjustment,
+  previous: AdjustmentRow[],
+  next: AdjustmentRow[],
+  averages: PatternAverages,
+): DemandAdjustment => {
+  const previousByKey = new Map(previous.map((row) => [row.key, row]));
+  let result = adjustment;
+  for (const row of next) {
+    const before = previousByKey.get(row.key);
+    if (!before) continue;
+    if (row.average !== null) {
+      const factor = factorForAverageDemand(
+        row.average,
+        row.base,
+        row.key,
+        averages,
+      );
+      if (factor !== undefined) {
+        result = withPatternFactor(result, row.key, factor);
+      }
+      continue;
+    }
+    if (row.factor !== before.factor) {
+      result = withPatternFactor(result, row.key, row.factor ?? undefined);
+    }
+  }
+  return result;
+};
 
 const placeholderRow = (): AdjustmentRow => ({
   key: -1,
@@ -69,7 +138,7 @@ type ColumnHeaders = {
 
 type ColumnEditing = {
   isReadOnly: boolean;
-  defaultFactor: number;
+  defaultFactor: () => number;
   defaultAverage: (rowIndex: number) => number;
   validateAverage: (value: number, rowIndex: number) => boolean;
 };
@@ -312,33 +381,34 @@ export const DemandAdjustmentEditor = ({
     [translate, flowUnit],
   );
 
+  const latestRef = useRef({ rows, adjustment, averages, fallbackFactor });
+  latestRef.current = { rows, adjustment, averages, fallbackFactor };
+
   const columns = useMemo(
     () =>
       adjustmentColumns(headers, COLUMN_SIZES, {
         isReadOnly: rulesReadOnly,
-        defaultFactor: fallbackFactor,
-        defaultAverage: (rowIndex) =>
-          adjustedAverageDemand(
-            rows[rowIndex].base,
-            adjustment,
-            rows[rowIndex].key,
-            averages,
-          ),
-        validateAverage: (value, rowIndex) =>
-          factorForAverageDemand(
-            value,
-            rows[rowIndex].base,
-            rows[rowIndex].key,
-            averages,
-          ) !== undefined,
+        defaultFactor: () => latestRef.current.fallbackFactor,
+        defaultAverage: (rowIndex) => {
+          const { rows, adjustment, averages } = latestRef.current;
+          const { base, key } = rows[rowIndex];
+          return adjustedAverageDemand(base, adjustment, key, averages);
+        },
+        validateAverage: (value, rowIndex) => {
+          const { rows, averages } = latestRef.current;
+          const { base, key } = rows[rowIndex];
+          return (
+            factorForAverageDemand(value, base, key, averages) !== undefined
+          );
+        },
       }),
-    [headers, fallbackFactor, rulesReadOnly, rows, adjustment, averages],
+    [headers, rulesReadOnly],
   );
 
-  const sortableColumns = useMemo(() => {
-    const sortingFn = constantLastSortingFn(rows);
-    return columns.map((column) => ({ ...column, sortingFn }));
-  }, [columns, rows]);
+  const sortableColumns = useMemo(
+    () => withPatternNameSorting(columns, rows),
+    [columns, rows],
+  );
 
   const rowActions: RowAction[] = useMemo(
     () => [

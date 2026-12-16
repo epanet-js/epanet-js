@@ -19,7 +19,7 @@ import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import {
-  constantLastSortingFn,
+  withPatternNameSorting,
   fixedWidth,
   patternLabel,
   sortPatternKeys,
@@ -65,18 +65,14 @@ export const BaseDemandTable = ({
   }, [distribution, averages, patterns, constantLabel]);
 
   const columns: GridColumn<BaseRow>[] = useMemo(() => {
-    const sortingFn = constantLastSortingFn(rows);
-    return [
-      {
-        ...textColumn("label", {
+    return withPatternNameSorting<BaseRow, GridColumn<BaseRow>>(
+      [
+        textColumn("label", {
           header: translate("demandAdjustments.patternColumn"),
           size: 200,
           isReadOnly: true,
         }),
-        sortingFn,
-      },
-      {
-        ...fixedWidth(
+        fixedWidth(
           floatColumn("base", {
             header: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
             size: 128,
@@ -84,10 +80,7 @@ export const BaseDemandTable = ({
             decimals: DECIMALS,
           }),
         ),
-        sortingFn,
-      },
-      {
-        ...fixedWidth(
+        fixedWidth(
           floatColumn("average", {
             header: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
             size: 128,
@@ -95,9 +88,9 @@ export const BaseDemandTable = ({
             decimals: DECIMALS,
           }),
         ),
-        sortingFn,
-      },
-    ];
+      ],
+      rows,
+    );
   }, [translate, flowUnit, rows]);
 
   const format = (value: number) =>

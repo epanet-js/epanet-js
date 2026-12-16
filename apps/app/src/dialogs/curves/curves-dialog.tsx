@@ -16,7 +16,7 @@ import {
   stripTrailingEmptyPoints,
   deepCloneCurves,
   differentCurvesCount,
-  isCurveInUse,
+  findCurveUse,
   getCurveErrors,
   LabelManager,
 } from "@epanet-js/hydraulic-model";
@@ -156,10 +156,12 @@ export const CurveLibraryDialog = ({
       const curve = editedCurves.get(curveId);
       if (!curve) return;
 
-      if (isCurveInUse(hydraulicModel, curveId)) {
+      const use = findCurveUse(hydraulicModel, curveId);
+      if (use) {
         notify({
           variant: "error",
           title: translate("curves.deleteCurveInUse"),
+          description: translate(`curves.curveUsedBy.${use.kind}`, use.label),
         });
         return;
       }

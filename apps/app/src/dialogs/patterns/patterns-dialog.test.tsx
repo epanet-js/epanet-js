@@ -15,7 +15,14 @@ import {
 } from "src/state/derived-branch-state";
 import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import type { Store } from "src/state";
+import { notify } from "src/components/notifications";
 import { PatternsDialog } from "./patterns-dialog";
+
+vi.mock("src/components/notifications", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("src/components/notifications")>();
+  return { ...original, notify: vi.fn() };
+});
 
 const IDS = { J1: 1, PAT1: 1, PAT3: 3 } as const;
 
@@ -122,5 +129,10 @@ describe("PatternsDialog deleting a pattern", () => {
     await deletePattern("PAT3");
 
     expect(patternIdsOf(store)).toEqual([IDS.PAT1, IDS.PAT3]);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Demand adjustment "Max day" has a pattern rule for it.',
+      }),
+    );
   });
 });
