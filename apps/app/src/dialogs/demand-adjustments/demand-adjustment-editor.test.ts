@@ -48,13 +48,21 @@ const maxDay: DemandAdjustment = {
 };
 
 const rowsFor = (keys: DemandPatternKey[], adjustment = maxDay) =>
-  buildAdjustmentRows(keys, adjustment, distribution, labelOf);
+  buildAdjustmentRows(keys, adjustment, distribution, averages, labelOf);
 
 const edit = (
   rows: AdjustmentRow[],
   key: DemandPatternKey,
   change: Partial<AdjustmentRow>,
 ) => rows.map((row) => (row.key === key ? { ...row, ...change } : row));
+
+describe("buildAdjustmentRows", () => {
+  it("gives each pattern its base demand scaled by the pattern's average multiplier", () => {
+    const rows = rowsFor([RESIDENTIAL, CONSTANT_PATTERN]);
+
+    expect(rows.map((row) => row.averageDemand)).toEqual([15, 4]);
+  });
+});
 
 describe("existingPatternKeys", () => {
   it("leaves out patterns that are no longer in the model", () => {
@@ -110,13 +118,13 @@ describe("applyRowEdits", () => {
     expect(result.byPattern).toBeUndefined();
   });
 
-  it("turns a typed average demand into the factor that gives it", () => {
+  it("turns a typed scaled demand into the factor that gives it", () => {
     const rows = rowsFor([RESIDENTIAL]);
 
     const result = applyRowEdits(
       maxDay,
       rows,
-      edit(rows, RESIDENTIAL, { average: 45 }),
+      edit(rows, RESIDENTIAL, { scaled: 45 }),
       averages,
     );
 
@@ -129,8 +137,9 @@ describe("applyRowEdits", () => {
       key: -1,
       label: "",
       base: 0,
+      averageDemand: 0,
       factor: 4,
-      average: null,
+      scaled: null,
     };
 
     const result = applyRowEdits(maxDay, rows, [...rows, pasted], averages);

@@ -4,7 +4,6 @@ import {
   type DemandDistribution,
   type DemandPatternKey,
   type PatternAverages,
-  totalBaseDemand,
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
 import {
@@ -21,6 +20,7 @@ import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import {
   withPatternNameSorting,
   fixedWidth,
+  wrappedHeader,
   patternLabel,
   sortPatternKeys,
 } from "./adjustment-rows";
@@ -30,8 +30,7 @@ const DECIMALS = 3;
 type BaseRow = {
   key: DemandPatternKey;
   label: string;
-  base: number;
-  average: number;
+  averageDemand: number;
 };
 
 type BaseDemandTableProps = {
@@ -54,12 +53,10 @@ export const BaseDemandTable = ({
     const labelOf = (key: DemandPatternKey) =>
       patternLabel(key, patterns, constantLabel);
     return sortPatternKeys([...distribution.keys()], labelOf).map((key) => {
-      const base = distribution.get(key) ?? 0;
       return {
         key,
         label: labelOf(key),
-        base,
-        average: base * (averages.get(key) ?? 1),
+        averageDemand: (distribution.get(key) ?? 0) * (averages.get(key) ?? 1),
       };
     });
   }, [distribution, averages, patterns, constantLabel]);
@@ -73,20 +70,14 @@ export const BaseDemandTable = ({
           isReadOnly: true,
         }),
         fixedWidth(
-          floatColumn("base", {
-            header: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
-            size: 128,
-            isReadOnly: true,
-            decimals: DECIMALS,
-          }),
-        ),
-        fixedWidth(
-          floatColumn("average", {
-            header: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
-            size: 128,
-            isReadOnly: true,
-            decimals: DECIMALS,
-          }),
+          wrappedHeader(
+            floatColumn("averageDemand", {
+              header: `${translate("demandAdjustments.averageDemand")} (${flowUnit})`,
+              size: 128,
+              isReadOnly: true,
+              decimals: DECIMALS,
+            }),
+          ),
         ),
       ],
       rows,
@@ -95,7 +86,10 @@ export const BaseDemandTable = ({
 
   const format = (value: number) =>
     localizeDecimal(value, { decimals: DECIMALS });
-  const totalAverage = rows.reduce((total, row) => total + row.average, 0);
+  const totalAverage = rows.reduce(
+    (total, row) => total + row.averageDemand,
+    0,
+  );
 
   const footerRows: ExtraRow[] = [
     {
@@ -110,8 +104,7 @@ export const BaseDemandTable = ({
             </span>
           </>
         ),
-        base: format(totalBaseDemand(distribution)),
-        average: format(totalAverage),
+        averageDemand: format(totalAverage),
       },
     },
   ];

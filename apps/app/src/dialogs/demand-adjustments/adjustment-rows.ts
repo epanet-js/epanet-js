@@ -53,3 +53,7 @@ export const withPatternNameSorting = <
 export const fixedWidth = <TColumn extends { meta?: object }>(
   column: TColumn,
 ): TColumn => ({ ...column, meta: { ...column.meta, grow: false } });
+
+export const wrappedHeader = <TColumn extends { meta?: object }>(
+  column: TColumn,
+): TColumn => ({ ...column, meta: { ...column.meta, wrapHeader: true } });

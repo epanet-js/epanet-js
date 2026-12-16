@@ -597,14 +597,29 @@ describe("average demand under an adjustment", () => {
     ).toEqual(2);
   });
 
-  it("weights the factor of each pattern by its base demand", () => {
+  it("weights the factor of each pattern by its average demand", () => {
     expect(
-      weightedPatternFactor(distribution, adjustment, [RESIDENTIAL, LEAKAGE]),
-    ).toEqual((10 * 2 + 30 * 0.5) / 40);
+      weightedPatternFactor(distribution, adjustment, averages, [
+        RESIDENTIAL,
+        LEAKAGE,
+      ]),
+    ).toEqual((10 * 1.5 * 2 + 30 * 0.5) / (10 * 1.5 + 30));
   });
 
-  it("uses the default factor when there is no base demand to weight", () => {
-    expect(weightedPatternFactor(distribution, adjustment, [])).toEqual(0.5);
+  it("gives the factor that turns the total average demand into the scaled one", () => {
+    const totalAverage = 10 * 1.5 + 30 + 4;
+
+    expect(
+      totalAverage * weightedPatternFactor(distribution, adjustment, averages),
+    ).toBeCloseTo(
+      totalAdjustedAverageDemand(distribution, adjustment, averages),
+    );
+  });
+
+  it("uses the default factor when there is no demand to weight", () => {
+    expect(
+      weightedPatternFactor(distribution, adjustment, averages, []),
+    ).toEqual(0.5);
   });
 
   it("finds the factor that gives an average demand", () => {

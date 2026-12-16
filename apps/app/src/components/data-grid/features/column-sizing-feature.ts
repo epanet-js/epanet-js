@@ -13,6 +13,7 @@ declare module "@tanstack/react-table" {
     autoSizeExtraWidth?: number;
     placeholder?: string;
     grow?: boolean;
+    wrapHeader?: boolean;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

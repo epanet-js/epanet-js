@@ -71,7 +71,7 @@ export function GridHeader<T>({
         <div
           role="columnheader"
           className={clsx(
-            "relative flex items-center justify-center font-semibold text-size-base shrink-0 cursor-pointer select-none h-8 sticky left-0 z-10",
+            "relative flex items-center justify-center font-semibold text-size-base shrink-0 cursor-pointer select-none min-h-8 sticky left-0 z-10",
             "border border-transparent w-8",
             "text-subtle",
             "bg-panel",
@@ -106,7 +106,7 @@ export function GridHeader<T>({
         <div
           role="columnheader"
           className={clsx(
-            "shrink-0 sticky right-0 w-8 h-8 z-10 border border-transparent",
+            "shrink-0 sticky right-0 w-8 min-h-8 z-10 border border-transparent",
           )}
         />
       )}
@@ -153,13 +153,15 @@ function HeaderCell<T>({
   // Mirror the pinned-left treatment from grid-data-cell so the header
   // sticks at the same offset as its column.
   const isPinnedLeft = header.column.getIsPinned() === "left";
+  const wrapsHeader = header.column.columnDef.meta?.wrapHeader ?? false;
 
   return (
     <div
       ref={cellRef}
       role="columnheader"
       className={clsx(
-        "group relative flex items-center px-2 font-semibold text-size-base cursor-pointer select-none h-8 border border-transparent overflow-visible",
+        "group relative flex items-center px-2 font-semibold text-size-base cursor-pointer select-none min-h-8 border border-transparent overflow-visible",
+        wrapsHeader && "py-1",
         { grow: header.column.getCanGrow() },
         isPinnedLeft && "sticky z-5",
         !isSelected && (variant === "form" ? "bg-base" : "bg-panel"),
@@ -181,7 +183,11 @@ function HeaderCell<T>({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <span className="truncate">
+      <span
+        className={clsx(
+          wrapsHeader ? "min-w-0 break-words leading-tight" : "truncate",
+        )}
+      >
         {flexRender(header.column.columnDef.header, header.getContext())}
       </span>
       {sortDirection && !showActionsMenu && !hasCustomActions && (

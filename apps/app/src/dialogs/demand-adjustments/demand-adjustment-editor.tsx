@@ -12,7 +12,6 @@ import {
   factorForAverageDemand,
   ownPatternFactor,
   totalAdjustedAverageDemand,
-  totalBaseDemand,
   weightedPatternFactor,
   withDefaultFactor,
   withPatternFactor,
@@ -43,6 +42,7 @@ import { AddPatternRuleButton } from "./add-pattern-rule-button";
 import {
   withPatternNameSorting,
   fixedWidth,
+  wrappedHeader,
   patternLabel,
   sortPatternKeys,
 } from "./adjustment-rows";
@@ -53,8 +53,9 @@ export type AdjustmentRow = {
   key: DemandPatternKey;
   label: string;
   base: number;
+  averageDemand: number;
   factor: number | null;
-  average: number | null;
+  scaled: number | null;
 };
 
 const toPatternKey = (key: string): DemandPatternKey =>
@@ -73,15 +74,38 @@ export const buildAdjustmentRows = (
   keys: DemandPatternKey[],
   adjustment: DemandAdjustment,
   distribution: DemandDistribution,
+  averages: PatternAverages,
   labelOf: (key: DemandPatternKey) => string,
 ): AdjustmentRow[] =>
-  keys.map((key) => ({
-    key,
-    label: labelOf(key),
-    base: distribution.get(key) ?? 0,
-    factor: ownPatternFactor(adjustment, key) ?? null,
-    average: null,
-  }));
+  keys.map((key) => {
+    const base = distribution.get(key) ?? 0;
+    return {
+      key,
+      label: labelOf(key),
+      base,
+      averageDemand: unscaledAverageDemand(base, key, averages),
+      factor: ownPatternFactor(adjustment, key) ?? null,
+      scaled: null,
+    };
+  });
+
+const unscaledAverageDemand = (
+  base: number,
+  key: DemandPatternKey,
+  averages: PatternAverages,
+): number => base * (averages.get(key) ?? 1);
+
+const totalUnscaledAverageDemand = (
+  distribution: DemandDistribution,
+  averages: PatternAverages,
+  keys: Iterable<DemandPatternKey> = distribution.keys(),
+): number => {
+  let total = 0;
+  for (const key of keys) {
+    total += unscaledAverageDemand(distribution.get(key) ?? 0, key, averages);
+  }
+  return total;
+};
 
 export const unadjustedKeys = (
   distribution: DemandDistribution,
@@ -102,9 +126,9 @@ export const applyRowEdits = (
   for (const row of next) {
     const before = previousByKey.get(row.key);
     if (!before) continue;
-    if (row.average !== null) {
+    if (row.scaled !== null) {
       const factor = factorForAverageDemand(
-        row.average,
+        row.scaled,
         row.base,
         row.key,
         averages,
@@ -125,38 +149,39 @@ const placeholderRow = (): AdjustmentRow => ({
   key: -1,
   label: "",
   base: 0,
+  averageDemand: 0,
   factor: null,
-  average: null,
+  scaled: null,
 });
 
 type ColumnHeaders = {
   pattern: string;
-  base: string;
+  averageDemand: string;
   factor: string;
-  average: string;
+  scaled: string;
 };
 
 type ColumnEditing = {
   isReadOnly: boolean;
   defaultFactor: () => number;
-  defaultAverage: (rowIndex: number) => number;
-  validateAverage: (value: number, rowIndex: number) => boolean;
+  defaultScaled: (rowIndex: number) => number;
+  validateScaled: (value: number, rowIndex: number) => boolean;
 };
 
 type ColumnSizes = Record<keyof ColumnHeaders, number>;
 
 const COLUMN_SIZES: ColumnSizes = {
   pattern: 136,
-  base: 128,
+  averageDemand: 128,
   factor: 96,
-  average: 128,
+  scaled: 128,
 };
 
 const EXAMPLE_COLUMN_SIZES: ColumnSizes = {
   pattern: 112,
-  base: 104,
+  averageDemand: 104,
   factor: 80,
-  average: 112,
+  scaled: 112,
 };
 
 const adjustmentColumns = (
@@ -170,12 +195,14 @@ const adjustmentColumns = (
     isReadOnly: true,
   }),
   fixedWidth(
-    floatColumn("base", {
-      header: headers.base,
-      size: sizes.base,
-      isReadOnly: true,
-      decimals: DECIMALS,
-    }),
+    wrappedHeader(
+      floatColumn("averageDemand", {
+        header: headers.averageDemand,
+        size: sizes.averageDemand,
+        isReadOnly: true,
+        decimals: DECIMALS,
+      }),
+    ),
   ),
   fixedWidth(
     floatColumn("factor", {
@@ -188,15 +215,17 @@ const adjustmentColumns = (
     }),
   ),
   fixedWidth(
-    floatColumn("average", {
-      header: headers.average,
-      size: sizes.average,
-      emptyValue: null,
-      decimals: DECIMALS,
-      isReadOnly: editing?.isReadOnly ?? true,
-      defaultValue: editing?.defaultAverage,
-      validate: editing?.validateAverage,
-    }),
+    wrappedHeader(
+      floatColumn("scaled", {
+        header: headers.scaled,
+        size: sizes.scaled,
+        emptyValue: null,
+        decimals: DECIMALS,
+        isReadOnly: editing?.isReadOnly ?? true,
+        defaultValue: editing?.defaultScaled,
+        validate: editing?.validateScaled,
+      }),
+    ),
   ),
 ];
 
@@ -218,15 +247,17 @@ const PatternRulesPaywall = ({
         key: -2,
         label: translate("demandAdjustments.exampleResidential"),
         base: 10,
+        averageDemand: 10,
         factor: 1.5,
-        average: 15,
+        scaled: 15,
       },
       {
         key: -3,
         label: translate("demandAdjustments.exampleIndustrial"),
         base: 4,
+        averageDemand: 4,
         factor: 2,
-        average: 8,
+        scaled: 8,
       },
     ],
     [translate],
@@ -308,8 +339,9 @@ export const DemandAdjustmentEditor = ({
   );
 
   const rows = useMemo(
-    () => buildAdjustmentRows(rowKeys, adjustment, distribution, labelOf),
-    [rowKeys, adjustment, distribution, labelOf],
+    () =>
+      buildAdjustmentRows(rowKeys, adjustment, distribution, averages, labelOf),
+    [rowKeys, adjustment, distribution, averages, labelOf],
   );
 
   const otherKeys = useMemo(
@@ -374,9 +406,9 @@ export const DemandAdjustmentEditor = ({
   const headers = useMemo(
     () => ({
       pattern: translate("demandAdjustments.patternColumn"),
-      base: `${translate("demandAdjustments.baseColumn")} (${flowUnit})`,
+      averageDemand: `${translate("demandAdjustments.averageDemand")} (${flowUnit})`,
       factor: translate("demandAdjustments.factorColumn"),
-      average: `${translate("demandAdjustments.averageDemandColumn")} (${flowUnit})`,
+      scaled: `${translate("demandAdjustments.scaledDemand")} (${flowUnit})`,
     }),
     [translate, flowUnit],
   );
@@ -389,12 +421,12 @@ export const DemandAdjustmentEditor = ({
       adjustmentColumns(headers, COLUMN_SIZES, {
         isReadOnly: rulesReadOnly,
         defaultFactor: () => latestRef.current.fallbackFactor,
-        defaultAverage: (rowIndex) => {
+        defaultScaled: (rowIndex) => {
           const { rows, adjustment, averages } = latestRef.current;
           const { base, key } = rows[rowIndex];
           return adjustedAverageDemand(base, adjustment, key, averages);
         },
-        validateAverage: (value, rowIndex) => {
+        validateScaled: (value, rowIndex) => {
           const { rows, averages } = latestRef.current;
           const { base, key } = rows[rowIndex];
           return (
@@ -452,10 +484,6 @@ export const DemandAdjustmentEditor = ({
     },
   ];
 
-  const otherBase = otherKeys.reduce<number>(
-    (total, key) => total + (distribution.get(key) ?? 0),
-    0,
-  );
   const footerRows: ExtraRow[] = [
     {
       id: "other",
@@ -473,9 +501,11 @@ export const DemandAdjustmentEditor = ({
             <span className="shrink-0">&nbsp;({otherKeys.length})</span>
           </>
         ),
-        base: format(otherBase),
-        factor: `×${format(weightedPatternFactor(distribution, adjustment, otherKeys))}`,
-        average: format(
+        averageDemand: format(
+          totalUnscaledAverageDemand(distribution, averages, otherKeys),
+        ),
+        factor: `×${format(weightedPatternFactor(distribution, adjustment, averages, otherKeys))}`,
+        scaled: format(
           totalAdjustedAverageDemand(
             distribution,
             adjustment,
@@ -490,9 +520,11 @@ export const DemandAdjustmentEditor = ({
       className: "bg-base font-semibold border-t border-base",
       cells: {
         label: translate("demandAdjustments.total"),
-        base: format(totalBaseDemand(distribution)),
-        factor: `×${format(weightedPatternFactor(distribution, adjustment))}`,
-        average: format(
+        averageDemand: format(
+          totalUnscaledAverageDemand(distribution, averages),
+        ),
+        factor: `×${format(weightedPatternFactor(distribution, adjustment, averages))}`,
+        scaled: format(
           totalAdjustedAverageDemand(distribution, adjustment, averages),
         ),
       },

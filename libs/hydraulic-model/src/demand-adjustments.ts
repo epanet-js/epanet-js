@@ -225,17 +225,21 @@ export const totalAdjustedAverageDemand = (
 export const weightedPatternFactor = (
   distribution: DemandDistribution,
   adjustment: DemandAdjustment,
+  averages: PatternAverages,
   keys: Iterable<DemandPatternKey> = distribution.keys(),
 ): number => {
-  let base = 0;
+  let average = 0;
   let weighted = 0;
   for (const key of keys) {
     const keyBase = distribution.get(key);
     if (keyBase === undefined) continue;
-    base += keyBase;
-    weighted += keyBase * patternFactor(adjustment, key);
+    const keyAverage = keyBase * averageOf(averages, key);
+    average += keyAverage;
+    weighted += keyAverage * patternFactor(adjustment, key);
   }
-  return base ? weighted / base : demandAdjustmentDefaultFactor(adjustment);
+  return average
+    ? weighted / average
+    : demandAdjustmentDefaultFactor(adjustment);
 };
 
 export const factorForAverageDemand = (
