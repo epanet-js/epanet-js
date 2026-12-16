@@ -272,7 +272,7 @@ function PanelToggle({
             : "border-r rounded-l-none",
           `
           absolute px-0.5 py-2 top-1/2 border-t border-b
-          bg-base text-default hover:bg-purple-100 border-strong dark:hover:bg-purple-700 dark:border-white
+          bg-base text-default hover:bg-accent-tint border-strong dark:hover:bg-purple-700 dark:border-white
           rounded-base
         `,
         )}

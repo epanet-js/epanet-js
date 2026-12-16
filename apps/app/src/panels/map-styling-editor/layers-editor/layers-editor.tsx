@@ -1601,7 +1601,7 @@ const LayerTypeButton = ({
 const UpgradeTag = () => {
   const translate = useTranslate();
   return (
-    <span className="bg-purple-100 text-accent text-size-small px-1 rounded-micro">
+    <span className="bg-accent-tint text-accent text-size-small px-1 rounded-micro">
       {translate("upgrade").toUpperCase()}
     </span>
   );

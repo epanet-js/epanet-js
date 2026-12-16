@@ -72,7 +72,7 @@ export function Badge({
     <div
       className={clsx(
         {
-          "bg-purple-100 dark:bg-gray-700": variant === "default",
+          "bg-accent-tint dark:bg-gray-700": variant === "default",
           "": variant === "quiet",
         },
         `inline-flex uppercase
@@ -392,7 +392,7 @@ export const DDContent = classed(DD.Content)(contentLike);
 export const DDSubContent = classed(DD.SubContent)(contentLike);
 export const CMContent = classed(CM.Content)(contentLike);
 const styledLabel =
-  "block py-1 pl-3 pr-4 text-xs text-gray-500 dark:text-gray-300";
+  "block py-1 pl-3 pr-4 text-xs text-subtle dark:text-gray-300";
 
 export const DDLabel = classed(DD.Label)(styledLabel);
 const styledSeparator = "border-t border-gray-100 dark:border-gray-700 my-1";
@@ -484,7 +484,7 @@ export const Keycap = classed.div(({ size = "sm" }: { size?: B3Size }) => [
   rounded-base
   ring-1 ring-gray-100 dark:ring-black
   border border-b-4 border-r-2
-  border-gray-300 dark:border-gray-500`,
+  border-strong dark:border-gray-500`,
 ]);
 
 export const Input = classed.input(inputClass);
@@ -512,14 +512,14 @@ export const TextWell = classed.div(
 
 export const StyledSwitch = classed(S.Root)(
   `w-10 h-5 rounded-full
-  bg-gray-200 dark:bg-black
+  bg-track dark:bg-black
   data-[state=checked]:bg-purple-300 dark:data-[state=checked]:bg-purple-400
   dark:ring-1 dark:ring-gray-300
   transition-all`,
 );
 export const StyledThumb = classed(S.Thumb)(
   `w-5 h-5 border-2
-  border-gray-200 dark:border-black
+  dark:border-black
   data-[state=checked]:border-purple-300 dark:data-[state=checked]:border-purple-400
   rounded-full bg-white block shadow-xs data-[state=checked]:translate-x-5`,
 );

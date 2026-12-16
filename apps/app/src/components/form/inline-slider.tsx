@@ -37,7 +37,7 @@ export const InlineSlider = ({
       onValueCommit={onCommit ? ([next]) => onCommit(next) : undefined}
       disabled={disabled}
     >
-      <Slider.Track className="relative grow rounded-full h-2 bg-gray-200 dark:bg-gray-700">
+      <Slider.Track className="relative grow rounded-full h-2 bg-track dark:bg-gray-700">
         <Slider.Range className="absolute h-full rounded-full bg-accent" />
       </Slider.Track>
       <Slider.Thumb

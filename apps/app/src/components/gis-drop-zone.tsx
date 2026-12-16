@@ -384,7 +384,7 @@ const FileDropArea = ({
       transition-all duration-200 ease-in-out
       ${dragState === "idle" ? "border-strong bg-panel hover:border-gray-400 hover:bg-base-hover" : ""}
       ${dragState === "dragging" ? "border-purple-400 bg-accent-tint" : ""}
-      ${dragState === "over" ? "border-purple-500 border-solid bg-purple-100" : ""}
+      ${dragState === "over" ? "border-accent border-solid bg-accent-tint" : ""}
       ${disabled ? "opacity-50 cursor-not-allowed" : ""}
     `}
   >

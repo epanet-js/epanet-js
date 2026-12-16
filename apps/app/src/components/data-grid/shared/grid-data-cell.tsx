@@ -146,7 +146,7 @@ export function GridDataCell<TData extends Record<string, unknown>>({
             ? "border-t-[--color-border]"
             : "border-t-transparent",
         selectionEdge?.bottom
-          ? "border-b-purple-500"
+          ? "border-b-accent"
           : variant === "inline" || (variant === "spreadsheet" && !isLastRow)
             ? "border-b-[--color-border]"
             : "border-b-transparent",

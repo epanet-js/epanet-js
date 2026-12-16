@@ -658,7 +658,7 @@ body.dark .mapboxgl-ctrl-attrib-button {
     max-width: 100%;
     height: auto;
     &.ProseMirror-selectednode {
-      @apply ring-1 ring-purple-500;
+      @apply ring-1 ring-accent;
     }
   }
 
