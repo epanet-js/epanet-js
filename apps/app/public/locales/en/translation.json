@@ -37,6 +37,8 @@
       "nodeFixedHeadUnsupported_other": "{{count}} nodes state a boundary condition we cannot express, so they were imported as Reservoirs with no head",
       "nodeElevationUnresolved_one": "1 node has no elevation, because the terrain service had none for it",
       "nodeElevationUnresolved_other": "{{count}} nodes have no elevation, because the terrain service had none for them",
+      "junctionElevationMissing_one": "1 Junction states no elevation, so it was imported at elevation 0, which is what the source simulates it at",
+      "junctionElevationMissing_other": "{{count}} Junctions state no elevation, so they were imported at elevation 0, which is what the source simulates them at",
       "junctionDemandPatternUnreadable_one": "1 Junction has a demand whose pattern could not be read, so the demand was not imported",
       "junctionDemandPatternUnreadable_other": "{{count}} Junctions have demands whose patterns could not be read, so those demands were not imported",
       "customerPointDemandPatternUnreadable_one": "1 Customer point has a demand whose pattern could not be read, so the demand was not imported",
