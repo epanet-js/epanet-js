@@ -161,8 +161,8 @@ export const DataInputStep: React.FC<{
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto grow">
         {/* Left Column - File Input */}
-        <div className="bg-base space-y-6 h-full md:p-6 p-2">
-          <h2 className="text-size-heading-3 font-semibold text-default px-3">
+        <div className="bg-base h-full">
+          <h2 className="text-size-base font-semibold text-default px-3 pt-3">
             {translate("importCustomerPoints.dataSource.title")}
           </h2>
 
@@ -196,13 +196,12 @@ export const DataInputStep: React.FC<{
         </div>
 
         {/* Right Column - Video Tutorial */}
-        <div className="bg-base h-full space-y-6 md:p-6 p-2">
-          <h2 className="text-size-heading-3 font-semibold text-default">
+        <div className="bg-base h-full">
+          <h2 className="text-size-base font-semibold text-default px-3 pt-3">
             {translate("importCustomerPoints.wizard.videoTutorial.title")}
           </h2>
           <div
-            style={{ height: 216 }}
-            className="relative overflow-hidden rounded-base cursor-pointer"
+            className="relative overflow-hidden rounded-card cursor-pointer aspect-[7/5] mx-3 mt-3"
             onClick={() =>
               window.open(
                 customerPointsImportVideoUrl,
@@ -226,9 +225,9 @@ export const DataInputStep: React.FC<{
                 <div className="absolute inset-0 bg-base/20 rounded-full blur-md group-hover:blur-lg transition-all duration-300"></div>
 
                 {/* Main play button */}
-                <span className="relative inline-flex items-center justify-center rounded-full bg-black/60 group-hover:bg-black/80 text-white h-16 w-16 group-hover:scale-110 transition-all duration-300 shadow-lg">
+                <span className="relative inline-flex items-center justify-center rounded-full bg-black/60 group-hover:bg-black/80 text-white h-12 w-12 group-hover:scale-110 transition-all duration-300 shadow-lg">
                   <svg
-                    className="h-7 w-7 ml-1"
+                    className="h-6 w-6 ml-0.5"
                     fill="currentColor"
                     viewBox="0 0 24 24"
                   >
@@ -241,17 +240,10 @@ export const DataInputStep: React.FC<{
               <div className="absolute bottom-3 right-3 bg-black/70 text-white text-size-small px-2 py-1 rounded-micro">
                 5:23
               </div>
-
-              {/* Video title overlay */}
-              <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-black/80 to-transparent p-4">
-                <p className="text-white text-size-base font-medium">
-                  epanet-js Customer Points Import Tutorial
-                </p>
-              </div>
             </div>
           </div>
 
-          <p className="text-default text-size-base">
+          <p className="text-subtle text-size-base px-3 mt-3">
             <Trans
               i18nKey="importCustomerPoints.wizard.videoTutorial.description"
               components={{

@@ -19,7 +19,7 @@ export const DemandOptionsStep: React.FC<{
   return (
     <>
       <div className="overflow-y-auto grow space-y-4">
-        <h2 className="text-size-heading-3 font-semibold">
+        <h2 className="text-size-base font-semibold">
           {translate("importCustomerPoints.wizard.demandOptions.title")}
         </h2>
 

@@ -517,7 +517,7 @@ export const DataMappingStep: React.FC<{
   return (
     <>
       <div className="overflow-y-auto grow scroll-shadows">
-        <h2 className="text-size-heading-3 font-semibold">
+        <h2 className="text-size-base font-semibold">
           {translate("importCustomerPoints.wizard.dataMapping.title")}
         </h2>
 

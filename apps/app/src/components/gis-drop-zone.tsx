@@ -396,7 +396,7 @@ const FileDropArea = ({
       `}
       >
         <UploadIcon
-          className={`h-8 w-8 ${
+          className={`h-6 w-6 ${
             dragState === "over" ? "text-accent-hover" : "text-subtle"
           }`}
         />
@@ -404,14 +404,14 @@ const FileDropArea = ({
 
       <div className="text-center">
         <p
-          className={`text-size-heading-3 font-medium ${
+          className={`text-size-base font-medium ${
             dragState === "over" ? "text-accent" : "text-default"
           }`}
         >
           {dragState === "over" ? activeText : defaultText}
         </p>
 
-        <p className="text-size-base text-subtle mt-2">
+        <p className="text-size-base text-subtle mt-1">
           {supportedFormatsText}
         </p>
       </div>
