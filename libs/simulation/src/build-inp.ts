@@ -938,6 +938,7 @@ const collectUsedIds = (
         for (const demand of resolveDemands(
           getJunctionDemands(hydraulicModel.demands, junction.id),
           demandAdjustment,
+          hydraulicModel.patterns,
         )) {
           if (demand.baseDemand === 0 || !demand.patternId) continue;
           usedPatternIds.add(demand.patternId);
@@ -952,6 +953,7 @@ const collectUsedIds = (
             for (const demand of resolveDemands(
               getCustomerPointDemands(hydraulicModel.demands, cp.id),
               demandAdjustment,
+              hydraulicModel.patterns,
             )) {
               if (demand.baseDemand === 0 || !demand.patternId) continue;
               usedPatternIds.add(demand.patternId);
@@ -1230,6 +1232,7 @@ function* demandRows(
     for (const demand of resolveDemands(
       getJunctionDemands(hydraulicModel.demands, junction.id),
       demandAdjustment,
+      hydraulicModel.patterns,
     )) {
       if (demand.baseDemand === 0) continue;
 
@@ -1252,6 +1255,7 @@ function* demandRows(
         for (const demand of resolveDemands(
           getCustomerPointDemands(hydraulicModel.demands, cp.id),
           demandAdjustment,
+          hydraulicModel.patterns,
         )) {
           if (demand.baseDemand === 0) continue;
           const currentTotal = demandsByPattern.get(demand.patternId) ?? 0;

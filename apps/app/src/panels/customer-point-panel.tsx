@@ -107,8 +107,9 @@ export function CustomerPointPanel() {
     [storedDemands, hydraulicModel.patterns],
   );
   const resolvedDemands = useMemo(
-    () => resolveDemands(storedDemands, demandAdjustment),
-    [storedDemands, demandAdjustment],
+    () =>
+      resolveDemands(storedDemands, demandAdjustment, hydraulicModel.patterns),
+    [storedDemands, demandAdjustment, hydraulicModel.patterns],
   );
   const averageDemand = useMemo(
     () =>

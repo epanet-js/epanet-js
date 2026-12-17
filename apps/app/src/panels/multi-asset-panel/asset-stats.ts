@@ -314,7 +314,11 @@ const appendJunctionStats = (
   }
 
   const averageDemand = calculateAverageDemand(
-    resolveDemands(getJunctionDemands(demands, junction.id), demandAdjustment),
+    resolveDemands(
+      getJunctionDemands(demands, junction.id),
+      demandAdjustment,
+      patterns,
+    ),
     patterns,
   );
   updateQuantityStats(
@@ -431,6 +435,7 @@ const calculateCustomerPointsDemand = (
         resolveDemands(
           getCustomerPointDemands(demands, cp.id),
           demandAdjustment,
+          patterns,
         ),
         patterns,
       ),

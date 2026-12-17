@@ -523,7 +523,7 @@ const JunctionEditor = ({
       baseTotalDemand += baseDemand;
       totalDemand += demandAdjustment
         ? calculateAverageDemand(
-            resolveDemands(demands, demandAdjustment),
+            resolveDemands(demands, demandAdjustment, hydraulicModel.patterns),
             hydraulicModel.patterns,
           )
         : baseDemand;
@@ -861,7 +861,7 @@ const PipeEditor = ({
       baseTotalDemand += baseDemand;
       totalDemand += demandAdjustment
         ? calculateAverageDemand(
-            resolveDemands(demands, demandAdjustment),
+            resolveDemands(demands, demandAdjustment, hydraulicModel.patterns),
             hydraulicModel.patterns,
           )
         : baseDemand;

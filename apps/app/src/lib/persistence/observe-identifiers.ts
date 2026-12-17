@@ -100,12 +100,11 @@ export const observeReferencedIds = (
   if (qualityTraceNodeId !== null) {
     idPools.forPool("asset").observe(qualityTraceNodeId);
   }
+  const patternPool = idPools.forPool("pattern");
   for (const adjustment of demandAdjustments) {
-    observeAll(
-      "pattern",
-      Object.keys(adjustment.byPattern ?? {})
-        .filter((key) => key !== CONSTANT_PATTERN)
-        .map(Number),
-    );
+    for (const [key, rule] of Object.entries(adjustment.byPattern ?? {})) {
+      if (key !== CONSTANT_PATTERN) patternPool.observe(Number(key));
+      if (typeof rule?.swapTo === "number") patternPool.observe(rule.swapTo);
+    }
   }
 };

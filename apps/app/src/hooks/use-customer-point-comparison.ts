@@ -55,7 +55,7 @@ export function useCustomerPointComparison(
       customerPointId,
     );
     const baseAverage = calculateAverageDemand(
-      resolveDemands(baseDemands, mainDemandAdjustment),
+      resolveDemands(baseDemands, mainDemandAdjustment, baseModel.patterns),
       baseModel.patterns,
     );
     return {
@@ -72,6 +72,7 @@ export function useCustomerPointComparison(
     const baseDemands = resolveDemands(
       getCustomerPointDemands(baseModel.demands, customerPointId),
       mainDemandAdjustment,
+      baseModel.patterns,
     );
     return {
       hasChanged: !areDemandsEqual(currentDemands, baseDemands),

@@ -15,7 +15,7 @@ export const CONSTANT_PATTERN = "constant";
 
 export type DemandPatternKey = PatternId | typeof CONSTANT_PATTERN;
 
-export type PatternRule = { factor?: number };
+export type PatternRule = { factor?: number; swapTo?: DemandPatternKey };
 
 export type PatternRules = Partial<Record<DemandPatternKey, PatternRule>>;
 
@@ -39,6 +39,21 @@ export const ownPatternFactor = (
   key: DemandPatternKey,
 ): number | undefined => adjustment.byPattern?.[key]?.factor;
 
+export const ownPatternSwap = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+): DemandPatternKey | undefined => adjustment.byPattern?.[key]?.swapTo;
+
+export const adjustedPatternId = (
+  adjustment: DemandAdjustment,
+  patternId: PatternId | undefined,
+  patterns: Patterns,
+): PatternId | undefined => {
+  const swapTo = ownPatternSwap(adjustment, demandPatternKey(patternId));
+  if (swapTo === CONSTANT_PATTERN) return undefined;
+  return swapTo !== undefined && patterns.has(swapTo) ? swapTo : patternId;
+};
+
 export const patternFactor = (
   adjustment: DemandAdjustment,
   key: DemandPatternKey,
@@ -60,31 +75,65 @@ export const withDefaultFactor = (
   return next;
 };
 
-export const withPatternFactor = (
+const withPatternRule = (
   adjustment: DemandAdjustment,
   key: DemandPatternKey,
-  factor: number | undefined,
+  rule: PatternRule,
 ): DemandAdjustment => {
-  const rule: PatternRule = { ...adjustment.byPattern?.[key], factor };
-  if (factor === undefined) delete rule.factor;
-  const byPattern: PatternRules = { ...adjustment.byPattern, [key]: rule };
-  if (Object.keys(rule).length === 0) delete byPattern[key];
+  const definedRule: PatternRule = { ...rule };
+  if (definedRule.factor === undefined) delete definedRule.factor;
+  if (definedRule.swapTo === undefined) delete definedRule.swapTo;
+  const byPattern: PatternRules = {
+    ...adjustment.byPattern,
+    [key]: definedRule,
+  };
+  if (Object.keys(definedRule).length === 0) delete byPattern[key];
   const next: DemandAdjustment = { ...adjustment, byPattern };
   if (Object.keys(byPattern).length === 0) delete next.byPattern;
   return next;
 };
 
+export const withPatternFactor = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  factor: number | undefined,
+): DemandAdjustment =>
+  withPatternRule(adjustment, key, { ...adjustment.byPattern?.[key], factor });
+
+export const withPatternSwap = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  swapTo: DemandPatternKey | undefined,
+): DemandAdjustment =>
+  withPatternRule(adjustment, key, {
+    ...adjustment.byPattern?.[key],
+    swapTo: swapTo === key ? undefined : swapTo,
+  });
+
+export const withoutPatternRule = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+): DemandAdjustment => withPatternRule(adjustment, key, {});
+
 export const resolveDemands = (
   demands: Demand[],
   adjustment: DemandAdjustment | undefined,
+  patterns: Patterns,
 ): Demand[] =>
   adjustment
-    ? demands.map((demand) => ({
-        ...demand,
-        baseDemand:
+    ? demands.map((demand) => {
+        const baseDemand =
           demand.baseDemand *
-          demandAdjustmentFactor(adjustment, demand.patternId),
-      }))
+          demandAdjustmentFactor(adjustment, demand.patternId);
+        const patternId = adjustedPatternId(
+          adjustment,
+          demand.patternId,
+          patterns,
+        );
+        return patternId === demand.patternId
+          ? { ...demand, baseDemand }
+          : { ...demand, baseDemand, patternId };
+      })
     : demands;
 
 const factorFor = (
@@ -103,23 +152,29 @@ export const averageAdjustedDemand = (
   adjustment: DemandAdjustment | undefined,
   patterns: Patterns,
 ): number =>
-  demands.reduce(
-    (total, demand) =>
+  demands.reduce((total, demand) => {
+    const patternId = adjustment
+      ? adjustedPatternId(adjustment, demand.patternId, patterns)
+      : demand.patternId;
+    return (
       total +
       demand.baseDemand *
         factorFor(demand, adjustment) *
-        (demand.patternId
-          ? averagePatternMultiplier(demand.patternId, patterns)
-          : 1),
-    0,
-  );
+        (patternId ? averagePatternMultiplier(patternId, patterns) : 1)
+    );
+  }, 0);
 
 export const demandAdjustmentUsingPattern = (
   adjustments: DemandAdjustment[],
   patternId: PatternId,
 ): DemandAdjustment | undefined =>
-  adjustments.find(
-    (adjustment) => ownPatternFactor(adjustment, patternId) !== undefined,
+  adjustments.find((adjustment) =>
+    Object.entries(adjustment.byPattern ?? {}).some(
+      ([key, rule]) =>
+        rule?.swapTo === patternId ||
+        (key === String(patternId) &&
+          (rule?.factor !== undefined || rule?.swapTo !== undefined)),
+    ),
   );
 
 export const isPatternUsedByDemandAdjustments = (
@@ -321,7 +376,7 @@ export const buildUpdatedDemandAdjustments = (
 ): DemandAdjustments => {
   const versioned = adjustments.map((adjustment) => {
     const previous = findDemandAdjustment(demandAdjustments, adjustment.id);
-    return previous && areDemandFactorsEqual(previous, adjustment)
+    return previous && areDemandRulesEqual(previous, adjustment)
       ? { ...adjustment, version: previous.version }
       : { ...adjustment, version: newDemandAdjustmentVersion() };
   });
@@ -374,10 +429,10 @@ export const areDemandAdjustmentListsEqual = (
     (adjustment, i) =>
       adjustment.id === b[i].id &&
       adjustment.label === b[i].label &&
-      areDemandFactorsEqual(adjustment, b[i]),
+      areDemandRulesEqual(adjustment, b[i]),
   );
 
-export const areDemandFactorsEqual = (
+export const areDemandRulesEqual = (
   a: DemandAdjustment | undefined,
   b: DemandAdjustment | undefined,
 ): boolean =>
@@ -394,6 +449,10 @@ const areRulesByPatternEqual = (
   const other: Record<string, PatternRule | undefined> = b;
   return (
     entries.length === Object.keys(b).length &&
-    entries.every(([key, rule]) => other[key]?.factor === rule?.factor)
+    entries.every(
+      ([key, rule]) =>
+        other[key]?.factor === rule?.factor &&
+        other[key]?.swapTo === rule?.swapTo,
+    )
   );
 };

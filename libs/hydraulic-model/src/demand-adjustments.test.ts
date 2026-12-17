@@ -10,6 +10,9 @@ import {
   computeDemandDistribution,
   withDefaultFactor,
   withPatternFactor,
+  withPatternSwap,
+  withoutPatternRule,
+  ownPatternSwap,
   BASE_DEMAND_ADJUSTMENT_ID,
   type DemandAdjustment,
   type DemandAdjustments,
@@ -22,7 +25,7 @@ import {
   newDemandAdjustmentId,
   buildUpdatedDemandAdjustments,
   withActiveDemandAdjustment,
-  areDemandFactorsEqual,
+  areDemandRulesEqual,
   computePatternAverages,
   totalAdjustedAverageDemand,
   weightedPatternFactor,
@@ -228,22 +231,31 @@ describe("buildUpdatedDemandAdjustments versions", () => {
   });
 });
 
-describe("areDemandFactorsEqual", () => {
+describe("areDemandRulesEqual", () => {
   it("is true for adjustments with the same factors and different labels", () => {
     expect(
-      areDemandFactorsEqual(maxDay, { ...maxDay, id: "other", label: "Other" }),
+      areDemandRulesEqual(maxDay, { ...maxDay, id: "other", label: "Other" }),
     ).toBe(true);
   });
 
   it("is false when a pattern factor differs", () => {
     expect(
-      areDemandFactorsEqual(maxDay, withPatternFactor(maxDay, LEAKAGE, 0)),
+      areDemandRulesEqual(maxDay, withPatternFactor(maxDay, LEAKAGE, 0)),
+    ).toBe(false);
+  });
+
+  it("is false when a pattern swap differs", () => {
+    expect(
+      areDemandRulesEqual(
+        maxDay,
+        withPatternSwap(maxDay, LEAKAGE, RESIDENTIAL),
+      ),
     ).toBe(false);
   });
 
   it("treats Base as equal only to Base", () => {
-    expect(areDemandFactorsEqual(undefined, undefined)).toBe(true);
-    expect(areDemandFactorsEqual(undefined, minNight)).toBe(false);
+    expect(areDemandRulesEqual(undefined, undefined)).toBe(true);
+    expect(areDemandRulesEqual(undefined, minNight)).toBe(false);
   });
 });
 
@@ -650,16 +662,99 @@ describe("resolveDemands", () => {
     },
   };
 
+  const patterns: Patterns = new Map([
+    [RESIDENTIAL, { id: RESIDENTIAL, label: "RES", multipliers: [1, 2] }],
+    [LEAKAGE, { id: LEAKAGE, label: "LEAK", multipliers: [1] }],
+  ]);
+
   it("returns the demands as they are without an adjustment", () => {
-    expect(resolveDemands(demands, undefined)).toBe(demands);
+    expect(resolveDemands(demands, undefined, patterns)).toBe(demands);
+  });
+
+  it("swaps the pattern and keeps scaling by the base pattern's factor", () => {
+    const swapped = withPatternSwap(adjustment, RESIDENTIAL, LEAKAGE);
+
+    expect(resolveDemands(demands, swapped, patterns)).toEqual([
+      { baseDemand: 20, patternId: LEAKAGE },
+      { baseDemand: 2, patternId: LEAKAGE },
+      { baseDemand: -2 },
+    ]);
+  });
+
+  it("swaps a pattern for the constant pattern", () => {
+    const swapped = withPatternSwap(minNight, RESIDENTIAL, CONSTANT_PATTERN);
+
+    expect(resolveDemands(demands, swapped, patterns)[0]).toEqual({
+      baseDemand: 10,
+      patternId: undefined,
+    });
+  });
+
+  it("swaps the constant pattern for a pattern", () => {
+    const swapped = withPatternSwap(minNight, CONSTANT_PATTERN, LEAKAGE);
+
+    expect(resolveDemands(demands, swapped, patterns)[2]).toEqual({
+      baseDemand: 2,
+      patternId: LEAKAGE,
+    });
+  });
+
+  it("does not chain swaps", () => {
+    const chained = withPatternSwap(
+      withPatternSwap(minNight, RESIDENTIAL, LEAKAGE),
+      LEAKAGE,
+      RESIDENTIAL,
+    );
+
+    expect(
+      resolveDemands(demands, chained, patterns).map((d) => d.patternId),
+    ).toEqual([LEAKAGE, RESIDENTIAL, undefined]);
+  });
+
+  it("keeps the pattern when the swap target does not exist", () => {
+    const MISSING = 99;
+    const swapped = withPatternSwap(minNight, RESIDENTIAL, MISSING);
+
+    expect(resolveDemands(demands, swapped, patterns)).toEqual(demands);
   });
 
   it("scales each demand by its pattern's factor, falling back to the default", () => {
-    expect(resolveDemands(demands, adjustment)).toEqual([
+    expect(resolveDemands(demands, adjustment, patterns)).toEqual([
       { baseDemand: 20, patternId: RESIDENTIAL },
       { baseDemand: 2, patternId: LEAKAGE },
       { baseDemand: -2 },
     ]);
+  });
+});
+
+describe("pattern swaps", () => {
+  it("stores no swap to the rule's own pattern", () => {
+    expect(withPatternSwap(minNight, RESIDENTIAL, RESIDENTIAL)).toEqual(
+      minNight,
+    );
+  });
+
+  it("keeps the factor when the swap is cleared", () => {
+    const both = withPatternSwap(
+      withPatternFactor(minNight, RESIDENTIAL, 2),
+      RESIDENTIAL,
+      LEAKAGE,
+    );
+
+    expect(ownPatternSwap(both, RESIDENTIAL)).toEqual(LEAKAGE);
+    expect(withPatternSwap(both, RESIDENTIAL, undefined).byPattern).toEqual({
+      [RESIDENTIAL]: { factor: 2 },
+    });
+  });
+
+  it("removes a whole rule", () => {
+    const both = withPatternSwap(
+      withPatternFactor(minNight, RESIDENTIAL, 2),
+      RESIDENTIAL,
+      LEAKAGE,
+    );
+
+    expect(withoutPatternRule(both, RESIDENTIAL)).toEqual(minNight);
   });
 });
 
@@ -674,6 +769,23 @@ describe("isPatternUsedByDemandAdjustments", () => {
   it("is true when an adjustment has a rule for the pattern", () => {
     expect(isPatternUsedByDemandAdjustments([withRule], RESIDENTIAL)).toBe(
       true,
+    );
+  });
+
+  it("is true when a rule swaps to the pattern", () => {
+    const swapped = withPatternSwap(withRule, RESIDENTIAL, LEAKAGE);
+
+    expect(isPatternUsedByDemandAdjustments([swapped], LEAKAGE)).toBe(true);
+  });
+
+  it("is false for a rule without a factor or a swap", () => {
+    const emptyRule: DemandAdjustment = {
+      ...withRule,
+      byPattern: { [RESIDENTIAL]: {} },
+    };
+
+    expect(isPatternUsedByDemandAdjustments([emptyRule], RESIDENTIAL)).toBe(
+      false,
     );
   });
 

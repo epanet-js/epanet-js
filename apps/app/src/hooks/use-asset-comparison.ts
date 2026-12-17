@@ -95,7 +95,7 @@ export function useAssetComparison(asset: Asset | undefined) {
     const baseDemands = getJunctionDemands(baseModel.demands, asset.id);
 
     const baseDirectDemand = calculateAverageDemand(
-      resolveDemands(baseDemands, mainDemandAdjustment),
+      resolveDemands(baseDemands, mainDemandAdjustment, baseModel.patterns),
       baseModel.patterns,
     );
 
@@ -114,6 +114,7 @@ export function useAssetComparison(asset: Asset | undefined) {
     const baseDirectDemands = resolveDemands(
       getJunctionDemands(baseModel.demands, asset.id),
       mainDemandAdjustment,
+      baseModel.patterns,
     );
 
     return {
@@ -234,6 +235,7 @@ export function useAssetComparison(asset: Asset | undefined) {
           resolveDemands(
             getCustomerPointDemands(baseModel.demands, cp.id),
             mainDemandAdjustment,
+            baseModel.patterns,
           ),
           baseModel.patterns,
         ),

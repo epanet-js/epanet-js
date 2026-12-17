@@ -574,8 +574,8 @@ export const useDemandsComparison = ({
     [demands, patterns],
   );
   const resolvedDemands = useMemo(
-    () => resolveDemands(demands, demandAdjustment),
-    [demands, demandAdjustment],
+    () => resolveDemands(demands, demandAdjustment, patterns),
+    [demands, demandAdjustment, patterns],
   );
   const averageDemand = useMemo(
     () =>

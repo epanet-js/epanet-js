@@ -98,7 +98,7 @@ export const computeCustomerPointsStats = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      resolveDemands(cpDemands, demandAdjustment),
+      resolveDemands(cpDemands, demandAdjustment, patterns),
       patterns,
       patternAvgCache,
     );
@@ -180,7 +180,7 @@ export const computeCustomerPointsSummary = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      resolveDemands(cpDemands, demandAdjustment),
+      resolveDemands(cpDemands, demandAdjustment, patterns),
       patterns,
       patternAvgCache,
     );

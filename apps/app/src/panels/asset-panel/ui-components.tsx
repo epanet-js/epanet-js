@@ -1016,6 +1016,7 @@ const CustomerPointsPopover = ({
               resolveDemands(
                 getCustomerPointDemands(demands, customerPoint.id),
                 demandAdjustment,
+                patterns,
               ),
               patterns,
             );
