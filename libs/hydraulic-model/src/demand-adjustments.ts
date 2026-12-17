@@ -44,14 +44,25 @@ export const ownPatternSwap = (
   key: DemandPatternKey,
 ): DemandPatternKey | undefined => adjustment.byPattern?.[key]?.swapTo;
 
+const swapTarget = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  patternExists: (patternId: PatternId) => boolean,
+): DemandPatternKey => {
+  const swapTo = ownPatternSwap(adjustment, key);
+  if (swapTo === undefined) return key;
+  return swapTo === CONSTANT_PATTERN || patternExists(swapTo) ? swapTo : key;
+};
+
 export const adjustedPatternId = (
   adjustment: DemandAdjustment,
   patternId: PatternId | undefined,
   patterns: Patterns,
 ): PatternId | undefined => {
-  const swapTo = ownPatternSwap(adjustment, demandPatternKey(patternId));
-  if (swapTo === CONSTANT_PATTERN) return undefined;
-  return swapTo !== undefined && patterns.has(swapTo) ? swapTo : patternId;
+  const target = swapTarget(adjustment, demandPatternKey(patternId), (id) =>
+    patterns.has(id),
+  );
+  return target === CONSTANT_PATTERN ? undefined : target;
 };
 
 export const patternFactor = (
@@ -242,17 +253,31 @@ export const computePatternAverages = (
   patterns: Patterns,
 ): PatternAverages => {
   const averages: PatternAverages = new Map();
-  for (const key of distribution.keys()) {
-    averages.set(
-      key,
-      key === CONSTANT_PATTERN ? 1 : averagePatternMultiplier(key, patterns),
-    );
+  if (distribution.has(CONSTANT_PATTERN)) averages.set(CONSTANT_PATTERN, 1);
+  for (const patternId of patterns.keys()) {
+    averages.set(patternId, averagePatternMultiplier(patternId, patterns));
   }
   return averages;
 };
 
+export const adjustedPatternKey = (
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  averages: PatternAverages,
+): DemandPatternKey =>
+  swapTarget(adjustment, key, (patternId) => averages.has(patternId));
+
 const averageOf = (averages: PatternAverages, key: DemandPatternKey) =>
   averages.get(key) ?? 1;
+
+export const swappedAverageDemand = (
+  baseDemand: number,
+  adjustment: DemandAdjustment,
+  key: DemandPatternKey,
+  averages: PatternAverages,
+): number =>
+  baseDemand *
+  averageOf(averages, adjustedPatternKey(adjustment, key, averages));
 
 export const adjustedAverageDemand = (
   baseDemand: number,
@@ -260,7 +285,8 @@ export const adjustedAverageDemand = (
   key: DemandPatternKey,
   averages: PatternAverages,
 ): number =>
-  baseDemand * patternFactor(adjustment, key) * averageOf(averages, key);
+  swappedAverageDemand(baseDemand, adjustment, key, averages) *
+  patternFactor(adjustment, key);
 
 export const totalAdjustedAverageDemand = (
   distribution: DemandDistribution,
@@ -288,7 +314,7 @@ export const weightedPatternFactor = (
   for (const key of keys) {
     const keyBase = distribution.get(key);
     if (keyBase === undefined) continue;
-    const keyAverage = keyBase * averageOf(averages, key);
+    const keyAverage = swappedAverageDemand(keyBase, adjustment, key, averages);
     average += keyAverage;
     weighted += keyAverage * patternFactor(adjustment, key);
   }

@@ -11,6 +11,7 @@ import {
   applyRowEdits,
   buildAdjustmentRows,
   existingPatternKeys,
+  swapOptions,
   unadjustedKeys,
 } from "./demand-adjustment-editor";
 
@@ -62,6 +63,15 @@ describe("buildAdjustmentRows", () => {
 
     expect(rows.map((row) => row.averageDemand)).toEqual([15, 4]);
   });
+
+  it("gives a swapped pattern its base demand averaged over the pattern it swaps to", () => {
+    const swapped: DemandAdjustment = {
+      ...maxDay,
+      byPattern: { [LEAKAGE]: { swapTo: RESIDENTIAL } },
+    };
+
+    expect(rowsFor([LEAKAGE], swapped)[0].averageDemand).toEqual(30 * 1.5);
+  });
 });
 
 describe("existingPatternKeys", () => {
@@ -83,6 +93,33 @@ describe("unadjustedKeys", () => {
   it("lists the patterns with demand that have no row", () => {
     expect(unadjustedKeys(distribution, [RESIDENTIAL, LEAKAGE])).toEqual([
       INDUSTRIAL,
+      CONSTANT_PATTERN,
+    ]);
+  });
+});
+
+describe("swapOptions", () => {
+  const patterns: Patterns = new Map([
+    [
+      RESIDENTIAL,
+      {
+        id: RESIDENTIAL,
+        label: "RESIDENTIAL",
+        type: "demand",
+        multipliers: [],
+      },
+    ],
+    [
+      LEAKAGE,
+      { id: LEAKAGE, label: "LEAKAGE", type: "demand", multipliers: [] },
+    ],
+    [INDUSTRIAL, { id: INDUSTRIAL, label: "INDUSTRIAL", multipliers: [] }],
+  ]);
+
+  it("offers the demand patterns by name and the constant pattern last", () => {
+    expect(swapOptions(patterns, labelOf).map((o) => o.value)).toEqual([
+      LEAKAGE,
+      RESIDENTIAL,
       CONSTANT_PATTERN,
     ]);
   });
@@ -131,11 +168,63 @@ describe("applyRowEdits", () => {
     expect(result.byPattern).toEqual({ [RESIDENTIAL]: { factor: 3 } });
   });
 
+  it("sets a picked pattern as the pattern's swap and keeps its factor", () => {
+    const rows = rowsFor([RESIDENTIAL]);
+
+    const result = applyRowEdits(
+      maxDay,
+      rows,
+      edit(rows, RESIDENTIAL, { swapTo: LEAKAGE }),
+      averages,
+    );
+
+    expect(result.byPattern).toEqual({
+      [RESIDENTIAL]: { factor: 2, swapTo: LEAKAGE },
+    });
+  });
+
+  it("clears the swap when no change is picked", () => {
+    const swapped: DemandAdjustment = {
+      ...maxDay,
+      byPattern: { [RESIDENTIAL]: { swapTo: CONSTANT_PATTERN } },
+    };
+    const rows = rowsFor([RESIDENTIAL], swapped);
+
+    const result = applyRowEdits(
+      swapped,
+      rows,
+      edit(rows, RESIDENTIAL, { swapTo: null }),
+      averages,
+    );
+
+    expect(result.byPattern).toBeUndefined();
+  });
+
+  it("turns a typed scaled demand into a factor over the pattern it swaps to", () => {
+    const swapped: DemandAdjustment = {
+      ...maxDay,
+      byPattern: { [RESIDENTIAL]: { swapTo: LEAKAGE } },
+    };
+    const rows = rowsFor([RESIDENTIAL], swapped);
+
+    const result = applyRowEdits(
+      swapped,
+      rows,
+      edit(rows, RESIDENTIAL, { scaled: 30 }),
+      averages,
+    );
+
+    expect(result.byPattern).toEqual({
+      [RESIDENTIAL]: { factor: 3, swapTo: LEAKAGE },
+    });
+  });
+
   it("ignores rows that were not in the table, such as ones a paste added", () => {
     const rows = rowsFor([RESIDENTIAL]);
     const pasted: AdjustmentRow = {
       key: -1,
       label: "",
+      swapTo: null,
       base: 0,
       averageDemand: 0,
       factor: 4,

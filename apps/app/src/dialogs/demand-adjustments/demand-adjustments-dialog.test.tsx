@@ -10,6 +10,7 @@ import {
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { AuthMockProvider, aUser } from "src/__helpers__/auth-mock";
 import { setBranchesState } from "src/__helpers__/branches";
+import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import { stubUserTracking } from "src/__helpers__/user-tracking";
 import { Persistence } from "src/lib/persistence/persistence";
 import { PersistenceContext } from "src/lib/persistence/context";
@@ -180,6 +181,52 @@ describe("DemandAdjustmentsDialog", () => {
       expect(storedOf(store).adjustments[0].byPattern).toEqual({
         [IDS.RESIDENTIAL]: { factor: -2 },
       }),
+    );
+  });
+
+  it("swaps a pattern for another one", async () => {
+    stubFeatureOn("FLAG_DEMAND_PATTERN_SWAP");
+    const user = setupUser();
+    const store = aStoreWithMaxDayActive();
+    renderDialog(store);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add pattern rule" }),
+    );
+    await user.click(screen.getByText("RESIDENTIAL"));
+    await user.click(
+      within(screen.getByRole("grid")).getByRole("button", {
+        name: "No change",
+      }),
+    );
+    await user.click(screen.getByRole("option", { name: "INDUSTRIAL" }));
+    await save(user);
+
+    await waitFor(() =>
+      expect(storedOf(store).adjustments[0].byPattern).toEqual({
+        [IDS.RESIDENTIAL]: { swapTo: IDS.INDUSTRIAL },
+      }),
+    );
+  });
+
+  it("does not let a rule swap to its own pattern", async () => {
+    stubFeatureOn("FLAG_DEMAND_PATTERN_SWAP");
+    const user = setupUser();
+    renderDialog(aStoreWithMaxDayActive());
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add pattern rule" }),
+    );
+    await user.click(screen.getByText("RESIDENTIAL"));
+    await user.click(
+      within(screen.getByRole("grid")).getByRole("button", {
+        name: "No change",
+      }),
+    );
+
+    expect(screen.getByRole("option", { name: "RESIDENTIAL" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
     );
   });
 });

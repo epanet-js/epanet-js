@@ -39,6 +39,7 @@ type FilterableSelectCellProps<
   createLabel?: (query: string) => string;
   validateNew?: (query: string) => boolean;
   onHighlightChange?: (value: T | null) => void;
+  isOptionDisabled?: (value: T, row: unknown) => boolean;
 };
 
 // Creatable columns hold free text, where a value differing only in case is the
@@ -67,6 +68,7 @@ export function FilterableSelectCell({
   isActive,
   editMode,
   readOnly,
+  row,
   options,
   placeholder,
   emptyOptionLabel,
@@ -76,6 +78,7 @@ export function FilterableSelectCell({
   createLabel,
   validateNew,
   onHighlightChange,
+  isOptionDisabled,
 }: CellProps<string | number | boolean | null> &
   FilterableSelectCellProps<string | number | boolean>) {
   const isForm = variant === "form";
@@ -100,10 +103,12 @@ export function FilterableSelectCell({
         ? options.map((o) => ({
             value: o.value,
             label: o.label,
-            disabled: o.enabled === false,
+            disabled:
+              o.enabled === false ||
+              (isOptionDisabled?.(o.value, row) ?? false),
           }))
         : [],
-    [options, isOpen],
+    [options, isOpen, isOptionDisabled, row],
   );
 
   const selectedOption = useMemo(
@@ -213,7 +218,10 @@ export function FilterableSelectCell({
             type="button"
             tabIndex={isForm ? 0 : -1}
             onKeyDown={handleTriggerKeyDown}
-            className="w-full h-full pl-2 flex items-center justify-between gap-1 text-size-base text-default bg-transparent border-none outline-hidden text-left min-w-0"
+            className={clsx(
+              "w-full h-full pl-2 flex items-center justify-between gap-1 text-size-base text-default bg-transparent border-none outline-hidden text-left min-w-0",
+              isForm && "pr-1",
+            )}
           >
             <span className={clsx("truncate", isEmptyValue && "text-subtle")}>
               {displayLabel}
@@ -280,6 +288,7 @@ export function filterableSelectColumn<
     validateNew?: (query: string) => boolean;
     validate?: (value: T) => boolean;
     onHighlightChange?: (value: T | null) => void;
+    isOptionDisabled?: (value: T, row: TData) => boolean;
   },
 ): GridColumn<TData> {
   const isEmpty = isSelectorEmpty(options.options, {
@@ -352,6 +361,11 @@ export function filterableSelectColumn<
           onHighlightChange={
             options.onHighlightChange as
               | ((value: string | number | boolean | null) => void)
+              | undefined
+          }
+          isOptionDisabled={
+            options.isOptionDisabled as
+              | ((value: string | number | boolean, row: unknown) => boolean)
               | undefined
           }
         />

@@ -28,6 +28,7 @@ import {
   areDemandRulesEqual,
   computePatternAverages,
   totalAdjustedAverageDemand,
+  adjustedAverageDemand,
   weightedPatternFactor,
   factorForAverageDemand,
   isPatternUsedByDemandAdjustments,
@@ -592,6 +593,32 @@ describe("average demand under an adjustment", () => {
         [LEAKAGE, 1],
         [CONSTANT_PATTERN, 1],
       ]),
+    );
+  });
+
+  it("averages a swapped pattern's demand over the pattern it swaps to", () => {
+    const swapped = withPatternSwap(adjustment, RESIDENTIAL, LEAKAGE);
+
+    expect(adjustedAverageDemand(10, swapped, RESIDENTIAL, averages)).toEqual(
+      10 * 2 * 1,
+    );
+  });
+
+  it("weights the factors by the average demand after the swap", () => {
+    const swapped = withPatternSwap(adjustment, RESIDENTIAL, LEAKAGE);
+    const totalAverageAfterSwap = 10 * 1 + 30 + 4;
+
+    expect(
+      totalAverageAfterSwap *
+        weightedPatternFactor(distribution, swapped, averages),
+    ).toBeCloseTo(totalAdjustedAverageDemand(distribution, swapped, averages));
+  });
+
+  it("averages over the own pattern when the swap target does not exist", () => {
+    const swapped = withPatternSwap(adjustment, RESIDENTIAL, 99);
+
+    expect(adjustedAverageDemand(10, swapped, RESIDENTIAL, averages)).toEqual(
+      10 * 2 * 1.5,
     );
   });
 

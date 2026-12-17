@@ -2064,6 +2064,8 @@
     "scaling": "Demand scaling",
     "patternColumn": "Pattern",
     "factorColumn": "Factor",
+    "swapColumn": "Replace with",
+    "noSwap": "No change",
     "averageDemand": "Average demand",
     "scaledDemand": "Scaled demand",
     "fallbackFactor": "Fallback factor",
