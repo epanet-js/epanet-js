@@ -41,6 +41,8 @@ export const issueCodes = [
   "scheduledRatioPrvUnsupported",
   "flowModulatedSetpointUnsupported",
   "flowModulatedSourceNotFound",
+  "tankLevelFlowAsRules",
+  "tankLevelFlowUnsupported",
   "tankFloatControlUnsupported",
   "customAttributeValueUnreadable",
   "zoneGeometryUnreadable",

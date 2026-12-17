@@ -304,6 +304,7 @@ export type NetworkData = {
   patternTimeStep?: number;
   simulationDuration?: number;
   qualityTimeStep?: number;
+  ruleTimeStep?: number;
   viscosity?: number;
   trials?: number;
   headError?: number;

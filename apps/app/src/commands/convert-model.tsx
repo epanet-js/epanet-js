@@ -388,6 +388,7 @@ const withSourceHydraulics = (
     patternTimeStep,
     simulationDuration,
     qualityTimeStep,
+    ruleTimeStep,
     viscosity,
     trials,
     headError,
@@ -409,6 +410,7 @@ const withSourceHydraulics = (
     ...(qualityTimeStep === undefined
       ? {}
       : { qualityTimestep: qualityTimeStep }),
+    ...(ruleTimeStep === undefined ? {} : { ruleTimestep: ruleTimeStep }),
   };
 
   return {
