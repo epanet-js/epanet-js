@@ -13,6 +13,20 @@ export const useActiveDemandAdjustment = (): DemandAdjustment | undefined => {
   return activeDemandAdjustment(demandAdjustments);
 };
 
+export const demandAdjustmentKinds = (
+  adjustment: DemandAdjustment | undefined,
+): ("globalScaling" | "patternScaling")[] => {
+  if (adjustment === undefined) return [];
+  const kinds: ("globalScaling" | "patternScaling")[] = [];
+  if (adjustment.defaultFactor !== undefined && adjustment.defaultFactor !== 1)
+    kinds.push("globalScaling");
+  const hasPatternRules = Object.values(adjustment.byPattern ?? {}).some(
+    (rule) => rule?.factor !== undefined,
+  );
+  if (hasPatternRules) kinds.push("patternScaling");
+  return kinds;
+};
+
 export const useMainActiveDemandAdjustment = ():
   | DemandAdjustment
   | undefined => {

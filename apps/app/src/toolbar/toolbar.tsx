@@ -36,6 +36,10 @@ import {
 } from "src/commands/run-simulation";
 import { useShowReport } from "src/commands/show-report";
 import { useUserTracking } from "src/infra/user-tracking";
+import {
+  demandAdjustmentKinds,
+  useActiveDemandAdjustment,
+} from "src/hooks/use-active-demand-adjustment";
 import { useHistoryControl } from "src/commands/history-control";
 import {
   showSimulationSettingsShortcut,
@@ -93,6 +97,7 @@ export const Toolbar = ({
 
   const simulation = useAtomValue(simulationDerivedAtom);
   const simulationSettings = useAtomValue(simulationSettingsDerivedAtom);
+  const activeDemandAdjustment = useActiveDemandAdjustment();
   const canUndo = useAtomValue(canUndoDerivedAtom);
   const canRedo = useAtomValue(canRedoDerivedAtom);
   const isMdOrLarger = useBreakpoint("md");
@@ -177,6 +182,7 @@ export const Toolbar = ({
               name: "simulation.executed",
               source: "toolbar",
               qualityType: simulationSettings.qualitySimulationType,
+              demandAdjustments: demandAdjustmentKinds(activeDemandAdjustment),
             });
             void runSimulation();
           }}

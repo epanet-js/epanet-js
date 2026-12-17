@@ -347,6 +347,7 @@ type SimulationExecuted = {
   name: "simulation.executed";
   source: "shortcut" | "toolbar";
   qualityType: QualitySimulationType;
+  demandAdjustments: ("globalScaling" | "patternScaling")[];
 };
 
 type SimulationValidationIssuesFound = {

@@ -2,6 +2,10 @@ import { useHotkeys } from "src/keyboard/hotkeys";
 import { showReportShorcut, useShowReport } from "src/commands/show-report";
 import { useUserTracking } from "src/infra/user-tracking";
 import {
+  demandAdjustmentKinds,
+  useActiveDemandAdjustment,
+} from "src/hooks/use-active-demand-adjustment";
+import {
   runSimulationShortcut,
   useRunSimulation,
 } from "src/commands/run-simulation";
@@ -133,6 +137,7 @@ export const CommandShortcuts = () => {
   const reverseLinkAction = useReverseLink();
   const simulation = useAtomValue(simulationDerivedAtom);
   const simulationSettings = useAtomValue(simulationSettingsDerivedAtom);
+  const activeDemandAdjustment = useActiveDemandAdjustment();
   const isScriptSimulating = useAtomValue(isScriptSimulatingAtom);
   const toggleLeftPanel = useToggleLeftPanel();
   const toggleSidePanel = useToggleSidePanel();
@@ -184,10 +189,16 @@ export const CommandShortcuts = () => {
         name: "simulation.executed",
         source: "shortcut",
         qualityType: simulationSettings.qualitySimulationType,
+        demandAdjustments: demandAdjustmentKinds(activeDemandAdjustment),
       });
       void runSimulation();
     },
-    [runSimulationShortcut, runSimulation, isScriptSimulating],
+    [
+      runSimulationShortcut,
+      runSimulation,
+      isScriptSimulating,
+      activeDemandAdjustment,
+    ],
     "Run simulation",
   );
 
