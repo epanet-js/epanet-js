@@ -34,6 +34,7 @@ import { addCustomerPoints } from "./build-customer-points";
 import { addPatterns } from "./build-patterns";
 import { addCurves } from "./build-curves";
 import { addPipe, addPump, addValve } from "./build-links";
+import { placeholderPipeDiameters } from "./placeholder-diameters";
 import { deactivateStrandedNodes } from "./active-topology";
 import { addControls } from "./build-controls";
 import { addRules } from "./build-rules";
@@ -173,8 +174,29 @@ export const buildModel = (
     toFlow: converterFor(network.units.flow, spec.units.flow),
   };
 
+  const replacedDiameters = placeholderPipeDiameters(
+    network.pipes,
+    converterFor(network.units.diameter ?? spec.units.diameter, "mm"),
+  );
   for (const pipeData of network.pipes) {
-    addPipe(hydraulicModel, factories.assetFactory, pipeData, linkContext);
+    const diameter = replacedDiameters.get(pipeData.ref);
+    if (diameter === undefined) {
+      addPipe(hydraulicModel, factories.assetFactory, pipeData, linkContext);
+      continue;
+    }
+
+    addPipe(
+      hydraulicModel,
+      factories.assetFactory,
+      { ...pipeData, diameter },
+      linkContext,
+    );
+    issues.add({
+      code: "pipeDiameterImplausible",
+      severity: "warning",
+      ref: pipeData.ref,
+      label: linkContext.linkLabelByRef.get(pipeData.ref),
+    });
   }
 
   for (const pumpData of network.pumps) {

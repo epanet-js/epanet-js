@@ -22,6 +22,7 @@ export const issueCodes = [
   "linkHydraulicsMissing",
   "pipeHeadlossFormulaUnsupported",
   "pipeParallelCountUnsupported",
+  "pipeDiameterImplausible",
   "valveKindUnknown",
   "valveBuiltinCurveUnknown",
   "valveScheduleUnreadable",

@@ -118,6 +118,98 @@ describe("build pipes from network data", () => {
     expect(pipe.diameter).toEqual(0);
   });
 
+  it("gives a pipe wider than 5000 mm the diameter of the widest pipe it connects to, and reports it", () => {
+    const { hydraulicModel, issues } = buildModel(
+      aNetwork({
+        junctions: [
+          ...twoJunctions,
+          aJunction({ ref: "3", label: "J3", coordinates: [2, 0] }),
+          aJunction({ ref: "4", label: "J4", coordinates: [3, 0] }),
+        ],
+        pipes: [
+          aPipe({ ref: "10", label: "P1", diameter: 9999 }),
+          aPipe({
+            ref: "11",
+            startNodeRef: "2",
+            endNodeRef: "3",
+            diameter: 80,
+          }),
+          aPipe({
+            ref: "12",
+            startNodeRef: "1",
+            endNodeRef: "4",
+            diameter: 150,
+          }),
+        ],
+        units: { flow: "l/s", diameter: "mm" },
+      }),
+      { projections: aCatalogue() },
+    );
+
+    const pipe = getByLabel(hydraulicModel.assets, "P1") as Pipe;
+    expect(pipe.diameter).toEqual(150);
+    expect(issues).toEqual([
+      {
+        code: "pipeDiameterImplausible",
+        severity: "warning",
+        ref: "10",
+        label: "P1",
+      },
+    ]);
+  });
+
+  it("gives a pipe wider than 5000 mm the diameter of the widest pipe in the network when no pipe shares its ends", () => {
+    const { hydraulicModel } = buildModel(
+      aNetwork({
+        junctions: [
+          ...twoJunctions,
+          aJunction({ ref: "3", label: "J3", coordinates: [2, 0] }),
+          aJunction({ ref: "4", label: "J4", coordinates: [3, 0] }),
+        ],
+        pipes: [
+          aPipe({ ref: "10", label: "P1", diameter: 9999 }),
+          aPipe({
+            ref: "11",
+            startNodeRef: "3",
+            endNodeRef: "4",
+            diameter: 300,
+          }),
+        ],
+        units: { flow: "l/s", diameter: "mm" },
+      }),
+      { projections: aCatalogue() },
+    );
+
+    const pipe = getByLabel(hydraulicModel.assets, "P1") as Pipe;
+    expect(pipe.diameter).toEqual(300);
+  });
+
+  it("keeps a wide pipe of up to 5000 mm as stated", () => {
+    const { hydraulicModel, issues } = buildModel(
+      aNetwork({
+        junctions: [
+          ...twoJunctions,
+          aJunction({ ref: "3", label: "J3", coordinates: [2, 0] }),
+        ],
+        pipes: [
+          aPipe({ ref: "10", label: "P1", diameter: 3000 }),
+          aPipe({
+            ref: "11",
+            startNodeRef: "2",
+            endNodeRef: "3",
+            diameter: 80,
+          }),
+        ],
+        units: { flow: "l/s", diameter: "mm" },
+      }),
+      { projections: aCatalogue() },
+    );
+
+    const pipe = getByLabel(hydraulicModel.assets, "P1") as Pipe;
+    expect(pipe.diameter).toEqual(3000);
+    expect(issues).toEqual([]);
+  });
+
   it("leaves the diameter blank when the source stated none", () => {
     const { hydraulicModel } = buildModel(
       aNetwork({

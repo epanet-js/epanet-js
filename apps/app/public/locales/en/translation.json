@@ -57,6 +57,8 @@
       "pipeHeadlossFormulaUnsupported_other": "{{count}} Pipes use a different headloss formula from the rest of the model, so their roughness was not imported",
       "pipeParallelCountUnsupported_one": "1 Pipe stands for several parallel pipes, so it was imported as a single pipe of the stated diameter",
       "pipeParallelCountUnsupported_other": "{{count}} Pipes stand for several parallel pipes, so they were imported as single pipes of the stated diameter",
+      "pipeDiameterImplausible_one": "1 Pipe has a diameter too large to simulate reliably, so it was imported with the diameter of the widest pipe it connects to",
+      "pipeDiameterImplausible_other": "{{count}} Pipes have diameters too large to simulate reliably, so they were imported with the diameters of the widest pipes they connect to",
       "valveKindUnknown_one": "1 Valve has a type we do not support, and was imported as a TCV",
       "valveKindUnknown_other": "{{count}} Valves have a type we do not support, and were imported as TCVs",
       "valveBuiltinCurveUnknown_one": "1 Valve is partly open using an unsupported built-in curve, so it was imported as a TCV with no setting",
