@@ -99,6 +99,8 @@
       "pumpDefinitionUnsupported_other": "{{count}} Pumps name a flow and head curve with no points, so they were imported with no definition",
       "pumpControlUnsupported_one": "1 Pump is switched by a rule that could not be imported, so it keeps its starting status",
       "pumpControlUnsupported_other": "{{count}} Pumps are switched by rules that could not be imported, so they keep their starting status",
+      "pumpLevelScheduleAsRules_one": "1 Pump switches on a tank level with thresholds that change during the day, which is not supported natively, so it was imported with rules that follow the thresholds",
+      "pumpLevelScheduleAsRules_other": "{{count}} Pumps switch on tank levels with thresholds that change during the day, which is not supported natively, so they were imported with rules that follow the thresholds",
       "controlScriptUnsupported_one": "1 Pump or valve is operated by a control script that could not be imported, so it keeps its starting state",
       "controlScriptUnsupported_other": "{{count}} Pumps or valves are operated by control scripts that could not be imported, so they keep their starting state",
       "pumpSpeedControlUnsupported_one": "1 Pump varies its speed to hold a target that could not be imported, so it keeps its stated speed",

@@ -32,6 +32,7 @@ export const issueCodes = [
   "valveSeparatedFromTank",
   "pumpDefinitionUnsupported",
   "pumpControlUnsupported",
+  "pumpLevelScheduleAsRules",
   "controlScriptUnsupported",
   "pumpSpeedControlUnsupported",
   "pumpPressureBandUnsupported",
