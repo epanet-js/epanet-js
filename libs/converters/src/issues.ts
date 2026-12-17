@@ -37,6 +37,8 @@ export const issueCodes = [
   "remoteSetpointPsvUnsupported",
   "remoteSetpointNodeMissing",
   "remoteSetpointScheduleUnsupported",
+  "constantRatioPrvUnsupported",
+  "scheduledRatioPrvUnsupported",
   "flowModulatedSetpointUnsupported",
   "flowModulatedSourceNotFound",
   "tankFloatControlUnsupported",
