@@ -33,6 +33,8 @@ export const issueCodes = [
   "pumpDefinitionUnsupported",
   "pumpControlUnsupported",
   "pumpLevelScheduleAsRules",
+  "pumpPressureSwitchAsRules",
+  "pumpPressureBandAsTarget",
   "controlScriptUnsupported",
   "pumpSpeedControlUnsupported",
   "pumpPressureBandUnsupported",
