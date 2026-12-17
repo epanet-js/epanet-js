@@ -580,15 +580,12 @@ console.log(tank.label, tank.elevation, tank.links.map((l) => l.label));`,
 
     junction("emitterCoefficient", "number | null", "The emitter coefficient."),
     junction("demands", "Demand[]", "The demand categories."),
-    {
-      ...junction(
-        "adjustedDemands",
-        "Demand[]",
-        "The demand categories with the active demand adjustment applied, as a run uses them.",
-        "The categories after `network.activeDemandAdjustment` is applied: each `base` multiplied by the factor for the category's pattern. When no adjustment is active (`network.activeDemandAdjustment` is `null`), it equals `demands`. Change demands through `setDemands`, which writes base demands.",
-      ),
-      addedBy: "demandScaling",
-    },
+    junction(
+      "adjustedDemands",
+      "Demand[]",
+      "The demand categories with the active demand adjustment applied, as a run uses them.",
+      "The categories after `network.activeDemandAdjustment` is applied: each `base` multiplied by the factor for the category's pattern. When no adjustment is active (`network.activeDemandAdjustment` is `null`), it equals `demands`. Change demands through `setDemands`, which writes base demands.",
+    ),
     junction(
       "baseDemand",
       "number",
@@ -863,15 +860,12 @@ console.log(tee.label, pipes.map((p) => p.label));`,
     customerPoint("coordinates", "Position", "Where the customer is."),
     customerPoint("geometry", "GeoJSON.Point", "The point's geometry."),
     customerPoint("demands", "Demand[]", "The demand categories."),
-    {
-      ...customerPoint(
-        "adjustedDemands",
-        "Demand[]",
-        "The demand categories with the active demand adjustment applied, as a run uses them.",
-        "The categories after `network.activeDemandAdjustment` is applied: each `base` multiplied by the factor for the category's pattern. When no adjustment is active (`network.activeDemandAdjustment` is `null`), it equals `demands`.",
-      ),
-      addedBy: "demandScaling",
-    },
+    customerPoint(
+      "adjustedDemands",
+      "Demand[]",
+      "The demand categories with the active demand adjustment applied, as a run uses them.",
+      "The categories after `network.activeDemandAdjustment` is applied: each `base` multiplied by the factor for the category's pattern. When no adjustment is active (`network.activeDemandAdjustment` is `null`), it equals `demands`.",
+    ),
     customerPoint(
       "demand",
       "number",

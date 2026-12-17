@@ -16,13 +16,13 @@ const introOf = (nodeRunWide: string) =>
 const results = memberOf("SimulationResult");
 const resultsProperty = propertyOf("SimulationResult");
 
-const SIMULATE_MEMBER = memberOf("Network")({
+const SIMULATE: Member = memberOf("Network")({
   name: "simulate",
   signature: "simulate(): Promise<SimulationResult>",
   summary:
     "Runs a simulation of the network as the script has changed it so far, and returns its results.",
   description:
-    "The same run as pressing Run in the app after the script's changes, with the project's simulation settings. When nothing changed since the current results — the app's, while they are not stale, or the script's last run — it returns those without running again; any change since then, even one set back afterwards, runs it again. Its results replace `network.results` and every `asset.results` for the rest of the script. A result kept from an earlier run stays readable, so two runs can be compared. The results are stale (`isStale`) after the script's next change. A run that fails does not throw: check `status`, and `report` says why. Every run is kept until the script ends, so a loop of many runs uses storage. When the script ends successfully and changed nothing after its last run, that run becomes the app's simulation results, as if the user had pressed Run; a failed run too. Otherwise the app keeps its own results. To leave results in the app, call `network.simulate()` after the script's last change.",
+    "The same run as pressing Run in the app after the script's changes, with the project's simulation settings and the active demand adjustment (`network.activeDemandAdjustment`). When nothing changed since the current results — the app's, while they are not stale, or the script's last run — it returns those without running again; any change since then, even one set back afterwards, runs it again. Its results replace `network.results` and every `asset.results` for the rest of the script. A result kept from an earlier run stays readable, so two runs can be compared. The results are stale (`isStale`) after the script's next change. A run that fails does not throw: check `status`, and `report` says why. Every run is kept until the script ends, so a loop of many runs uses storage. When the script ends successfully and changed nothing after its last run, that run becomes the app's simulation results, as if the user had pressed Run; a failed run too. Otherwise the app keeps its own results. To leave results in the app, call `network.simulate()` after the script's last change.",
   throws: [
     "`A simulation is already running` while the app or another `network.simulate()` call is running one: await each call before starting the next",
   ],
@@ -45,17 +45,6 @@ console.table(
     },
   ],
 });
-
-const SIMULATE: Member = { ...SIMULATE_MEMBER, replacedBy: "demandScaling" };
-
-const SIMULATE_WITH_ADJUSTMENT: Member = {
-  ...SIMULATE_MEMBER,
-  addedBy: "demandScaling",
-  description: SIMULATE_MEMBER.description?.replace(
-    "with the project's simulation settings.",
-    "with the project's simulation settings and the active demand adjustment (`network.activeDemandAdjustment`).",
-  ),
-};
 
 const minValuesOf = (nodeForm: string) =>
   results({
@@ -108,7 +97,6 @@ console.log(res.status, res.stepCount, "timesteps");`,
       ],
     }),
     SIMULATE,
-    SIMULATE_WITH_ADJUSTMENT,
     resultsProperty(
       "status",
       "SimulationStatus",

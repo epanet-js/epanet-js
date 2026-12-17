@@ -6,7 +6,6 @@ const network = memberOf("Network");
 export const SECTION: SectionDef = {
   id: "demand-adjustments",
   title: "Demand adjustments",
-  addedBy: "demandScaling",
   intro:
     "A demand adjustment scales the base demands for a run without changing them. Each scenario has its own adjustments, and at most one is active; with none active, runs use the base demands as they are.",
   types: [

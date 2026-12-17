@@ -56,15 +56,14 @@ pattern.set({ label: "WEEKDAY" });`,
 const PATTERN_USERS =
   "a junction or customer point demand, a reservoir's head, a node's quality source, a pump's speed or energy price, or the simulation's global energy price names it";
 
-const deletePatternDescription = (users: string, remedy = "") =>
-  `A pattern is in use while ${users}. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first.${remedy} Its label is free again straight away. The deletion reaches the network with the other changes.`;
+const DELETE_PATTERN_DESCRIPTION = `A pattern is in use while ${PATTERN_USERS}, or a demand adjustment has a pattern rule for it. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first. Scripts can't change demand adjustments, so a pattern rule has to be removed in the Demands dialog before the pattern can be deleted. Its label is free again straight away. The deletion reaches the network with the other changes.`;
 
 const DELETE_PATTERN: Member = network({
   name: "deletePattern",
   signature: "deletePattern(label: string): void",
   summary:
     "Deletes a pattern found by its label, ignoring case, when nothing uses it.",
-  description: deletePatternDescription(PATTERN_USERS),
+  description: DELETE_PATTERN_DESCRIPTION,
   throws: [
     "`TypeError` when no pattern has `label`, or the pattern is in use.",
   ],
@@ -82,15 +81,6 @@ const DELETE_PATTERN: Member = network({
     },
   ],
 });
-
-const DELETE_PATTERN_WITH_ADJUSTMENTS: Member = {
-  ...DELETE_PATTERN,
-  description: deletePatternDescription(
-    `${PATTERN_USERS}, or a demand adjustment has a pattern rule for it`,
-    " Scripts can't change demand adjustments, so a pattern rule has to be removed in the Demands dialog before the pattern can be deleted.",
-  ),
-  addedBy: "demandScaling",
-};
 
 export const SECTION: SectionDef = {
   id: "patterns",
@@ -115,7 +105,6 @@ export const SECTION: SectionDef = {
     ),
     ADD_PATTERN,
     SET_PATTERN,
-    { ...DELETE_PATTERN, replacedBy: "demandScaling" },
-    DELETE_PATTERN_WITH_ADJUSTMENTS,
+    DELETE_PATTERN,
   ],
 };

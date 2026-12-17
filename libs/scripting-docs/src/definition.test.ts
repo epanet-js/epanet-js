@@ -151,20 +151,16 @@ describe.each<[string, ScriptingDocs]>([
   });
 });
 
-describe("agent rules with demand scaling", () => {
+describe("agent rules for demand adjustments", () => {
   const rulesOf = (docs: ScriptingDocs) => docs.agentRules.join("\n");
 
   it("lists switching the active demand adjustment among the allowed changes", () => {
-    expect(rulesOf(docsFor(["demandScaling"]))).toContain(
-      "network.setActiveDemandAdjustment",
-    );
-    expect(rulesOf(scriptingDocs)).not.toContain(
+    expect(rulesOf(scriptingDocs)).toContain(
       "network.setActiveDemandAdjustment",
     );
   });
 
   it("points to the adjusted demands that runs use", () => {
-    expect(rulesOf(docsFor(["demandScaling"]))).toContain("adjustedDemands");
-    expect(rulesOf(scriptingDocs)).not.toContain("adjustedDemands");
+    expect(rulesOf(scriptingDocs)).toContain("adjustedDemands");
   });
 });

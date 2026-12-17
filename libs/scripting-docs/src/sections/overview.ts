@@ -46,61 +46,6 @@ Mind the mapping: a tank's \`diameter\` is in \`units.tankDiameter\`, a pipe's i
     },
     {
       name: "SimulationSettings",
-      replacedBy: "demandScaling",
-      definition: `interface SimulationSettings {
-  version: string;
-  duration: number;
-  hydraulicTimestep: number;
-  reportTimestep: number;
-  patternTimestep: number;
-  qualityTimestep: number | null;
-  ruleTimestep: number | null;
-  globalDemandMultiplier: number;
-  demandModel: "DDA" | "PDA";
-  minimumPressure: number;
-  requiredPressure: number;
-  pressureExponent: number;
-  emitterExponent: number;
-  backflowAllowed: boolean;
-  trials: number;
-  accuracy: number;
-  unbalancedMode: "STOP" | "CONTINUE";
-  unbalancedExtraTrials: number;
-  headError: number;
-  flowChange: number;
-  checkFreq: number;
-  maxCheck: number;
-  dampLimit: number;
-  viscosity: number;
-  specificGravity: number;
-  quality: "none" | "chemical" | "age" | "trace";
-  qualityChemicalName: string;
-  qualityMassUnit: "mg/L" | "ug/L";
-  qualityTraceNode: string | null;
-  tolerance: number;
-  diffusivity: number;
-  reactionBulkOrder: number;
-  reactionWallOrder: number;
-  reactionTankOrder: number;
-  reactionGlobalBulk: number;
-  reactionGlobalWall: number;
-  reactionLimitingPotential: number;
-  reactionRoughnessCorrelation: number;
-  reportEnergy: boolean;
-  energyGlobalEfficiency: number;
-  energyGlobalPrice: number;
-  energyGlobalPattern: string | null;
-  energyDemandCharge: number;
-  statusReport: "YES" | "NO" | "FULL";
-}`,
-      summary:
-        "The simulation settings the next run would use, with unset hydraulic options resolved to what EPANET uses.",
-      description:
-        "Times are in seconds. `qualityTraceNode` is a node label and `energyGlobalPattern` a pattern label. `network.simulate()` runs with these settings; `network.results` reads the user's last run, or the script's last `network.simulate()`.",
-    },
-    {
-      name: "SimulationSettings",
-      addedBy: "demandScaling",
       definition: `interface SimulationSettings {
   version: string;
   duration: number;
