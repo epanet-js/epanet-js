@@ -9,7 +9,6 @@ import {
   simulationDerivedAtom,
 } from "src/state/derived-branch-state";
 import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { Store } from "src/state";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
@@ -269,7 +268,7 @@ describe("Run simulation", () => {
     });
   });
 
-  describe("with demand scaling", () => {
+  describe("with demand adjustments", () => {
     const DOUBLE: DemandAdjustment = {
       id: "double",
       version: "double-v1",
@@ -277,12 +276,7 @@ describe("Run simulation", () => {
       defaultFactor: 2,
     };
 
-    beforeEach(() => {
-      stubFeatureOn("FLAG_DEMAND_SCALING");
-    });
-    afterEach(() => {
-      stubFeatureOff("FLAG_DEMAND_SCALING");
-    });
+    afterEach(() => {});
 
     it("runs the adjusted demands and records the adjustment it ran with", async () => {
       const store = setInitialState({ hydraulicModel: aSimulableModel() });

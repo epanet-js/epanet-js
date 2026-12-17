@@ -24,7 +24,6 @@ import { contentViewAtom } from "src/state/content-view";
 import { defaultProjectSettings } from "@epanet-js/project-settings";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
 import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   useSeedDefaultProjectDb,
   useStartBlankProject,
@@ -212,8 +211,6 @@ describe("useStartNewProject", () => {
   };
 
   it("stores the multiplier as the active demand adjustment", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-
     const store = await startWithMultiplier(0.9);
 
     const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
@@ -227,8 +224,6 @@ describe("useStartNewProject", () => {
   });
 
   it("resets the multiplier once it is an adjustment", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-
     await startWithMultiplier(0.9);
 
     expect(
@@ -237,17 +232,7 @@ describe("useStartNewProject", () => {
   });
 
   it("stores no demand adjustment for a multiplier of 1", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-
     await startWithMultiplier(1);
-
-    expect((await fetchProject()).demandAdjustments).toBeUndefined();
-  });
-
-  it("leaves the multiplier alone when the flag is off", async () => {
-    stubFeatureOff("FLAG_DEMAND_SCALING");
-
-    await startWithMultiplier(0.9);
 
     expect((await fetchProject()).demandAdjustments).toBeUndefined();
   });

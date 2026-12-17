@@ -1,12 +1,11 @@
 import { renderHook } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import type { Demand, DemandAdjustment } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import type { HydraulicModel } from "src/hydraulic-model";
 import type { Store } from "src/state";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   activeDemandAdjustment,
   setBranchesState,
@@ -25,10 +24,6 @@ const MIN_NIGHT: DemandAdjustment = {
 };
 
 describe("useAssetComparison", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   describe("direct demand", () => {
     it("never differs outside a scenario", () => {
       const store = setBranchesState({
@@ -96,25 +91,6 @@ describe("useAssetComparison", () => {
 
       expect(comparison.getDirectDemandComparison(5)).toEqual({
         hasChanged: true,
-        baseValue: 10,
-      });
-    });
-
-    it("ignores Main's adjustment when demand scaling is off", () => {
-      stubFeatureOff("FLAG_DEMAND_SCALING");
-      const demands = [{ baseDemand: 10, patternId: RESIDENTIAL }];
-      const store = setBranchesState({
-        main: {
-          model: aModel(demands),
-          demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
-        },
-        scenario: { model: aModel(demands) },
-      });
-
-      const comparison = renderComparison(store);
-
-      expect(comparison.getDirectDemandComparison(10)).toEqual({
-        hasChanged: false,
         baseValue: 10,
       });
     });
@@ -226,25 +202,6 @@ describe("useAssetComparison", () => {
       expect(comparison.getDirectDemandsComparison(resolvedDemands)).toEqual({
         hasChanged: false,
         baseValue: resolvedDemands,
-      });
-    });
-
-    it("compares with Main's rows unscaled when demand scaling is off", () => {
-      stubFeatureOff("FLAG_DEMAND_SCALING");
-      const demands = [{ baseDemand: 10, patternId: RESIDENTIAL }];
-      const store = setBranchesState({
-        main: {
-          model: aModel(demands),
-          demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
-        },
-        scenario: { model: aModel(demands) },
-      });
-
-      const comparison = renderComparison(store);
-
-      expect(comparison.getDirectDemandsComparison(demands)).toEqual({
-        hasChanged: false,
-        baseValue: demands,
       });
     });
   });

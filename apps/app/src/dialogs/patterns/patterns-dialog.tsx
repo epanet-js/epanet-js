@@ -27,7 +27,6 @@ import {
   demandAdjustmentUsingPattern,
   findPatternUse,
 } from "@epanet-js/hydraulic-model";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { notify } from "src/components/notifications";
 import { useUserTracking } from "src/infra/user-tracking";
 import { modelFactoriesAtom } from "src/state/model-factories";
@@ -67,7 +66,6 @@ export const PatternsDialog = ({
   const { timing, energyGlobalPatternId } = useAtomValue(
     simulationSettingsDerivedAtom,
   );
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const demandAdjustments = useAtomValue(demandAdjustmentsDerivedAtom);
   const hasPatterns = editedPatterns.size > 0;
   const patternTimestepSeconds = timing.patternTimestep;
@@ -141,12 +139,7 @@ export const PatternsDialog = ({
       const usedBy = patternUser(
         translate,
         findPatternUse(hydraulicModel, patternId, energyGlobalPatternId),
-        isDemandScalingOn
-          ? demandAdjustmentUsingPattern(
-              demandAdjustments.adjustments,
-              patternId,
-            )
-          : undefined,
+        demandAdjustmentUsingPattern(demandAdjustments.adjustments, patternId),
       );
       if (usedBy !== null) {
         notify({
@@ -173,7 +166,6 @@ export const PatternsDialog = ({
       translate,
       userTracking,
       energyGlobalPatternId,
-      isDemandScalingOn,
       demandAdjustments,
     ],
   );

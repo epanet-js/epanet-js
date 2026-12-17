@@ -15,7 +15,6 @@ import {
   buildZone,
 } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { addNode } from "@epanet-js/hydraulic-model-operations";
 import { changeZones } from "@epanet-js/hydraulic-model-operations";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
@@ -305,6 +304,20 @@ const setDemandMultiplier = (store: Store, multiplier: number) => {
   });
 };
 
+const setMinimumPressure = (store: Store, minimumPressure: number) => {
+  const { result } = renderHook(
+    () => useSimulationSettingsTransaction(),
+    withStore(store),
+  );
+
+  act(() => {
+    result.current.transact({
+      ...store.get(simulationSettingsDerivedAtom),
+      minimumPressure,
+    });
+  });
+};
+
 const modelOf = (store: Store, branchId: string) => {
   const state = store.get(branchStateAtom).get(branchId)!;
   if (!isBranchLoaded(state)) throw new Error(`${branchId} is not loaded`);
@@ -414,8 +427,8 @@ const aProjectWithTwoScenarios = async () => {
   return store;
 };
 
-const persistedDemandMultiplier = async () =>
-  (await db.fetchProject({})).simulationSettings.globalDemandMultiplier;
+const persistedMinimumPressure = async () =>
+  (await db.fetchProject({})).simulationSettings.minimumPressure;
 
 describe("branch store", () => {
   useInProcessDb();
@@ -447,26 +460,26 @@ describe("branch store", () => {
     const store = await aSavedProject();
     switchToScenario(store);
 
-    setDemandMultiplier(store, 1.5);
+    setMinimumPressure(store, 1.5);
     await writeQueue.whenIdle();
 
-    expect(
-      store.get(simulationSettingsDerivedAtom).globalDemandMultiplier,
-    ).toEqual(1.5);
+    expect(store.get(simulationSettingsDerivedAtom).minimumPressure).toEqual(
+      1.5,
+    );
     expect(
       store.get(branchStateAtom).get("main")!.simulationSettings
-        .globalDemandMultiplier,
-    ).toEqual(1);
-    expect(await persistedDemandMultiplier()).toEqual(1);
+        .minimumPressure,
+    ).toEqual(0);
+    expect(await persistedMinimumPressure()).toEqual(0);
   });
 
   it("persists simulation settings changed on main", async () => {
     const store = await aSavedProject();
 
-    setDemandMultiplier(store, 1.5);
+    setMinimumPressure(store, 1.5);
     await writeQueue.whenIdle();
 
-    expect(await persistedDemandMultiplier()).toEqual(1.5);
+    expect(await persistedMinimumPressure()).toEqual(1.5);
   });
 
   it("restores a scenario's simulation settings on open", async () => {
@@ -475,18 +488,18 @@ describe("branch store", () => {
     const store = await aSavedProject();
     switchToScenario(store);
 
-    setDemandMultiplier(store, 1.5);
+    setMinimumPressure(store, 1.5);
     await writeQueue.whenIdle();
 
     await reopen(store);
 
     const branchStates = store.get(branchStateAtom);
     expect(
-      branchStates.get("scenario-1")!.simulationSettings.globalDemandMultiplier,
+      branchStates.get("scenario-1")!.simulationSettings.minimumPressure,
     ).toEqual(1.5);
     expect(
-      branchStates.get("main")!.simulationSettings.globalDemandMultiplier,
-    ).toEqual(1);
+      branchStates.get("main")!.simulationSettings.minimumPressure,
+    ).toEqual(0);
   });
 
   it("keeps a scenario's demand adjustments out of main's rows", async () => {
@@ -621,10 +634,6 @@ describe("branch store", () => {
   });
 
   describe("converting a scenario's multiplier", () => {
-    afterEach(() => {
-      stubFeatureOff("FLAG_DEMAND_SCALING");
-    });
-
     const labelsOf = (demandAdjustments: DemandAdjustments | undefined) =>
       demandAdjustments?.adjustments.map(({ label }) => label);
 
@@ -639,8 +648,6 @@ describe("branch store", () => {
       switchToScenario(store);
       setDemandMultiplier(store, scenarioMultiplier);
       await writeQueue.whenIdle();
-      stubFeatureOn("FLAG_DEMAND_SCALING");
-
       await reopen(store);
       return { store, recording };
     };
@@ -673,8 +680,6 @@ describe("branch store", () => {
       setDemandAdjustments(store, withMaxDay);
       setDemandMultiplier(store, 0.8);
       await writeQueue.whenIdle();
-      stubFeatureOn("FLAG_DEMAND_SCALING");
-
       await reopen(store);
 
       const scenario = demandAdjustmentsOf(store, "scenario-1")!;
@@ -711,20 +716,6 @@ describe("branch store", () => {
       );
       expect(result.current).toBe(true);
     });
-
-    it("leaves scenarios alone when the flag is off", async () => {
-      const recording = aRecordingStore();
-      registerBranchStore(recording.store);
-      const store = await aSavedProject();
-      switchToScenario(store);
-      setDemandMultiplier(store, 0.8);
-      await writeQueue.whenIdle();
-
-      await reopen(store);
-
-      expect(demandAdjustmentsOf(store, "scenario-1")).toBeUndefined();
-      expect(recording.recordedDemandAdjustments.size).toBe(0);
-    });
   });
 
   it("reopens with no unsaved changes when scenarios are restored", async () => {
@@ -749,7 +740,7 @@ describe("branch store", () => {
     const { store: branchStore } = aRecordingStore();
     registerBranchStore(branchStore);
     const store = await aSavedProject();
-    setDemandMultiplier(store, 2);
+    setMinimumPressure(store, 2);
     switchToScenario(store);
     addJunction(store);
     await writeQueue.whenIdle();
@@ -758,7 +749,7 @@ describe("branch store", () => {
 
     expect(
       store.get(branchStateAtom).get("scenario-1")!.simulationSettings
-        .globalDemandMultiplier,
+        .minimumPressure,
     ).toEqual(2);
   });
 
@@ -948,7 +939,7 @@ describe("branch store", () => {
       const store = await aProjectWithTwoScenarios();
       await switchTo(store, "scenario-1");
       addJunction(store);
-      setDemandMultiplier(store, 1.5);
+      setMinimumPressure(store, 1.5);
       const simulation: SimulationState = {
         status: "success",
         report: "",
@@ -964,7 +955,7 @@ describe("branch store", () => {
       expect(isBranchLoaded(left)).toBe(false);
       expect(left.version).toEqual(version);
       expect(left.simulation).toBe(simulation);
-      expect(left.simulationSettings.globalDemandMultiplier).toEqual(1.5);
+      expect(left.simulationSettings.minimumPressure).toEqual(1.5);
 
       await switchTo(store, "scenario-1");
 

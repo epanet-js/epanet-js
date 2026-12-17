@@ -23,7 +23,6 @@ import {
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { useAtomValue } from "jotai";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useMainActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
 import { baseModelDerivedAtom } from "src/state/derived-branch-state";
 import { worktreeAtom } from "src/state/scenarios";
@@ -71,7 +70,6 @@ const resolvesDifferently = (demands: Demand[], adjustment: DemandAdjustment) =>
 
 const useReferenceNames = () => {
   const translate = useTranslate();
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const mainDemandAdjustment = useMainActiveDemandAdjustment();
   const worktree = useAtomValue(worktreeAtom);
   const baseLabel = translate("demandAdjustments.base");
@@ -83,9 +81,7 @@ const useReferenceNames = () => {
       worktree.activeBranchId === worktree.mainId
         ? mainLabel
         : (worktree.branches.get(worktree.activeBranchId)?.name ?? mainLabel),
-    mainAdjustmentLabel: isDemandScalingOn
-      ? (mainDemandAdjustment?.label ?? baseLabel)
-      : undefined,
+    mainAdjustmentLabel: mainDemandAdjustment?.label ?? baseLabel,
   };
 };
 
@@ -145,9 +141,7 @@ export const useAverageDemandComparison = () => {
     }
     if (mainComparison.hasChanged && mainComparison.baseValue !== undefined) {
       references.push({
-        label: names.mainAdjustmentLabel
-          ? `${names.mainLabel} · ${names.mainAdjustmentLabel}`
-          : names.mainLabel,
+        label: `${names.mainLabel} · ${names.mainAdjustmentLabel}`,
         value: mainComparison.baseValue,
       });
     }

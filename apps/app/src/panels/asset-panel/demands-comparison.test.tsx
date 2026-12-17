@@ -1,6 +1,6 @@
 import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Provider as JotaiProvider } from "jotai";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@epanet-js/ui-kit";
@@ -15,7 +15,6 @@ import { PersistenceContext } from "src/lib/persistence/context";
 import { Persistence } from "src/lib/persistence/persistence";
 import { USelection } from "src/selection";
 import { resolvePermissions } from "src/hooks/use-permissions";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   SCENARIO_NAME,
   activeDemandAdjustment,
@@ -60,10 +59,6 @@ const differsFrom = (mainDemands: Demand[]): PropertyComparison<Demand[]> => ({
 });
 
 describe("useDemandsReferences", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   it("refers to the scenario's Base rows and to Main's adjusted rows", () => {
     const demands = [{ baseDemand: 12 }];
     const scenarioModel = aModel(demands);
@@ -126,31 +121,6 @@ describe("useDemandsReferences", () => {
       expect.objectContaining({
         branchName: "Main",
         adjustmentLabel: "Base",
-        demands: mainDemands,
-      }),
-    ]);
-  });
-
-  it("leaves the adjustment out when demand scaling is off", () => {
-    stubFeatureOff("FLAG_DEMAND_SCALING");
-    const mainDemands = [{ baseDemand: 10 }];
-    const store = setBranchesState({
-      main: {
-        model: aModel(mainDemands),
-        demandAdjustments: activeDemandAdjustment(MIN_NIGHT),
-      },
-      scenario: { model: aModel([{ baseDemand: 12 }]) },
-    });
-
-    const references = renderReferences(store, {
-      demands: [{ baseDemand: 12 }],
-      mainComparison: differsFrom(mainDemands),
-    });
-
-    expect(references).toEqual([
-      expect.objectContaining({
-        branchName: "Main",
-        adjustmentLabel: undefined,
         demands: mainDemands,
       }),
     ]);
@@ -245,10 +215,6 @@ describe("useDemandsReferences", () => {
 });
 
 describe("useAverageDemandComparison", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   const aScenarioOnMinNight = () =>
     setBranchesState({
       main: {
@@ -302,23 +268,9 @@ describe("useAverageDemandComparison", () => {
       compare({ hasChanged: false, baseValue: 5 }, 5, 5, true).hasChanged,
     ).toBe(false);
   });
-
-  it("names Main alone when demand scaling is off", () => {
-    stubFeatureOff("FLAG_DEMAND_SCALING");
-    const compare = renderAverageComparison(aScenarioOnMinNight());
-
-    expect(compare(averageChanged, 12, 12, false)).toEqual({
-      hasChanged: true,
-      references: [{ label: "Main", value: 10 }],
-    });
-  });
 });
 
 describe("demand categories tooltip", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   it("lists Main's rows on the editable table of a scenario", async () => {
     const store = setBranchesState({
       main: {
@@ -433,10 +385,6 @@ describe("demand categories tooltip", () => {
 });
 
 describe("average demand tooltip", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   it("shows the scenario's Base value and Main's adjusted value", async () => {
     const store = setBranchesState({
       main: {

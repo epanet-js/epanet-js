@@ -10,7 +10,6 @@ import {
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { AuthMockProvider, aUser } from "src/__helpers__/auth-mock";
 import { setBranchesState } from "src/__helpers__/branches";
-import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import { stubUserTracking } from "src/__helpers__/user-tracking";
 import { Persistence } from "src/lib/persistence/persistence";
 import { PersistenceContext } from "src/lib/persistence/context";
@@ -76,7 +75,6 @@ const storedOf = (store: Store) => store.get(demandAdjustmentsDerivedAtom);
 
 describe("DemandAdjustmentsDialog", () => {
   beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     stubUserTracking();
   });
 

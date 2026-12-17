@@ -1229,7 +1229,6 @@
     "title": "Simulation settings",
     "sectionHasError": "This section has invalid values",
     "demand": "Demand",
-    "demandMultiplier": "Demand multiplier",
     "times": "Times",
     "timeAnalysisMode": "Time analysis mode",
     "steadyState": "Steady state",
@@ -1251,8 +1250,6 @@
     "fieldMustBePositive": "Must be greater than zero",
     "demands": "Demands",
     "demandsCalculation": "Calculation",
-    "globalDemandMultiplier": "Global demand multiplier",
-    "globalDemandMultiplierDesc": "Adjust the values of baseline demands for all junctions and all demand categories. For example, a value of 2 doubles all baseline demands, while a value of 0.5 would halve them.",
     "demandModel": "Demand model",
     "demandModelDesc": "Specifies whether a demand driven analysis (DDA) or a pressure driven analysis (PDA) should be made. Under DDA full nodal demands are always met even if negative pressures result. PDA assumes that demand varies between 0 and its full value as a power function of nodal pressure.",
     "demandModelDDA": "DDA - Demand Driven Analysis",
@@ -1420,7 +1417,6 @@
       "setByControl": "Set by control"
     }
   },
-  "demandMultiplier": "Demand multiplier",
   "saveAndRun": "Save & run",
   "failedToFetchElevation": "Failed to fetch elevation",
   "failedToFetchElevationExplain": "Elevation data cannot be retrieved. Enter it manually if needed.",

@@ -177,11 +177,3 @@ export const convertDemandMultipliers = async (
     hasConverted: () => hasConverted,
   };
 };
-
-export const withoutDemandMultiplierConversion = (
-  project: MainProject,
-): DemandMultiplierConversion => ({
-  ...project,
-  loadBranch: (branchId) => getBranchStore().loadBranch(branchId),
-  hasConverted: () => false,
-});

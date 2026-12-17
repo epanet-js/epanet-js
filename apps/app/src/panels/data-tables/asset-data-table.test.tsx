@@ -22,7 +22,7 @@ import {
 } from "src/__helpers__/state";
 import { type SimulationState, simulationStepAtom } from "src/state/simulation";
 import { stubUserTracking } from "src/__helpers__/user-tracking";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
+import { stubFeatureOff } from "src/__helpers__/feature-flags";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { AuthMockProvider, aUser } from "src/__helpers__/auth-mock";
 import type { User } from "src/auth-types";
@@ -173,7 +173,6 @@ describe("AssetDataTable", () => {
   });
 
   it("refreshes the demand columns when the active adjustment changes", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const hydraulicModel = HydraulicModelBuilder.with()
       .aJunction(1, { label: "J1", elevation: 25 })
       .aJunctionDemand(1, [{ baseDemand: 10 }])

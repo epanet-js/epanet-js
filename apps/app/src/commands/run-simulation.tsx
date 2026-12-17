@@ -52,7 +52,6 @@ export const useRunSimulation = () => {
   const isCheckingRef = useRef(false);
   const recordSimulationRun = useRecordSimulationRun();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
 
   const runSimulation = useAtomCallback(
     useCallback(
@@ -72,9 +71,7 @@ export const useRunSimulation = () => {
         const simulationSettings = get(simulationSettingsDerivedAtom);
         const worktree = get(worktreeAtom);
         const projectSettings = get(projectSettingsAtom);
-        const demandAdjustments = isDemandScalingOn
-          ? get(demandAdjustmentsDerivedAtom)
-          : undefined;
+        const demandAdjustments = get(demandAdjustmentsDerivedAtom);
 
         const run = async () => {
           if (get(isScriptSimulatingAtom)) {
@@ -314,7 +311,6 @@ export const useRunSimulation = () => {
         ensureFresh,
         recordSimulationRun,
         isInpBufferOn,
-        isDemandScalingOn,
       ],
     ),
   );

@@ -19,7 +19,6 @@ import type { Store } from "src/state";
 import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
 import { branchStateAtom } from "src/state/branch-state";
 import { hasUnsavedChangesRevisionAtom } from "src/state/project-revision";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { useOpenPersistedProject } from "./use-open-persisted-project";
 
 const anElevationTheme = (): MapTheme => ({
@@ -129,7 +128,6 @@ describe("opening a project with demand adjustments", () => {
   };
 
   it("stores the multiplier as the active adjustment when none is stored", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithMultiplier(0.9);
     const store = setInitialState({});
 
@@ -148,7 +146,6 @@ describe("opening a project with demand adjustments", () => {
   });
 
   it("resets the multiplier once it is an adjustment", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithMultiplier(0.9);
     const store = setInitialState({});
 
@@ -164,7 +161,6 @@ describe("opening a project with demand adjustments", () => {
   });
 
   it("asks to save the file once the multiplier is stored as an adjustment", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithMultiplier(0.9);
     const store = setInitialState({});
 
@@ -174,7 +170,6 @@ describe("opening a project with demand adjustments", () => {
   });
 
   it("still opens with the adjustment when storing it fails", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithMultiplier(0.9);
     const store = setInitialState({});
     vi.spyOn(db, "setDemandAdjustments").mockRejectedValueOnce(
@@ -188,22 +183,7 @@ describe("opening a project with demand adjustments", () => {
     ]);
   });
 
-  it("leaves the multiplier alone when the flag is off", async () => {
-    stubFeatureOff("FLAG_DEMAND_SCALING");
-    const file = await aSavedFileWithMultiplier(0.9);
-    const store = setInitialState({});
-
-    await open(store, file);
-
-    expect(store.get(branchStateAtom).get("main")?.demandAdjustments).toBe(
-      undefined,
-    );
-    expect((await db.fetchProject()).demandAdjustments).toBeUndefined();
-    expect(store.get(hasUnsavedChangesRevisionAtom)).toBe(false);
-  });
-
   it("has nothing stored for a multiplier of 1", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     const file = await aSavedFileWithActiveTheme();
     const store = setInitialState({});
 

@@ -115,7 +115,6 @@ export const useRunScript = () => {
   );
   const { features } = useScriptingDocs();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const { transact } = useModelTransaction();
   const editionBlock = useEditionBlock();
   const editionBlockRef = useRef(editionBlock);
@@ -260,7 +259,7 @@ export const useRunScript = () => {
         store.get(simulationSettingsDerivedAtom).version ===
           script.simulationSettings.version &&
         activeDemandAdjustmentVersionOf(
-          currentDemandAdjustmentsOf(store.get, isDemandScalingOn),
+          store.get(demandAdjustmentsDerivedAtom),
         ) === script.demandAdjustmentVersion &&
         store.get(worktreeAtom).activeBranchId === run.location.scenarioKey &&
         store.get(simulationDerivedAtom).status !== "running";
@@ -289,7 +288,7 @@ export const useRunScript = () => {
         .catch(() => {});
       return false;
     },
-    [store, recordSimulationRun, isDemandScalingOn],
+    [store, recordSimulationRun],
   );
 
   return useCallback(
@@ -361,10 +360,7 @@ export const useRunScript = () => {
       const model = store.get(stagingModelDerivedAtom);
       const branchId = store.get(worktreeAtom).activeBranchId;
       const simulationSettings = store.get(simulationSettingsDerivedAtom);
-      const demandAdjustments = currentDemandAdjustmentsOf(
-        store.get,
-        isDemandScalingOn,
-      );
+      const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
       const scriptRuns = new Map<string, ScriptSimulationRecord>();
       const handle = scripting.startScriptRun({
         source,
@@ -391,7 +387,7 @@ export const useRunScript = () => {
           isInpBufferOn,
           demandAdjustments,
         },
-        lastResults: lastResultsOf(store.get, isDemandScalingOn),
+        lastResults: lastResultsOf(store.get),
         hasScenarios: store.get(hasScenariosAtom),
         isDeleteZoneOn,
         features,
@@ -503,7 +499,6 @@ export const useRunScript = () => {
       features,
       fetchElevations,
       isInpBufferOn,
-      isDemandScalingOn,
       showScriptOutput,
       keepScriptRun,
     ],
@@ -579,21 +574,11 @@ const withoutDeletedZones = (selection: Sel, zones: Zones): Sel =>
     .filter((id) => !zones.has(id))
     .reduce((kept, id) => USelection.removeId(kept, "zone", id), selection);
 
-const currentDemandAdjustmentsOf = (
-  get: Getter,
-  isDemandScalingOn: boolean,
-): DemandAdjustments | undefined =>
-  isDemandScalingOn ? get(demandAdjustmentsDerivedAtom) : undefined;
-
 const activeDemandAdjustmentVersionOf = (
-  demandAdjustments: DemandAdjustments | undefined,
-): string | undefined =>
-  demandAdjustments && activeDemandAdjustment(demandAdjustments)?.version;
+  demandAdjustments: DemandAdjustments,
+): string | undefined => activeDemandAdjustment(demandAdjustments)?.version;
 
-const lastResultsOf = (
-  get: Getter,
-  isDemandScalingOn: boolean,
-): ScriptLastResults | null => {
+const lastResultsOf = (get: Getter): ScriptLastResults | null => {
   const simulation = get(simulationDerivedAtom);
   if (simulation.status === "idle" || simulation.status === "running") {
     return null;
@@ -605,7 +590,7 @@ const lastResultsOf = (
       modelVersion: get(stagingModelDerivedAtom).version,
       settingsVersion: get(simulationSettingsDerivedAtom).version,
       demandAdjustmentVersion: activeDemandAdjustmentVersionOf(
-        currentDemandAdjustmentsOf(get, isDemandScalingOn),
+        get(demandAdjustmentsDerivedAtom),
       ),
     }),
     currentStep: get(simulationStepAtom) ?? 0,

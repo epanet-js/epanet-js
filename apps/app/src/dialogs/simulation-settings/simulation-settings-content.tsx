@@ -12,7 +12,6 @@ import {
 import { NumericField } from "src/components/form/numeric-field";
 import { Selector, SelectorListOption } from "@epanet-js/ui-kit";
 import { hasScenariosAtom } from "src/state/scenarios";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { modelFactoriesAtom } from "src/state/model-factories";
 import {
   simulationSettingsDerivedAtom,
@@ -320,7 +319,6 @@ export const TimesSection = () => {
 export const DemandsSection = () => {
   const translate = useTranslate();
   const readonly = useAtomValue(hasScenariosAtom);
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const { values, setFieldValue } = useFormikContext<FormValues>();
 
   const isPDA = values.demandModel === "PDA";
@@ -349,17 +347,6 @@ export const DemandsSection = () => {
         {translate("simulationSettings.demandsCalculation")}
       </SubsectionHeader>
       <SubsectionGroup sectionId="demands-calculation">
-        {!isDemandScalingOn && (
-          <ValueSetting
-            label={translate("simulationSettings.globalDemandMultiplier")}
-            description={translate(
-              "simulationSettings.globalDemandMultiplierDesc",
-            )}
-            value={values.globalDemandMultiplier}
-            onChange={(v) => setFieldValue("globalDemandMultiplier", v)}
-          />
-        )}
-
         <SelectorSetting
           label={translate("simulationSettings.demandModel")}
           description={translate("simulationSettings.demandModelDesc")}

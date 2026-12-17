@@ -8,7 +8,6 @@ import {
   simulationSettingsDerivedAtom,
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
-import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   activeDemandAdjustment,
   setBranchesState,
@@ -67,7 +66,6 @@ const createFirstScenario = (store: Store) =>
 
 describe("useCreateScenario", () => {
   beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
     runSimulation.mockClear();
   });
 

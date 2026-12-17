@@ -13,7 +13,6 @@ import { stubUserTracking } from "src/__helpers__/user-tracking";
 import { branchStateAtom } from "src/state/branch-state";
 import { SimulationSettingsBuilder } from "src/__helpers__/simulation-settings-builder";
 import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 
 describe("save inp", () => {
   beforeEach(() => {
@@ -202,7 +201,7 @@ describe("save inp", () => {
     const inp = chunks.join("");
     expect(inp).toContain("SCENARIO_PIPE");
     expect(inp).not.toContain("MAIN_PIPE");
-    expect(inp).toContain("Demand Multiplier\t2");
+    expect(inp).toContain("Accuracy\t0.002");
     expect(FileSystemHelpers.openFileInFileSystem).toHaveBeenCalledWith(
       "my-network - Scenario #1.inp",
       ".INP",
@@ -212,9 +211,7 @@ describe("save inp", () => {
     expect(store.get(inpFileInfoAtom)).toBeNull();
   });
 
-  it("writes the adjusted demands with a multiplier of 1 when demand scaling is on", async () => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-    onTestFinished(() => stubFeatureOff("FLAG_DEMAND_SCALING"));
+  it("writes the adjusted demands with a multiplier of 1", async () => {
     const IDS = { J1: 1 } as const;
     const { handle, chunks } = buildWritableHandleMock({
       fileName: "my-network.inp",
@@ -270,7 +267,7 @@ describe("save inp", () => {
         .aPipe(1, { label: "MAIN_PIPE" })
         .build(),
       simulationSettings: SimulationSettingsBuilder.with()
-        .globalDemandMultiplier(1)
+        .accuracy(0.001)
         .build(),
     });
     const worktree = store.get(worktreeAtom);
@@ -283,7 +280,7 @@ describe("save inp", () => {
           .aPipe(1, { label: "SCENARIO_PIPE" })
           .build(),
         simulationSettings: SimulationSettingsBuilder.with()
-          .globalDemandMultiplier(2)
+          .accuracy(0.002)
           .build(),
       }),
     );

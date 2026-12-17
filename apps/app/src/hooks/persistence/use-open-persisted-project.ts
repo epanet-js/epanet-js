@@ -29,11 +29,7 @@ import {
 } from "src/state/project-revision";
 import type { FileIntegrity } from "@epanet-js/ejsdb-tag";
 import { applyMapThemeSymbologyAtom } from "src/state/map-themes";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
-import {
-  convertDemandMultipliers,
-  withoutDemandMultiplierConversion,
-} from "./convert-demand-multipliers";
+import { convertDemandMultipliers } from "./convert-demand-multipliers";
 
 type RestoredBranches = {
   worktree: Worktree;
@@ -94,7 +90,6 @@ export type OpenPersistedProjectResult =
 
 export const useOpenPersistedProject = () => {
   const defaultPanelsFor = useDefaultPanels();
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const openPersistedProject = useAtomCallback(
     useCallback(
       async (
@@ -145,11 +140,10 @@ export const useOpenPersistedProject = () => {
           simulationSettings: storedSimulationSettings,
           demandAdjustments: storedDemandAdjustments,
         };
-        const demandMultiplierConversion = isDemandScalingOn
-          ? await trace.measureAsync("convert-demand-multipliers", () =>
-              convertDemandMultipliers(storedProject),
-            )
-          : withoutDemandMultiplierConversion(storedProject);
+        const demandMultiplierConversion = await trace.measureAsync(
+          "convert-demand-multipliers",
+          () => convertDemandMultipliers(storedProject),
+        );
         const { simulationSettings, demandAdjustments } =
           demandMultiplierConversion;
         onProgress?.("reading-scenarios");
@@ -215,7 +209,7 @@ export const useOpenPersistedProject = () => {
           plan: result.label,
         };
       },
-      [defaultPanelsFor, isDemandScalingOn],
+      [defaultPanelsFor],
     ),
   );
 

@@ -13,7 +13,6 @@ import {
   demandAdjustmentsDerivedAtom,
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
-import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import type { Store } from "src/state";
 import { notify } from "src/components/notifications";
 import { PatternsDialog } from "./patterns-dialog";
@@ -82,10 +81,6 @@ describe("PatternsDialog id pools", () => {
 });
 
 describe("PatternsDialog deleting a pattern", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   const withARuleFor = (store: Store, patternId: number) =>
     store.set(demandAdjustmentsDerivedAtom, {
       adjustments: [

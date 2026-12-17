@@ -1,11 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import type { Demand, DemandAdjustment } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import type { HydraulicModel } from "src/hydraulic-model";
 import type { Store } from "src/state";
-import { stubFeatureOn } from "src/__helpers__/feature-flags";
 import {
   activeDemandAdjustment,
   setBranchesState,
@@ -24,10 +23,6 @@ const MIN_NIGHT: DemandAdjustment = {
 };
 
 describe("useCustomerPointComparison", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   it("never differs outside a scenario", () => {
     const store = setBranchesState({
       main: { model: aModel([{ baseDemand: 10 }]) },

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
   type DemandAdjustment,
@@ -15,7 +15,6 @@ import {
   simulationSettingsDerivedAtom,
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
-import { stubFeatureOff, stubFeatureOn } from "src/__helpers__/feature-flags";
 import { setBranchesState } from "src/__helpers__/branches";
 import { useIsSimulationOutdated } from "./use-is-simulation-outdated";
 
@@ -34,10 +33,6 @@ const MIN_NIGHT: DemandAdjustment = {
 };
 
 describe("useIsSimulationOutdated", () => {
-  beforeEach(() => {
-    stubFeatureOn("FLAG_DEMAND_SCALING");
-  });
-
   it("is not outdated right after a run under the active adjustment", () => {
     const store = storeAfterRunWith(MAX_DAY.id);
 
@@ -88,16 +83,6 @@ describe("useIsSimulationOutdated", () => {
     save(store, [withDefaultFactor(MAX_DAY, 2), MIN_NIGHT]);
 
     expect(result.current).toBe(true);
-  });
-
-  it("ignores the adjustments when demand scaling is off", () => {
-    stubFeatureOff("FLAG_DEMAND_SCALING");
-    const store = storeAfterRunWith(BASE_DEMAND_ADJUSTMENT_ID, undefined);
-    const result = renderOutdated(store);
-
-    switchTo(store, MIN_NIGHT.id);
-
-    expect(result.current).toBe(false);
   });
 });
 

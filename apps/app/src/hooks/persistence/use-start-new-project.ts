@@ -3,7 +3,6 @@ import {
   type DemandAdjustments,
   demandAdjustmentsFromMultiplier,
 } from "@epanet-js/hydraulic-model";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useAtomCallback } from "jotai/utils";
 import type { Getter, Setter } from "jotai";
 import * as db from "src/lib/db";
@@ -315,7 +314,6 @@ type BlankProjectOptions = {
 
 export const useStartNewProject = () => {
   const defaultPanelsFor = useDefaultPanels();
-  const isDemandScalingOn = useFeatureFlag("FLAG_DEMAND_SCALING");
   const startNewProject = useAtomCallback(
     useCallback(
       async (
@@ -323,12 +321,11 @@ export const useStartNewProject = () => {
         set: Setter,
         input: ProjectLoadInput,
       ): Promise<boolean> => {
-        const multiplierDemandAdjustments =
-          isDemandScalingOn && !input.demandAdjustments
-            ? demandAdjustmentsFromMultiplier(
-                input.simulationSettings.globalDemandMultiplier,
-              )
-            : undefined;
+        const multiplierDemandAdjustments = !input.demandAdjustments
+          ? demandAdjustmentsFromMultiplier(
+              input.simulationSettings.globalDemandMultiplier,
+            )
+          : undefined;
         const project = multiplierDemandAdjustments
           ? {
               ...input,
@@ -346,7 +343,7 @@ export const useStartNewProject = () => {
 
         return started ?? false;
       },
-      [defaultPanelsFor, isDemandScalingOn],
+      [defaultPanelsFor],
     ),
   );
 
