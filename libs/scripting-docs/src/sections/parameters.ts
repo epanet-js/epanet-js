@@ -109,7 +109,7 @@ console.log(small.length, "pipes at or below", maxDiameter, network.units.diamet
   optional?: boolean;
 };`,
       summary:
-        "Assets the user chooses on the map: `asset` is one, picked with a click, and `assets` is a group, taken from the selection.",
+        "Assets the user chooses: `asset` is one, from a searchable list or the selection on the map, and `assets` is a group, taken from the selection.",
       description:
         "`assets` starts with what is selected when the script is opened, keeping only the `types` it accepts; `asset` does too, but only when exactly one fits. When two parameters accept the same type, both start empty. There is no `default`. Without `types` it accepts every asset but no customer points: name `customerPoint` to accept them.",
     },

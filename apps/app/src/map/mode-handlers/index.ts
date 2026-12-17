@@ -9,7 +9,6 @@ import { useConnectCustomerPointsHandlers } from "./connect-customer-points";
 import { useRedrawLinkHandlers } from "./redraw-link";
 import { useAreaSelectionHandlers } from "./area-selection";
 import { useTraceSelectHandlers } from "./trace-select";
-import { usePickAssetHandlers } from "./pick-asset";
 
 export function useModeHandlers(handlerContext: HandlerContext) {
   const HANDLERS: Record<Mode, Handlers> = {
@@ -58,7 +57,6 @@ export function useModeHandlers(handlerContext: HandlerContext) {
     [Mode.UPSTREAM_TRACE_SELECT]: useTraceSelectHandlers(handlerContext),
     [Mode.DOWNSTREAM_TRACE_SELECT]: useTraceSelectHandlers(handlerContext),
     [Mode.HGL_PROFILE]: useHglProfileHandlers(handlerContext),
-    [Mode.PICK_ASSET]: usePickAssetHandlers(handlerContext),
   };
   return HANDLERS;
 }

@@ -1,4 +1,5 @@
 import { localizeDecimal } from "@epanet-js/i18n";
+import type { SelectorOption } from "@epanet-js/ui-kit";
 import type { HydraulicModel } from "src/hydraulic-model";
 import type { ScriptTargets, ScriptTargetType } from "src/lib/scripting";
 import { USelection, type Sel } from "src/selection";
@@ -63,20 +64,52 @@ const anyOf = (names: string[]): string =>
 export const describeTypes = (types: ScriptTargetType[]): string =>
   anyOf(types.map((type) => NOUNS[type][1]));
 
-export const describeOneOf = (types: ScriptTargetType[]): string =>
-  `a ${anyOf(types.map((type) => NOUNS[type][0]))}`;
+const ASSET_KEY = "asset";
+const CUSTOMER_POINT_KEY = "customerPoint";
 
-export const describeSingle = (
+export const singleTargetKey = ({
+  assetIds: [assetId],
+  customerPointIds: [customerPointId],
+}: ScriptTargets): string =>
+  assetId !== undefined
+    ? `${ASSET_KEY}:${assetId}`
+    : `${CUSTOMER_POINT_KEY}:${customerPointId}`;
+
+export const singleTargetFrom = (key: string): ScriptTargets => {
+  const [kind, id] = key.split(":");
+  return kind === ASSET_KEY
+    ? { assetIds: [Number(id)], customerPointIds: [] }
+    : { assetIds: [], customerPointIds: [Number(id)] };
+};
+
+export const singleTargetOptions = (
+  types: ScriptTargetType[],
+  model: HydraulicModel,
+): SelectorOption<string>[] => {
+  const options: SelectorOption<string>[] = [];
+  const addOption = (value: string, label: string, type: ScriptTargetType) =>
+    options.push(
+      types.length > 1
+        ? { value, label, description: NOUNS[type][0] }
+        : { value, label },
+    );
+  for (const { id, label, type } of model.assets.values()) {
+    if (types.includes(type)) addOption(`${ASSET_KEY}:${id}`, label, type);
+  }
+  if (types.includes("customerPoint")) {
+    for (const { id, label } of model.customerPoints.values()) {
+      addOption(`${CUSTOMER_POINT_KEY}:${id}`, label, "customerPoint");
+    }
+  }
+  return options;
+};
+
+export const labelOfSingle = (
   { assetIds: [assetId], customerPointIds: [customerPointId] }: ScriptTargets,
   model: HydraulicModel,
-): string => {
-  const asset = model.assets.get(assetId);
-  if (asset) return `${asset.label} (${NOUNS[asset.type][0]})`;
-  const customerPoint = model.customerPoints.get(customerPointId);
-  return customerPoint
-    ? `${customerPoint.label} (${NOUNS.customerPoint[0]})`
-    : "";
-};
+): string =>
+  (model.assets.get(assetId) ?? model.customerPoints.get(customerPointId))
+    ?.label ?? "";
 
 export const countOf = ({ assetIds, customerPointIds }: ScriptTargets) =>
   assetIds.length + customerPointIds.length;

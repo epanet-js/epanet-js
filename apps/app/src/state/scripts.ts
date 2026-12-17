@@ -3,7 +3,6 @@ import type {
   ScriptConsoleLevel,
   ScriptParameterValue,
   ScriptRunOutcome,
-  ScriptTargetType,
 } from "src/lib/scripting";
 import { USelection, type Sel } from "src/selection";
 
@@ -75,14 +74,6 @@ export const withParameterInput = (
     [key]: value,
   },
 });
-
-export type ScriptAssetPick = {
-  declaration: string;
-  key: string;
-  types: ScriptTargetType[];
-};
-
-export const scriptAssetPickAtom = atom<ScriptAssetPick | null>(null);
 
 export const isSameScript = (a: ScriptDraft, b: ScriptDraft): boolean =>
   a.scriptId === b.scriptId && a.exampleId === b.exampleId;

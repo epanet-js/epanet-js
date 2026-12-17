@@ -41,6 +41,7 @@ import {
   demandAdjustmentsDerivedAtom,
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
+import { highlightsAtom } from "src/state/highlights";
 import { selectionAtom } from "src/state/selection";
 import { worktreeAtom } from "src/state/scenarios";
 import { dialogAtom } from "src/state/dialog";
@@ -49,14 +50,7 @@ import { useModelTransaction } from "src/hooks/persistence/use-model-transaction
 import { useUndoableTransactions } from "src/hooks/persistence/use-undoable-transactions";
 import { USelection } from "src/selection";
 import { modelFactoriesAtom } from "src/state/model-factories";
-import { Mode, modeAtom } from "src/state/mode";
-import {
-  scriptAssetPickAtom,
-  scriptParameterInputsAtom,
-  userScriptsAtom,
-  withParameterInput,
-  type UserScript,
-} from "src/state/scripts";
+import { userScriptsAtom, type UserScript } from "src/state/scripts";
 import { ScriptsPanel } from "./scripts-panel";
 import { captureError, captureWarning } from "src/infra/error-tracking";
 import type {
@@ -1883,25 +1877,13 @@ describe("ScriptsPanel", () => {
         expect(startScriptRun).not.toHaveBeenCalled();
       });
 
-      describe("picking a single one", () => {
+      describe("choosing a single one", () => {
         const openSingle = (selectedIds: number[]) =>
           openWithSelection(selectedIds, { type: "asset" });
-        const pickOnMap = (store: Store, id: number) =>
-          act(() => {
-            const pick = store.get(scriptAssetPickAtom)!;
-            store.set(scriptParameterInputsAtom, (current) =>
-              withParameterInput(current, pick.declaration, pick.key, {
-                assetIds: [id],
-                customerPointIds: [],
-              }),
-            );
-            store.set(modeAtom, { mode: Mode.NONE });
-          });
-
         it("starts with the selected asset when only one fits", async () => {
           await openSingle([IDS.J1, IDS.P1]);
 
-          expect(field()).toHaveTextContent("P1 (pipe)");
+          expect(field()).toHaveTextContent("P1");
         });
 
         it("starts empty when several fit", async () => {
@@ -1912,45 +1894,48 @@ describe("ScriptsPanel", () => {
 
           expect(startScriptRun).not.toHaveBeenCalled();
           expect(field()).toHaveFocus();
-          expect(field()).toHaveAccessibleDescription(
-            'Required. Choose "Pick from the map", then click a pipe.',
-          );
+          expect(field()).toHaveAccessibleDescription("Required");
         });
 
-        it("takes the asset picked on the map", async () => {
+        it("takes one from the list of those it accepts", async () => {
           const { user, store } = await openSingle([]);
 
-          await choose(user, "Pick from the map");
-          expect(store.get(modeAtom).mode).toEqual(Mode.PICK_ASSET);
-          expect(store.get(scriptAssetPickAtom)).toMatchObject({
-            types: ["pipe"],
-          });
-          expect(field()).toHaveTextContent("Click a pipe");
+          await user.click(field());
+          expect(
+            screen.getAllByRole("option").map((option) => option.textContent),
+          ).toEqual(["P1", "P2"]);
+          await user.hover(screen.getByRole("option", { name: "P2" }));
+          expect(store.get(highlightsAtom)).toEqual([
+            { type: "asset", assetId: IDS.P2 },
+          ]);
+          await user.click(screen.getByRole("option", { name: "P2" }));
 
-          pickOnMap(store, IDS.P2);
-          expect(field()).toHaveTextContent("P2 (pipe)");
+          expect(store.get(highlightsAtom)).toEqual([]);
+          expect(field()).toHaveTextContent("P2");
           await user.click(runButton());
 
           expectRunWith({ assetIds: [IDS.P2], customerPointIds: [] });
         });
 
-        it("keeps what it had when picking is cancelled", async () => {
-          const { user, store } = await openSingle([IDS.P1]);
+        it("uses the selection when it holds only one", async () => {
+          const { user, select } = await openSingle([]);
 
-          await choose(user, "Pick from the map");
-          await choose(user, "Cancel picking");
+          select([IDS.J1, IDS.P2]);
+          await choose(user, "Use selection (P2)");
 
-          expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
-          expect(field()).toHaveTextContent("P1 (pipe)");
+          expect(field()).toHaveTextContent("P2");
         });
 
-        it("stops picking when the script is closed", async () => {
-          const { user, store } = await openSingle([]);
+        it("cannot use a selection of several", async () => {
+          const { user } = await openSingle([IDS.P1, IDS.P2]);
 
-          await choose(user, "Pick from the map");
-          await user.click(screen.getByRole("button", { name: /back/i }));
+          await user.click(field());
 
-          expect(store.get(modeAtom).mode).toEqual(Mode.NONE);
+          expect(
+            screen.getByRole("button", {
+              name: "Use selection (2 pipes selected)",
+            }),
+          ).toHaveAttribute("aria-disabled", "true");
         });
       });
 

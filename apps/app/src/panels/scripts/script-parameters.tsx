@@ -16,7 +16,7 @@ import { ChevronLeftIcon, InfoIcon, PencilIcon } from "src/icons";
 import type { ScriptParameter, ScriptParameterValue } from "src/lib/scripting";
 import { scriptRunAtom, type ScriptDraft } from "src/state/scripts";
 import { AssetInput, AssetsInput } from "./assets-input";
-import { describeOneOf, describeTypes } from "./parameter-assets";
+import { describeTypes } from "./parameter-assets";
 import { LibraryInput } from "./library-input";
 import { isLibraryParameter, type LibraryParameter } from "./library-items";
 import { ScriptMenu } from "./script-menu";
@@ -127,8 +127,7 @@ export const ScriptParametersForm = ({
 }: {
   parameters: ScriptParameters;
 }) => {
-  const { reading, fields, isLocked, setValue, pickingKey, togglePick } =
-    parameters;
+  const { reading, fields, isLocked, setValue } = parameters;
 
   if (reading.status === "invalid") {
     return (
@@ -147,8 +146,6 @@ export const ScriptParametersForm = ({
             field={field}
             isLocked={isLocked}
             onChange={(value) => setValue(field.parameter.key, value)}
-            isPicking={field.parameter.key === pickingKey}
-            onTogglePick={togglePick}
           />
         </li>
       ))}
@@ -160,14 +157,10 @@ const ParameterInput = ({
   field: { parameter, value, problem },
   isLocked,
   onChange,
-  isPicking,
-  onTogglePick,
 }: {
   field: ParameterField;
   isLocked: boolean;
   onChange: (value: ScriptParameterValue) => void;
-  isPicking: boolean;
-  onTogglePick: ScriptParameters["togglePick"];
 }) => {
   const translateUnit = useTranslateUnit();
   const id = useId();
@@ -202,8 +195,6 @@ const ParameterInput = ({
               parameter={parameter}
               value={typeof value === "object" ? value : null}
               describedBy={problem ? problemId : undefined}
-              isPicking={isPicking}
-              onTogglePick={() => onTogglePick(parameter.key, parameter.types)}
               onChange={onChange}
             />
           ) : (
@@ -218,7 +209,7 @@ const ParameterInput = ({
         {problem && (
           <span id={problemId} className="text-size-small text-subtle">
             {parameter.type === "asset"
-              ? `Required. Choose "Pick from the map", then click ${describeOneOf(parameter.types)}.`
+              ? PROBLEMS[problem]
               : `Required. Select ${describeTypes(parameter.types)} on the map, then choose "Use selection".`}
           </span>
         )}

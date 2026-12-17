@@ -21,7 +21,6 @@ export enum Mode {
   UPSTREAM_TRACE_SELECT = "UPSTREAM_TRACE_SELECT",
   DOWNSTREAM_TRACE_SELECT = "DOWNSTREAM_TRACE_SELECT",
   HGL_PROFILE = "HGL_PROFILE",
-  PICK_ASSET = "PICK_ASSET",
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
@@ -50,7 +49,6 @@ export const MODE_INFO: Record<
   [Mode.UPSTREAM_TRACE_SELECT]: { name: "upstream trace" },
   [Mode.DOWNSTREAM_TRACE_SELECT]: { name: "downstream trace" },
   [Mode.HGL_PROFILE]: { name: "hglProfile" },
-  [Mode.PICK_ASSET]: { name: "pick asset" },
 };
 
 export type ModeWithOptions = {

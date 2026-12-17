@@ -1,5 +1,5 @@
 import type { UnitsSpec } from "@epanet-js/project-settings";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useMemo } from "react";
 import {
   getScripting,
@@ -11,12 +11,9 @@ import {
 } from "src/lib/scripting";
 import type { HydraulicModel } from "src/hydraulic-model";
 import type { Sel } from "src/selection";
-import { ephemeralStateAtom } from "src/state/drawing";
-import { Mode, modeAtom } from "src/state/mode";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import {
-  scriptAssetPickAtom,
   scriptParameterInputsAtom,
   scriptStartingSelectionAtom,
   withParameterInput,
@@ -47,9 +44,6 @@ export type ScriptParameters = {
   setValue: (key: string, value: ScriptParameterValue) => void;
   canReset: boolean;
   reset: () => void;
-  pickingKey: string | null;
-  togglePick: (key: string, types: ScriptTargetType[]) => void;
-  stopPicking: () => void;
 };
 
 const NO_PARAMETERS: ScriptParametersReading = { status: "none" };
@@ -92,33 +86,9 @@ export const useScriptParameters = (
     [declaration, setStored],
   );
 
-  const [{ mode }, setMode] = useAtom(modeAtom);
-  const [pick, setPick] = useAtom(scriptAssetPickAtom);
-  const setEphemeralState = useSetAtom(ephemeralStateAtom);
-  const pickingKey =
-    mode === Mode.PICK_ASSET && pick?.declaration === declaration
-      ? pick.key
-      : null;
-
-  const togglePick = useCallback(
-    (key: string, types: ScriptTargetType[]) => {
-      if (declaration === null) return;
-      setEphemeralState({ type: "none" });
-      if (pickingKey === key) return setMode({ mode: Mode.NONE });
-      setPick({ declaration, key, types });
-      setMode({ mode: Mode.PICK_ASSET });
-    },
-    [declaration, pickingKey, setEphemeralState, setMode, setPick],
-  );
-
-  const stopPicking = useCallback(() => {
-    if (pickingKey !== null) setMode({ mode: Mode.NONE });
-  }, [pickingKey, setMode]);
-
   const reset = useCallback(() => {
     setStored(null);
-    stopPicking();
-  }, [setStored, stopPicking]);
+  }, [setStored]);
 
   const fields = useMemo(() => {
     const parameters = reading.status === "valid" ? reading.parameters : [];
@@ -156,9 +126,6 @@ export const useScriptParameters = (
     setValue,
     canReset: Object.keys(inputs).length > 0,
     reset,
-    pickingKey,
-    togglePick,
-    stopPicking,
   };
 };
 

@@ -10,7 +10,7 @@ import type { ScriptParameters } from "./use-script-parameters";
 
 export const ScriptMenu = ({
   draft: { scriptId, name },
-  parameters: { fields, canReset, reset, stopPicking },
+  parameters: { fields, canReset, reset },
 }: {
   draft: ScriptDraft;
   parameters: ScriptParameters;
@@ -50,7 +50,6 @@ export const ScriptMenu = ({
               variant="destructive"
               onSelect={() => {
                 if (isLocked) return openPaywall();
-                stopPicking();
                 setDialog({
                   type: "deleteScriptConfirmation",
                   scriptId,
