@@ -12,8 +12,6 @@ import {
 } from "src/simulation/simulation-settings";
 export class SimulationSettingsBuilder {
   private timingValue: Timing = defaultTiming;
-  private globalDemandMultiplierValue: number =
-    defaultSimulationSettings.globalDemandMultiplier;
   private demandModelValue: DemandModel = defaultSimulationSettings.demandModel;
   private minimumPressureValue: number =
     defaultSimulationSettings.minimumPressure;
@@ -78,11 +76,6 @@ export class SimulationSettingsBuilder {
 
   timing(timing: Partial<Timing>) {
     this.timingValue = { ...defaultTiming, ...timing };
-    return this;
-  }
-
-  globalDemandMultiplier(value: number) {
-    this.globalDemandMultiplierValue = value;
     return this;
   }
 
@@ -265,7 +258,6 @@ export class SimulationSettingsBuilder {
     return {
       version: nanoid(),
       timing: this.timingValue,
-      globalDemandMultiplier: this.globalDemandMultiplierValue,
       demandModel: this.demandModelValue,
       minimumPressure: this.minimumPressureValue,
       requiredPressure: this.requiredPressureValue,

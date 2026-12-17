@@ -1,8 +1,5 @@
 import { useCallback } from "react";
-import {
-  type DemandAdjustments,
-  demandAdjustmentsFromMultiplier,
-} from "@epanet-js/hydraulic-model";
+import { type DemandAdjustments } from "@epanet-js/hydraulic-model";
 import { useAtomCallback } from "jotai/utils";
 import type { Getter, Setter } from "jotai";
 import * as db from "src/lib/db";
@@ -321,23 +318,8 @@ export const useStartNewProject = () => {
         set: Setter,
         input: ProjectLoadInput,
       ): Promise<boolean> => {
-        const multiplierDemandAdjustments = !input.demandAdjustments
-          ? demandAdjustmentsFromMultiplier(
-              input.simulationSettings.globalDemandMultiplier,
-            )
-          : undefined;
-        const project = multiplierDemandAdjustments
-          ? {
-              ...input,
-              simulationSettings: {
-                ...input.simulationSettings,
-                globalDemandMultiplier: 1,
-              },
-              demandAdjustments: multiplierDemandAdjustments,
-            }
-          : input;
         const started = await withDatabaseBusy(async () => {
-          await replaceProject(set, defaultPanelsFor(), project);
+          await replaceProject(set, defaultPanelsFor(), input);
           return true;
         });
 

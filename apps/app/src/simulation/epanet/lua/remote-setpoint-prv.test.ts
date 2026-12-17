@@ -88,8 +88,7 @@ const APP_ID = "remote-setpoint-prv-test";
 const REMOTE_TARGET = 30;
 const SETTING_FLOOR = 0.01;
 const HOLDING_HEAD = 60;
-const BASE_DEMAND = 10;
-const DEMAND_MULTIPLIER = 3;
+const BASE_DEMAND = 30;
 const PATTERN_FACTORS = [1.0, 1.4, 0.6, 1.7, 0.5, 1.2];
 
 //   R1 --P1-- N1 --V1(PRV)-- J1 --------P2-------- J2 (demand + pattern)
@@ -128,7 +127,6 @@ const buildNetworkInp = (): string => {
     .build();
 
   const simulationSettings = SimulationSettingsBuilder.with()
-    .globalDemandMultiplier(DEMAND_MULTIPLIER)
     .timing({ duration: 6 * 3600 }) // 6 one-hour steps; 1h timesteps by default
     .build();
 
@@ -182,7 +180,6 @@ const buildUnreachableNetworkInp = (): string => {
     .build();
 
   const simulationSettings = SimulationSettingsBuilder.with()
-    .globalDemandMultiplier(DEMAND_MULTIPLIER)
     .timing({ duration: 6 * 3600 })
     .build();
 

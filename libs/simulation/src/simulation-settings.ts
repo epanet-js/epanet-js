@@ -26,7 +26,6 @@ export const defaultTiming: Timing = {
 export type SimulationSettings = {
   version: string;
   timing: Timing;
-  globalDemandMultiplier: number;
   demandModel: DemandModel;
   minimumPressure: number;
   requiredPressure: number;
@@ -110,7 +109,6 @@ export const defaultReportValues = {
 export const defaultSimulationSettings: SimulationSettings = {
   version: nanoid(),
   timing: defaultTiming,
-  globalDemandMultiplier: 1,
   demandModel: "DDA",
   minimumPressure: 0,
   requiredPressure: 0.1,

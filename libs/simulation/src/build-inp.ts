@@ -571,9 +571,6 @@ function* generateInp(
   const demandAdjustment = opts.demandAdjustments
     ? activeDemandAdjustment(opts.demandAdjustments)
     : undefined;
-  const demandMultiplier = opts.demandAdjustments
-    ? 1
-    : opts.simulationSettings.globalDemandMultiplier;
   const units = chooseUnitSystem(opts.units);
   const headlossFormula = opts.headlossFormula;
 
@@ -736,7 +733,7 @@ function* generateInp(
         ? [`Pressure\t${unitToEpanetPressure[opts.units.pressure as string]}`]
         : []),
       `Headloss\t${headlossFormula}`,
-      `Demand Multiplier\t${demandMultiplier}`,
+      "Demand Multiplier\t1",
       `Demand Model\t${opts.simulationSettings.demandModel}`,
       ...(opts.simulationSettings.demandModel === "PDA"
         ? [

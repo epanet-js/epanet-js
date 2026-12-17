@@ -193,7 +193,7 @@ const switchToMain = (store: Store) => {
   });
 };
 
-const changeDemandMultiplier = (store: Store, multiplier: number) => {
+const changeMinimumPressure = (store: Store, minimumPressure: number) => {
   const { result } = renderHook(
     () => useSimulationSettingsTransaction(),
     withStore(store),
@@ -203,7 +203,7 @@ const changeDemandMultiplier = (store: Store, multiplier: number) => {
     result.current.transact({
       ...store.get(simulationSettingsDerivedAtom),
       version: nanoid(),
-      globalDemandMultiplier: multiplier,
+      minimumPressure,
     });
   });
 };
@@ -277,7 +277,7 @@ describe("unsaved changes", () => {
   it("reports unsaved after changing main's simulation settings", async () => {
     const store = await aSavedProject();
 
-    changeDemandMultiplier(store, 1.5);
+    changeMinimumPressure(store, 1.5);
 
     expect(hasUnsavedChanges(store)).toBe(true);
   });
@@ -304,7 +304,7 @@ describe("unsaved changes", () => {
 
       const scenarioId = createNewScenario(store);
       addJunction(store, [10, 20]);
-      changeDemandMultiplier(store, 1.5);
+      changeMinimumPressure(store, 1.5);
       await deleteScenario(store, scenarioId);
 
       expect(hasUnsavedChanges(store)).toBe(false);
@@ -336,7 +336,7 @@ describe("unsaved changes", () => {
       createNewScenario(store);
       save(store);
 
-      changeDemandMultiplier(store, 1.5);
+      changeMinimumPressure(store, 1.5);
 
       expect(hasUnsavedChanges(store)).toBe(true);
     });

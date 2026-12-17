@@ -8,7 +8,6 @@ export const aSimulationSettings: SimulationSettingsData = {
     reportTimestep: 3600,
     patternTimestep: 3600,
   },
-  globalDemandMultiplier: 1,
   demandModel: "DDA",
   minimumPressure: 0,
   requiredPressure: 0.1,

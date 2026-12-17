@@ -19,17 +19,13 @@ import {
   buildUnloadedBranchStates,
   commitStoredBranches,
 } from "./use-initialize-branch";
-import type { StoredBranch, Worktree } from "@epanet-js/worktree";
+import type { Worktree } from "@epanet-js/worktree";
 import type { BranchState, UnloadedBranchState } from "src/state/branch-state";
 import { startTrace, type Trace } from "src/infra/trace";
 import { isTraceProjectOpenOn } from "src/infra/debug-mode";
-import {
-  markProjectSavedAtom,
-  markProjectUnsavedAtom,
-} from "src/state/project-revision";
+import { markProjectSavedAtom } from "src/state/project-revision";
 import type { FileIntegrity } from "@epanet-js/ejsdb-tag";
 import { applyMapThemeSymbologyAtom } from "src/state/map-themes";
-import { convertDemandMultipliers } from "./convert-demand-multipliers";
 
 type RestoredBranches = {
   worktree: Worktree;
@@ -39,10 +35,10 @@ type RestoredBranches = {
 const restoreBranches = async (
   loadInput: ProjectLoadInput,
   trace: Trace,
-  loadBranch: (branchId: string) => Promise<StoredBranch>,
 ): Promise<RestoredBranches> => {
+  const branchStore = getBranchStore();
   const storedBranches = await trace.measureAsync("load-scenarios", () =>
-    getBranchStore().load(),
+    branchStore.load(),
   );
   const mainState = trace.measure("build-main-state", () =>
     buildMainBranchState(loadInput),
@@ -53,7 +49,7 @@ const restoreBranches = async (
       mainState,
       loadInput.factories,
       storedBranches,
-      loadBranch,
+      (branchId) => branchStore.loadBranch(branchId),
       trace,
     ),
   };
@@ -131,21 +127,11 @@ export const useOpenPersistedProject = () => {
           activeMapThemeId,
           hydraulicModel,
           factories,
-          simulationSettings: storedSimulationSettings,
-          demandAdjustments: storedDemandAdjustments,
+          simulationSettings,
+          demandAdjustments,
         } = await trace.measureAsync("fetch-project", () =>
           fetchProject({ onProgress }),
         );
-        const storedProject = {
-          simulationSettings: storedSimulationSettings,
-          demandAdjustments: storedDemandAdjustments,
-        };
-        const demandMultiplierConversion = await trace.measureAsync(
-          "convert-demand-multipliers",
-          () => convertDemandMultipliers(storedProject),
-        );
-        const { simulationSettings, demandAdjustments } =
-          demandMultiplierConversion;
         onProgress?.("reading-scenarios");
 
         const loadInput: ProjectLoadInput = {
@@ -165,11 +151,7 @@ export const useOpenPersistedProject = () => {
 
         let restored: RestoredBranches;
         try {
-          restored = await restoreBranches(
-            loadInput,
-            trace,
-            demandMultiplierConversion.loadBranch,
-          );
+          restored = await restoreBranches(loadInput, trace);
         } catch (error) {
           trace.end();
           captureError(error as Error);
@@ -196,9 +178,6 @@ export const useOpenPersistedProject = () => {
           mapThemes.find((theme) => theme.id === activeMapThemeId) ?? null,
         );
         set(markProjectSavedAtom);
-        if (demandMultiplierConversion.hasConverted()) {
-          set(markProjectUnsavedAtom);
-        }
         trace.end();
         return {
           status: "ok",

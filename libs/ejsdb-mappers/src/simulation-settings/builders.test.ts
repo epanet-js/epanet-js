@@ -62,7 +62,7 @@ describe("buildSimulationSettingsData", () => {
   it("throws when a numeric field is non-finite", () => {
     const bad = {
       ...defaultSimulationSettings,
-      globalDemandMultiplier: "oops",
+      minimumPressure: "oops",
     };
     expect(() => buildSimulationSettingsData(JSON.stringify(bad))).toThrow(
       /Simulation settings: data does not match schema/,

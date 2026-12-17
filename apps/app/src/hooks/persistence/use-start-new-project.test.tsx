@@ -1,6 +1,10 @@
 import { renderHook, act } from "@testing-library/react";
 import { Provider as JotaiProvider } from "jotai";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
+import type {
+  DemandAdjustment,
+  DemandAdjustments,
+} from "@epanet-js/hydraulic-model";
 import {
   createMockResultsReader,
   setInitialState,
@@ -189,7 +193,14 @@ describe("useStartBlankProject", () => {
 describe("useStartNewProject", () => {
   useInProcessDb();
 
-  const startWithMultiplier = async (globalDemandMultiplier: number) => {
+  const MAX_DAY: DemandAdjustment = {
+    id: "max-day",
+    version: "v1",
+    label: "Max day",
+    defaultFactor: 1.2,
+  };
+
+  const startWith = async (demandAdjustments?: DemandAdjustments) => {
     const store = setInitialState();
     const { result } = renderHook(() => useStartNewProject(), {
       wrapper: ({ children }) => (
@@ -201,38 +212,31 @@ describe("useStartNewProject", () => {
         hydraulicModel: HydraulicModelBuilder.with().aJunction(IDS.J1).build(),
         factories: store.get(modelFactoriesAtom),
         projectSettings: defaultProjectSettings,
-        simulationSettings: {
-          ...defaultSimulationSettings,
-          globalDemandMultiplier,
-        },
+        simulationSettings: defaultSimulationSettings,
+        demandAdjustments,
       });
     });
     return store;
   };
 
-  it("stores the multiplier as the active demand adjustment", async () => {
-    const store = await startWithMultiplier(0.9);
+  it("stores the demand adjustments it is given", async () => {
+    const store = await startWith({
+      adjustments: [MAX_DAY],
+      activeId: MAX_DAY.id,
+    });
 
-    const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
-    expect(demandAdjustments.adjustments).toEqual([
-      expect.objectContaining({ label: "×0.9", defaultFactor: 0.9 }),
-    ]);
-    expect(demandAdjustments.activeId).toEqual(
-      demandAdjustments.adjustments[0].id,
-    );
-    expect((await fetchProject()).demandAdjustments).toEqual(demandAdjustments);
+    expect(store.get(demandAdjustmentsDerivedAtom)).toEqual({
+      adjustments: [MAX_DAY],
+      activeId: MAX_DAY.id,
+    });
+    expect((await fetchProject()).demandAdjustments).toEqual({
+      adjustments: [MAX_DAY],
+      activeId: MAX_DAY.id,
+    });
   });
 
-  it("resets the multiplier once it is an adjustment", async () => {
-    await startWithMultiplier(0.9);
-
-    expect(
-      (await fetchProject()).simulationSettings.globalDemandMultiplier,
-    ).toEqual(1);
-  });
-
-  it("stores no demand adjustment for a multiplier of 1", async () => {
-    await startWithMultiplier(1);
+  it("stores no demand adjustments when it is given none", async () => {
+    await startWith();
 
     expect((await fetchProject()).demandAdjustments).toBeUndefined();
   });

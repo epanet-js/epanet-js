@@ -577,15 +577,29 @@ describe("parse junctions demands", () => {
   });
 
   describe("demand multiplier", () => {
-    it("includes demand multiplier when specified", () => {
+    it("turns the demand multiplier into an active demand adjustment", () => {
       const inp = `
       [OPTIONS]
       Demand Multiplier\t20
       `;
 
-      const { simulationSettings } = parseInp(inp);
+      const { demandAdjustments } = parseInp(inp);
 
-      expect(simulationSettings.globalDemandMultiplier).toEqual(20);
+      expect(demandAdjustments!.adjustments).toEqual([
+        expect.objectContaining({ label: "×20", defaultFactor: 20 }),
+      ]);
+      expect(demandAdjustments!.activeId).toEqual(
+        demandAdjustments!.adjustments[0].id,
+      );
+    });
+
+    it("has no demand adjustments when the multiplier is 1", () => {
+      const inp = `
+      [OPTIONS]
+      Demand Multiplier\t1
+      `;
+
+      expect(parseInp(inp).demandAdjustments).toBeUndefined();
     });
   });
 
@@ -730,12 +744,12 @@ describe("parse junctions demands", () => {
       Demand Multiplier\t
       `;
 
-      const { simulationSettings } = parseInp(inp);
+      const { simulationSettings, demandAdjustments } = parseInp(inp);
 
       expect(simulationSettings.minimumPressure).toEqual(0);
       expect(simulationSettings.requiredPressure).toEqual(0.1);
       expect(simulationSettings.pressureExponent).toEqual(0.5);
-      expect(simulationSettings.globalDemandMultiplier).toEqual(1);
+      expect(demandAdjustments).toBeUndefined();
     });
 
     it("does not report emitter exponent as non-default", () => {

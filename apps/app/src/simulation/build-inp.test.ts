@@ -841,9 +841,7 @@ describe("build inp", () => {
   it("includes simulation settings", () => {
     const hydraulicModel = HydraulicModelBuilder.with().build();
 
-    const simulationSettings = SimulationSettingsBuilder.with()
-      .globalDemandMultiplier(10)
-      .build();
+    const simulationSettings = SimulationSettingsBuilder.with().build();
 
     const inp = buildInp(hydraulicModel, {
       units: presets.LPS.units,
@@ -863,7 +861,7 @@ describe("build inp", () => {
     expect(inp).toContain("Units\tLPS");
     expect(inp).toContain("Quality\tNONE");
     expect(inp).toContain("Headloss\tH-W");
-    expect(inp).toContain("Demand Multiplier\t10");
+    expect(inp).toContain("Demand Multiplier\t1");
 
     expect(inp.split("\n").at(-1)).toEqual("[END]");
   });
@@ -3221,11 +3219,6 @@ describe("build inp with demand adjustments", () => {
     activeId: adjustment.id,
   });
 
-  const withMultiplier = {
-    ...defaultSimulationSettings,
-    globalDemandMultiplier: 0.9,
-  };
-
   const aModel = () =>
     HydraulicModelBuilder.with()
       .aDemandPattern(IDS.RESIDENTIAL, "residential", [0.8, 1.2])
@@ -3259,34 +3252,33 @@ describe("build inp with demand adjustments", () => {
 
   const linesOf = (inp: string) => inp.split("\n");
 
-  it("writes the stored demands and the settings multiplier without adjustments", () => {
+  it("writes the stored demands and a multiplier of 1 without adjustments", () => {
     const inp = buildInp(aModel(), {
       units: presets.LPS.units,
-      simulationSettings: withMultiplier,
+      simulationSettings: defaultSimulationSettings,
     });
 
     expect(linesOf(inp)).toContain("1\t10\tresidential");
     expect(linesOf(inp)).toContain("1\t4");
-    expect(inp).toContain("Demand Multiplier\t0.9");
+    expect(inp).toContain("Demand Multiplier\t1");
   });
 
   it("writes the resolved demands and a multiplier of 1", () => {
     const inp = buildInp(aModel(), {
       units: presets.LPS.units,
-      simulationSettings: withMultiplier,
+      simulationSettings: defaultSimulationSettings,
       demandAdjustments: active(DOUBLE_RESIDENTIAL),
     });
 
     expect(linesOf(inp)).toContain("1\t20\tresidential");
     expect(linesOf(inp)).toContain("1\t2");
     expect(inp).toContain("Demand Multiplier\t1");
-    expect(inp).not.toContain("Demand Multiplier\t0.9");
   });
 
   it("writes the stored demands and a multiplier of 1 under Base", () => {
     const inp = buildInp(aModel(), {
       units: presets.LPS.units,
-      simulationSettings: withMultiplier,
+      simulationSettings: defaultSimulationSettings,
       demandAdjustments: {
         adjustments: [DOUBLE_RESIDENTIAL],
         activeId: BASE_DEMAND_ADJUSTMENT_ID,
@@ -3329,7 +3321,7 @@ describe("build inp with demand adjustments", () => {
   it("passes the adjustments through to the simulation input", () => {
     const inp = buildSimulationInp(aModel(), {
       units: presets.LPS.units,
-      simulationSettings: withMultiplier,
+      simulationSettings: defaultSimulationSettings,
       headlossFormula: "H-W",
       demandAdjustments: active(DOUBLE_RESIDENTIAL),
     });

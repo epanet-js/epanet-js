@@ -63,7 +63,7 @@ describe("canUndo/canRedo derived atoms", () => {
 });
 
 describe("demandAdjustmentsDerivedAtom", () => {
-  it("has only Base when nothing is stored, whatever the multiplier", () => {
+  it("has only Base when nothing is stored", () => {
     const store = setBranchesState({ main: { model: emptyHydraulicModel() } });
     const [id, state] = [...store.get(branchStateAtom)][0];
     store.set(
@@ -74,10 +74,6 @@ describe("demandAdjustmentsDerivedAtom", () => {
           {
             ...state,
             demandAdjustments: undefined,
-            simulationSettings: {
-              ...defaultSimulationSettings,
-              globalDemandMultiplier: 0.9,
-            },
           },
         ],
       ]),

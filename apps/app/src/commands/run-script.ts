@@ -625,7 +625,7 @@ const scriptSimulationOf = (
   patternTimestep: settings.timing.patternTimestep,
   qualityTimestep: settings.timing.qualityTimestep ?? null,
   ruleTimestep: settings.timing.ruleTimestep ?? null,
-  globalDemandMultiplier: settings.globalDemandMultiplier,
+  globalDemandMultiplier: 1,
   demandModel: settings.demandModel,
   minimumPressure: settings.minimumPressure,
   requiredPressure: settings.requiredPressure,

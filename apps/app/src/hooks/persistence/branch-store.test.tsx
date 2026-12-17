@@ -290,20 +290,6 @@ const labelsIn = (store: Store) =>
 const persistedAssetCount = async () =>
   (await db.fetchProject({})).hydraulicModel.assets.size;
 
-const setDemandMultiplier = (store: Store, multiplier: number) => {
-  const { result } = renderHook(
-    () => useSimulationSettingsTransaction(),
-    withStore(store),
-  );
-
-  act(() => {
-    result.current.transact({
-      ...store.get(simulationSettingsDerivedAtom),
-      globalDemandMultiplier: multiplier,
-    });
-  });
-};
-
 const setMinimumPressure = (store: Store, minimumPressure: number) => {
   const { result } = renderHook(
     () => useSimulationSettingsTransaction(),
@@ -631,91 +617,6 @@ describe("branch store", () => {
       MAX_DAY.id,
     );
     expect(demandAdjustmentsOf(store, "scenario-new")).toEqual(withMaxDay);
-  });
-
-  describe("converting a scenario's multiplier", () => {
-    const labelsOf = (demandAdjustments: DemandAdjustments | undefined) =>
-      demandAdjustments?.adjustments.map(({ label }) => label);
-
-    const reopenWithScenarioMultiplier = async (
-      mainMultiplier: number,
-      scenarioMultiplier: number,
-    ) => {
-      const recording = aRecordingStore();
-      registerBranchStore(recording.store);
-      const store = await aSavedProject();
-      setDemandMultiplier(store, mainMultiplier);
-      switchToScenario(store);
-      setDemandMultiplier(store, scenarioMultiplier);
-      await writeQueue.whenIdle();
-      await reopen(store);
-      return { store, recording };
-    };
-
-    it("gives a scenario with its own multiplier only that multiplier", async () => {
-      const { store, recording } = await reopenWithScenarioMultiplier(0.9, 0.8);
-
-      const scenario = demandAdjustmentsOf(store, "scenario-1")!;
-      expect(labelsOf(scenario)).toEqual(["×0.8"]);
-      expect(scenario.activeId).toEqual(scenario.adjustments[0].id);
-      expect(labelsOf(demandAdjustmentsOf(store, "main"))).toEqual(["×0.9"]);
-      expect(recording.recordedDemandAdjustments.has("scenario-1")).toBe(true);
-      expect(
-        store.get(branchStateAtom).get("scenario-1")!.simulationSettings
-          .globalDemandMultiplier,
-      ).toEqual(1);
-      expect(
-        db.buildSimulationSettingsData(
-          recording.recordedSettings.get("scenario-1")!,
-          defaultSimulationSettings,
-        ).globalDemandMultiplier,
-      ).toEqual(1);
-    });
-
-    it("adds the multiplier to a scenario's own adjustments", async () => {
-      const recording = aRecordingStore();
-      registerBranchStore(recording.store);
-      const store = await aSavedProject();
-      switchToScenario(store);
-      setDemandAdjustments(store, withMaxDay);
-      setDemandMultiplier(store, 0.8);
-      await writeQueue.whenIdle();
-      await reopen(store);
-
-      const scenario = demandAdjustmentsOf(store, "scenario-1")!;
-      expect(labelsOf(scenario)).toEqual(["Max day", "×0.8"]);
-      expect(scenario.activeId).toEqual(scenario.adjustments[1].id);
-    });
-
-    it("gives a scenario without a multiplier no adjustments", async () => {
-      const { store } = await reopenWithScenarioMultiplier(0.9, 1);
-
-      expect(demandAdjustmentsOf(store, "scenario-1")).toEqual({
-        adjustments: [],
-        activeId: BASE_DEMAND_ADJUSTMENT_ID,
-      });
-    });
-
-    it("pins a scenario with main's multiplier to main's active adjustment", async () => {
-      const { store, recording } = await reopenWithScenarioMultiplier(0.9, 0.9);
-
-      const main = demandAdjustmentsOf(store, "main")!;
-      expect(demandAdjustmentsOf(store, "scenario-1")).toEqual(main);
-      expect(recording.recordedDemandAdjustments.has("scenario-1")).toBe(false);
-      expect(
-        recording.recordedActiveDemandAdjustments.get("scenario-1"),
-      ).toEqual(main.activeId);
-    });
-
-    it("asks to save the file once a scenario's multiplier is converted", async () => {
-      const { store } = await reopenWithScenarioMultiplier(1, 0.8);
-
-      const { result } = renderHook(
-        () => useHasUnsavedChanges(),
-        withStore(store),
-      );
-      expect(result.current).toBe(true);
-    });
   });
 
   it("reopens with no unsaved changes when scenarios are restored", async () => {

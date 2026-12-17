@@ -224,9 +224,7 @@ describe("save inp", () => {
         .aJunction(IDS.J1)
         .aJunctionDemand(IDS.J1, [{ baseDemand: 3 }])
         .build(),
-      simulationSettings: SimulationSettingsBuilder.with()
-        .globalDemandMultiplier(5)
-        .build(),
+      simulationSettings: SimulationSettingsBuilder.with().build(),
     });
     store.set(demandAdjustmentsDerivedAtom, {
       adjustments: [

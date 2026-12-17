@@ -11,7 +11,7 @@ describe("serializeSimulationSettings", () => {
     expect(() =>
       serializeSimulationSettings({
         ...defaultSimulationSettings,
-        globalDemandMultiplier: NaN,
+        minimumPressure: NaN,
       }),
     ).toThrow(/Simulation settings: data does not match schema/);
   });

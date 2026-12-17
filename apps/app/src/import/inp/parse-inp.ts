@@ -11,7 +11,12 @@ import {
   type NodeAsset,
   type LinkAsset,
 } from "src/hydraulic-model";
-import { ModelFactories, LabelManager } from "@epanet-js/hydraulic-model";
+import {
+  ModelFactories,
+  LabelManager,
+  type DemandAdjustments,
+  demandAdjustmentsFromMultiplier,
+} from "@epanet-js/hydraulic-model";
 import type { IdGenerator } from "@epanet-js/id-generator";
 import { nanoid } from "nanoid";
 import {
@@ -54,6 +59,7 @@ export type ParseInpResult = {
   idGenerator: IdGenerator;
   projectSettings: ProjectSettings;
   simulationSettings: SimulationSettings;
+  demandAdjustments?: DemandAdjustments;
   issues: ParserIssues | null;
   stats: InpStats;
   projectionStatus?: "wgs84" | "unknown";
@@ -111,6 +117,9 @@ export const parseInp = (
         hydraulicModel,
         factories.labelManager,
       ),
+      demandAdjustments: demandAdjustmentsFromMultiplier(
+        inpData.options.demandMultiplier,
+      ),
       issues: issues.buildResult(),
       stats,
       projectionStatus,
@@ -136,6 +145,9 @@ export const parseInp = (
       inpData,
       hydraulicModel,
       factories.labelManager,
+    ),
+    demandAdjustments: demandAdjustmentsFromMultiplier(
+      inpData.options.demandMultiplier,
     ),
     issues: issues.buildResult(),
     stats,
@@ -378,7 +390,6 @@ const buildSimulationSettings = (
 ): SimulationSettings => ({
   version: nanoid(),
   timing: { ...defaultTiming, ...inpData.times },
-  globalDemandMultiplier: inpData.options.demandMultiplier,
   demandModel:
     inpData.options.demandModel ?? defaultSimulationSettings.demandModel,
   minimumPressure:

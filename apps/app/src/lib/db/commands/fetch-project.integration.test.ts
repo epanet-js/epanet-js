@@ -37,7 +37,7 @@ describe("fetch-project integration", () => {
     };
     const simulationSettings: SimulationSettings = {
       ...defaultSimulationSettings,
-      globalDemandMultiplier: 1.25,
+      minimumPressure: 1.25,
     };
 
     const hydraulicModel = HydraulicModelBuilder.with()
@@ -85,7 +85,7 @@ describe("fetch-project integration", () => {
     const project = await fetchProject();
 
     expect(project.projectSettings.name).toBe("round-trip test");
-    expect(project.simulationSettings.globalDemandMultiplier).toBe(1.25);
+    expect(project.simulationSettings.minimumPressure).toBe(1.25);
 
     expect(project.hydraulicModel.assets.size).toBe(5);
     const j1 = project.hydraulicModel.assets.get(1) as Junction;

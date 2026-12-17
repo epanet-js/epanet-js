@@ -15,7 +15,6 @@ const timingSchema = z.object({
 export const simulationSettingsSchema = z.object({
   version: z.string(),
   timing: timingSchema,
-  globalDemandMultiplier: finiteNumber,
   demandModel: z.enum(["DDA", "PDA"]),
   minimumPressure: finiteNumber,
   requiredPressure: finiteNumber,

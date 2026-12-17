@@ -30,7 +30,7 @@ describe("open integration", () => {
     };
     const simulationSettings: SimulationSettings = {
       ...defaultSimulationSettings,
-      globalDemandMultiplier: 1.5,
+      minimumPressure: 1.5,
     };
 
     const pipeLibrary = [
@@ -97,7 +97,7 @@ describe("open integration", () => {
     const project = await fetchProject();
 
     expect(project.projectSettings.name).toBe("open round-trip");
-    expect(project.simulationSettings.globalDemandMultiplier).toBe(1.5);
+    expect(project.simulationSettings.minimumPressure).toBe(1.5);
 
     expect(project.hydraulicModel.assets.size).toBe(5);
     const j1 = project.hydraulicModel.assets.get(1) as Junction;

@@ -17,7 +17,6 @@ import {
 } from "src/state/map-themes";
 import type { Store } from "src/state";
 import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
-import { branchStateAtom } from "src/state/branch-state";
 import { hasUnsavedChangesRevisionAtom } from "src/state/project-revision";
 import { useOpenPersistedProject } from "./use-open-persisted-project";
 
@@ -112,85 +111,5 @@ describe("opening a project with demand adjustments", () => {
 
     expect(store.get(demandAdjustmentsDerivedAtom)).toEqual(demandAdjustments);
     expect(store.get(hasUnsavedChangesRevisionAtom)).toBe(false);
-  });
-
-  const aSavedFileWithMultiplier = async (globalDemandMultiplier: number) => {
-    await db.importProject({
-      newDb: true,
-      hydraulicModel: HydraulicModelBuilder.with().aJunction(1).build(),
-      projectSettings: defaultProjectSettings,
-      simulationSettings: {
-        ...defaultSimulationSettings,
-        globalDemandMultiplier,
-      },
-    });
-    return new File([await db.exportDb()], "project.ejs");
-  };
-
-  it("stores the multiplier as the active adjustment when none is stored", async () => {
-    const file = await aSavedFileWithMultiplier(0.9);
-    const store = setInitialState({});
-
-    await open(store, file);
-
-    const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
-    expect(demandAdjustments.adjustments).toEqual([
-      expect.objectContaining({ label: "×0.9", defaultFactor: 0.9 }),
-    ]);
-    expect(demandAdjustments.activeId).toEqual(
-      demandAdjustments.adjustments[0].id,
-    );
-    expect((await db.fetchProject()).demandAdjustments).toEqual(
-      demandAdjustments,
-    );
-  });
-
-  it("resets the multiplier once it is an adjustment", async () => {
-    const file = await aSavedFileWithMultiplier(0.9);
-    const store = setInitialState({});
-
-    await open(store, file);
-
-    expect(
-      store.get(branchStateAtom).get("main")!.simulationSettings
-        .globalDemandMultiplier,
-    ).toEqual(1);
-    expect(
-      (await db.fetchProject()).simulationSettings.globalDemandMultiplier,
-    ).toEqual(1);
-  });
-
-  it("asks to save the file once the multiplier is stored as an adjustment", async () => {
-    const file = await aSavedFileWithMultiplier(0.9);
-    const store = setInitialState({});
-
-    await open(store, file);
-
-    expect(store.get(hasUnsavedChangesRevisionAtom)).toBe(true);
-  });
-
-  it("still opens with the adjustment when storing it fails", async () => {
-    const file = await aSavedFileWithMultiplier(0.9);
-    const store = setInitialState({});
-    vi.spyOn(db, "setDemandAdjustments").mockRejectedValueOnce(
-      new Error("write failed"),
-    );
-
-    await open(store, file);
-
-    expect(store.get(demandAdjustmentsDerivedAtom).adjustments).toEqual([
-      expect.objectContaining({ label: "×0.9" }),
-    ]);
-  });
-
-  it("has nothing stored for a multiplier of 1", async () => {
-    const file = await aSavedFileWithActiveTheme();
-    const store = setInitialState({});
-
-    await open(store, file);
-
-    expect(store.get(branchStateAtom).get("main")?.demandAdjustments).toBe(
-      undefined,
-    );
   });
 });

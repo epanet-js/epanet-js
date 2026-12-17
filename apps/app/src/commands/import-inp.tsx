@@ -85,6 +85,7 @@ export const useImportInp = () => {
         factories,
         projectSettings,
         simulationSettings,
+        demandAdjustments,
         issues,
         isMadeByApp,
       } = result;
@@ -97,6 +98,7 @@ export const useImportInp = () => {
           factories,
           projectSettings: { ...projectSettings, name: projectName },
           simulationSettings,
+          demandAdjustments,
           autoElevations: options?.autoElevations,
         });
         if (!started) {

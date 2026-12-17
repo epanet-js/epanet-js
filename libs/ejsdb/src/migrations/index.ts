@@ -31,6 +31,7 @@ import m0030 from "./0030_map_themes.sql?raw";
 import m0031 from "./0031_pipe_leakage.sql?raw";
 import m0032 from "./0032_demand_adjustments.sql?raw";
 import m0033 from "./0033_active_demand_adjustment.sql?raw";
+import m0034 from "./0034_convert_demand_multiplier";
 
 export type MigrationDB = Parameters<typeof m0006>[0];
 
@@ -70,6 +71,7 @@ export const migrations: Migration[] = [
   m0031,
   m0032,
   m0033,
+  m0034,
 ];
 
 export const APP_VERSION = migrations.length;
