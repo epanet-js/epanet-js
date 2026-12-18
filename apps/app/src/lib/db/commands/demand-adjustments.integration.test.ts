@@ -52,6 +52,25 @@ describe("demand adjustments storage", () => {
     expect(await storedDemandAdjustments()).toEqual([MAX_DAY]);
   });
 
+  it("keeps pattern swaps through the saved file", async () => {
+    const swapping: DemandAdjustment = {
+      ...MAX_DAY,
+      byPattern: {
+        12: { factor: 2, swapTo: 7 },
+        7: { swapTo: "constant" },
+        constant: { swapTo: 12 },
+      },
+    };
+    await aProject();
+    await api.setDemandAdjustments(serializeDemandAdjustments([swapping]));
+    const blob = await exportDb();
+
+    const result = await openProject(new File([blob], "saved.epnt"));
+
+    expect(result).toMatchObject({ status: "ok" });
+    expect(await storedDemandAdjustments()).toEqual([swapping]);
+  });
+
   it("replaces the stored value on every write", async () => {
     await aProject();
     await api.setDemandAdjustments(serializeDemandAdjustments([MAX_DAY]));

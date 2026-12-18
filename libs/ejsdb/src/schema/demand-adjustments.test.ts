@@ -38,6 +38,32 @@ describe("demandAdjustmentsSchema", () => {
     expect(parse([adjustment]).success).toBe(true);
   });
 
+  it("accepts a rule that swaps to another pattern or to constant", () => {
+    const adjustment = aMaxDay({
+      byPattern: {
+        [RESIDENTIAL]: { factor: 2, swapTo: 7 },
+        constant: { swapTo: RESIDENTIAL },
+        7: { swapTo: "constant" },
+      },
+    });
+
+    const result = parse([adjustment]);
+
+    expect(result.success && result.data[0].byPattern).toEqual(
+      adjustment.byPattern,
+    );
+  });
+
+  it("rejects a swap target that is neither a pattern id nor constant", () => {
+    const byName = aMaxDay({ byPattern: { [RESIDENTIAL]: { swapTo: "7" } } });
+    const fractional = aMaxDay({
+      byPattern: { [RESIDENTIAL]: { swapTo: 1.5 } },
+    });
+
+    expect(parse([byName]).success).toBe(false);
+    expect(parse([fractional]).success).toBe(false);
+  });
+
   it("rejects a factor that is not a finite number", () => {
     const adjustment = aMaxDay({ defaultFactor: Infinity });
 

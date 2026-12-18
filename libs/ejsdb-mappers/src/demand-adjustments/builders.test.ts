@@ -41,6 +41,21 @@ describe("demand adjustments mappers", () => {
     });
   });
 
+  it("round-trips pattern swaps, with and without a factor", () => {
+    const swapping: DemandAdjustment = {
+      ...MIN_NIGHT,
+      byPattern: {
+        [RESIDENTIAL]: { factor: 2, swapTo: 7 },
+        7: { swapTo: "constant" },
+        constant: { swapTo: RESIDENTIAL },
+      },
+    };
+
+    expect(
+      buildDemandAdjustments(serializeDemandAdjustments([swapping])),
+    ).toEqual([swapping]);
+  });
+
   it("leaves out pattern rules without a value", () => {
     const withEmptyRule: DemandAdjustment = {
       ...MIN_NIGHT,
