@@ -7,6 +7,15 @@ describe("serializeSimulationSettings", () => {
     expect(JSON.parse(data)).toEqual(defaultSimulationSettings);
   });
 
+  it("keeps the resistance tolerance when it is set", () => {
+    const data = serializeSimulationSettings({
+      ...defaultSimulationSettings,
+      rqtol: 1e-6,
+    });
+
+    expect(JSON.parse(data)).toMatchObject({ rqtol: 1e-6 });
+  });
+
   it("throws when a numeric field is NaN", () => {
     expect(() =>
       serializeSimulationSettings({

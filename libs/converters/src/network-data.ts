@@ -309,6 +309,7 @@ export type NetworkData = {
   trials?: number;
   headError?: number;
   flowChange?: number;
+  rqtol?: number;
   headlossFormula?: HeadlossFormula;
   units: SourceUnits;
   crs: SourceCrs;

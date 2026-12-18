@@ -38,6 +38,7 @@ export type SimulationSettings = {
   unbalancedExtraTrials?: number;
   headError?: number;
   flowChange?: number;
+  rqtol?: number;
   checkFreq?: number;
   maxCheck?: number;
   dampLimit?: number;

@@ -757,6 +757,9 @@ function* generateInp(
       opts.simulationSettings.flowChange !== defaultHydraulicsValues.flowChange
         ? [`Flowchange\t${opts.simulationSettings.flowChange}`]
         : []),
+      ...(opts.simulationSettings.rqtol !== undefined
+        ? [`RQTOL\t${opts.simulationSettings.rqtol}`]
+        : []),
       ...(opts.simulationSettings.checkFreq !== undefined &&
       opts.simulationSettings.checkFreq !== defaultHydraulicsValues.checkFreq
         ? [`Checkfreq\t${opts.simulationSettings.checkFreq}`]

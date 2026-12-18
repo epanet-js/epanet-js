@@ -393,6 +393,7 @@ const withSourceHydraulics = (
     trials,
     headError,
     flowChange,
+    rqtol,
   }: NetworkData,
 ): SimulationSettings => {
   const timing = {
@@ -419,6 +420,7 @@ const withSourceHydraulics = (
     ...(trials === undefined ? {} : { trials }),
     ...(headError === undefined ? {} : { headError }),
     ...(flowChange === undefined ? {} : { flowChange }),
+    ...(rqtol === undefined ? {} : { rqtol }),
     timing,
   };
 };

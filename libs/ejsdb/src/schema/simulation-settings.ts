@@ -27,6 +27,7 @@ export const simulationSettingsSchema = z.object({
   unbalancedExtraTrials: finiteNumber.optional(),
   headError: finiteNumber.optional(),
   flowChange: finiteNumber.optional(),
+  rqtol: finiteNumber.optional(),
   checkFreq: finiteNumber.optional(),
   maxCheck: finiteNumber.optional(),
   dampLimit: finiteNumber.optional(),

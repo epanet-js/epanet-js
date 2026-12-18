@@ -127,6 +127,25 @@ describe("build inp export ", () => {
     expect(rowsFrom(inp).at(-1)).toEqual("[END]");
   });
 
+  it("writes the resistance tolerance when one is set", () => {
+    const hydraulicModel = HydraulicModelBuilder.with().build();
+
+    const inp = buildInp(hydraulicModel, {
+      ...exportOptions,
+      simulationSettings: { ...defaultSimulationSettings, rqtol: 1e-6 },
+    });
+
+    expect(rowsFrom(inp)).toContain("RQTOL\t0.000001");
+  });
+
+  it("writes no resistance tolerance when none is set", () => {
+    const hydraulicModel = HydraulicModelBuilder.with().build();
+
+    const inp = buildInp(hydraulicModel, exportOptions);
+
+    expect(inp).not.toContain("RQTOL");
+  });
+
   it("includes visualization settings for epanet", () => {
     const hydraulicModel = HydraulicModelBuilder.with().build();
 
