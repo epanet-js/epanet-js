@@ -440,6 +440,7 @@ export type ConvertModelNotificationRequested = {
 export type ImportInpCompleted = {
   name: "importInp.completed";
   source: string;
+  format: "inp" | "net";
   counts: Record<string, number>;
   headlossFormula: HeadlossFormula;
   units: EpanetUnitSystem;

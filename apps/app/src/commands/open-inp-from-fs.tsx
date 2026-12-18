@@ -1,15 +1,17 @@
 import { useUnsavedChangesCheck } from "./check-unsaved-changes";
-import { useImportInp, inpExtension } from "./import-inp";
+import { useEpanetFileTypes, useImportInp } from "./import-inp";
 import { useCallback } from "react";
 import { captureError } from "src/infra/error-tracking";
 import { OpenInpStarted, useUserTracking } from "src/infra/user-tracking";
 import { useFileOpen } from "src/hooks/use-file-open";
+import { describeFileTypes } from "src/lib/describe-file-types";
 
 export const openInpFromFsShortcut = "ctrl+o";
 
 export const useOpenInpFromFs = () => {
   const checkUnsavedChanges = useUnsavedChangesCheck();
   const importInp = useImportInp();
+  const epanetFileTypes = useEpanetFileTypes();
   const userTracking = useUserTracking();
   const { openFile, isReady } = useFileOpen();
 
@@ -22,10 +24,13 @@ export const useOpenInpFromFs = () => {
 
       if (!isReady) throw new Error("FS not ready");
       try {
+        const extensions = epanetFileTypes.map(({ extension }) => extension);
         const file = await openFile({
           multiple: false,
-          extensions: [inpExtension],
-          description: ".INP",
+          extensions,
+          description: describeFileTypes(
+            extensions.map((extension) => extension.toUpperCase()),
+          ),
         });
 
         if (!file) {
@@ -37,7 +42,7 @@ export const useOpenInpFromFs = () => {
         captureError(error as Error);
       }
     },
-    [openFile, isReady, importInp, userTracking],
+    [openFile, isReady, importInp, epanetFileTypes, userTracking],
   );
 
   return useCallback(

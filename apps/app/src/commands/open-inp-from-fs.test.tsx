@@ -84,6 +84,7 @@ describe("openInpFromFs", () => {
     expect(userTracking.capture).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "importInp.completed",
+        format: "inp",
       }),
     );
   });

@@ -34,7 +34,7 @@ import { worktreeAtom } from "src/state/scenarios";
 import { MapContext, captureThumbnail } from "src/map";
 import { getExtent } from "@epanet-js/geometry";
 import { projectExtension } from "./save-project";
-import { inpExtension, useImportInp } from "./import-inp";
+import { isEpanetFile, useEpanetFileTypes, useImportInp } from "./import-inp";
 import { useConvertFile } from "./convert-model";
 import { converterExtensions, converterForFile } from "src/lib/converters";
 import { useAvailableConverters } from "src/hooks/use-available-converters";
@@ -342,6 +342,7 @@ export const useOpenProject = () => {
   const { openFile, isReady } = useFileOpen();
   const openProjectFile = useOpenProjectFile();
   const importInp = useImportInp();
+  const epanetFileTypes = useEpanetFileTypes();
   const converters = useAvailableConverters();
   const canImportModel = useCanImportModel();
   const convertFile = useConvertFile();
@@ -359,12 +360,12 @@ export const useOpenProject = () => {
         multiple: false,
         extensions: [
           projectExtension,
-          inpExtension,
+          ...epanetFileTypes.map(({ extension }) => extension),
           ...converterExtensions(converters),
         ],
         description: describeFileTypes([
           "Project",
-          "EPANET INP",
+          ...epanetFileTypes.map(({ name }) => name),
           ...converters.map(({ converter }) => converter.name),
         ]),
         mimeTypes: ["application/octet-stream"],
@@ -372,7 +373,7 @@ export const useOpenProject = () => {
       if (!file) return;
 
       const name = file.name.toLowerCase();
-      if (name.endsWith(inpExtension)) {
+      if (isEpanetFile(name, epanetFileTypes)) {
         void importInp([file], source);
         return;
       }
@@ -423,6 +424,7 @@ export const useOpenProject = () => {
       isReady,
       openProjectFile,
       importInp,
+      epanetFileTypes,
       converters,
       convertFile,
       userTracking,

@@ -1,4 +1,4 @@
-import { useCallback, useContext } from "react";
+import { useCallback, useContext, useMemo } from "react";
 import { useSetAtom } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { dialogAtom } from "src/state/dialog";
@@ -15,6 +15,8 @@ import {
   parseCoordinatesGeoJson,
 } from "src/import/inp";
 import type { ParseInpResult } from "src/import/inp";
+import { convertNetToInp, netFileErrorName } from "src/import/net";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { FeatureCollection } from "geojson";
 import { getExtent } from "@epanet-js/geometry";
 import { LngLatBoundsLike } from "mapbox-gl";
@@ -37,9 +39,36 @@ import {
 } from "src/hooks/persistence/use-start-new-project";
 import { useLabelMaxLength } from "src/hooks/use-label-max-length";
 
-export const inpExtension = ".inp";
+const inpExtension = ".inp";
+const netExtension = ".net";
+
+type EpanetFileType = { name: string; extension: string };
+
+const inpFileType: EpanetFileType = {
+  name: "EPANET INP",
+  extension: inpExtension,
+};
+const netFileType: EpanetFileType = {
+  name: "EPANET NET",
+  extension: netExtension,
+};
 
 const fileReadErrorName = "NotReadableError";
+
+export const useEpanetFileTypes = (): EpanetFileType[] => {
+  const isNetImportOn = useFeatureFlag("FLAG_NET_IMPORT");
+
+  return useMemo(
+    () => (isNetImportOn ? [inpFileType, netFileType] : [inpFileType]),
+    [isNetImportOn],
+  );
+};
+
+export const isEpanetFile = (
+  fileName: string,
+  fileTypes: EpanetFileType[],
+): boolean =>
+  fileTypes.some(({ extension }) => fileName.toLowerCase().endsWith(extension));
 
 export const useImportInp = () => {
   const translate = useTranslate();
@@ -53,6 +82,7 @@ export const useImportInp = () => {
   const startBlankProject = useStartBlankProject();
   const { addRecent } = useRecentFiles();
   const labelMaxLength = useLabelMaxLength();
+  const epanetFileTypes = useEpanetFileTypes();
 
   const handleImportComplete = useAtomCallback(
     useCallback((get, set, issues: ParserIssues | null) => {
@@ -174,7 +204,7 @@ export const useImportInp = () => {
   const validateAndPrepare = useCallback(
     (files: FileWithHandle[]) => {
       const inps = files.filter((file) =>
-        file.name.toLowerCase().endsWith(inpExtension),
+        isEpanetFile(file.name, epanetFileTypes),
       );
 
       if (!inps.length) {
@@ -195,7 +225,7 @@ export const useImportInp = () => {
 
       return inps[0];
     },
-    [setDialogState, translate, userTracking],
+    [setDialogState, translate, userTracking, epanetFileTypes],
   );
 
   const importInp = useCallback(
@@ -213,7 +243,13 @@ export const useImportInp = () => {
         }
 
         const arrayBuffer = await file.arrayBuffer();
-        const content = new TextDecoder().decode(arrayBuffer);
+        const format = file.name.toLowerCase().endsWith(netExtension)
+          ? "net"
+          : "inp";
+        const content =
+          format === "net"
+            ? convertNetToInp(new Uint8Array(arrayBuffer))
+            : new TextDecoder().decode(arrayBuffer);
         const parseOptions = {
           customerPoints: true,
           inactiveAssets: true,
@@ -234,6 +270,7 @@ export const useImportInp = () => {
         userTracking.capture(
           buildCompleteEvent(
             source,
+            format,
             projectSettings,
             issues,
             stats,
@@ -293,7 +330,7 @@ export const useImportInp = () => {
       } catch (error) {
         handleError(error, {
           as: "Import INP failed",
-          warn: [fileReadErrorName],
+          warn: [fileReadErrorName, netFileErrorName],
           onUnexpected: "capture",
           contexts: { "Import file": { name: file.name, size: file.size } },
         });
@@ -319,6 +356,7 @@ export const useImportInp = () => {
 
 const buildCompleteEvent = (
   source: string,
+  format: ImportInpCompleted["format"],
   projectSettings: ProjectSettings,
   issues: ParserIssues | null,
   stats: InpStats,
@@ -348,6 +386,7 @@ const buildCompleteEvent = (
   return {
     name: "importInp.completed",
     source,
+    format,
     counts: Object.fromEntries(stats.counts),
     headlossFormula: projectSettings.headlossFormula,
     units: chooseUnitSystem(projectSettings.units),

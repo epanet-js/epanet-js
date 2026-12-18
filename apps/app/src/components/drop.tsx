@@ -4,7 +4,11 @@ import { getFilesFromDataTransferItems } from "@placemarkio/flat-drop-files";
 import type { FileWithHandle } from "browser-fs-access";
 import { StyledDropOverlay } from "./elements";
 import { useTranslate } from "src/hooks/use-translate";
-import { useImportInp, inpExtension } from "src/commands/import-inp";
+import {
+  isEpanetFile,
+  useEpanetFileTypes,
+  useImportInp,
+} from "src/commands/import-inp";
 import { useOpenProjectFile } from "src/commands/open-project";
 import { useConvertFile } from "src/commands/convert-model";
 import { converterForFile } from "src/lib/converters";
@@ -44,6 +48,7 @@ const Drop = () => {
   const [dragging, setDragging] = useState<boolean>(false);
   const checkUnsavedChanges = useUnsavedChangesCheck();
   const importInp = useImportInp();
+  const epanetFileTypes = useEpanetFileTypes();
   const openProjectFile = useOpenProjectFile();
   const converters = useAvailableConverters();
   const canImportModel = useCanImportModel();
@@ -61,8 +66,7 @@ const Drop = () => {
           openProjectFile(files[0], "dragDrop"),
       },
       {
-        matches: (f: FileWithHandle) =>
-          f.name.toLowerCase().endsWith(inpExtension),
+        matches: (f: FileWithHandle) => isEpanetFile(f.name, epanetFileTypes),
         handle: (files: FileWithHandle[]) => importInp(files, "dragDrop"),
       },
       {
@@ -85,6 +89,7 @@ const Drop = () => {
     [
       openProjectFile,
       importInp,
+      epanetFileTypes,
       converters,
       convertFile,
       userTracking,
