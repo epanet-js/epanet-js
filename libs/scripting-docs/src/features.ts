@@ -1,4 +1,4 @@
-export const scriptingFeatures = ["parameters"] as const;
+export const scriptingFeatures = ["parameters", "demandPatternSwap"] as const;
 
 export type ScriptingFeature = (typeof scriptingFeatures)[number];
 

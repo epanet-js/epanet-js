@@ -9,6 +9,7 @@ import { llmsPathOf, scriptingApiPathOf } from "src/lib/scripting-docs-links";
 
 const FEATURE_FLAGS: Record<ScriptingFeature, string> = {
   parameters: "FLAG_SCRIPT_PARAMETERS",
+  demandPatternSwap: "FLAG_DEMAND_PATTERN_SWAP",
 };
 
 export type ScriptingDocsLinks = {
