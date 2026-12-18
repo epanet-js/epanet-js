@@ -61,6 +61,7 @@ const detachControl = (
   if (removedIds.has(control.linkId)) return null;
   switch (control.type) {
     case "timed-setting":
+    case "valve-timed-setting":
       return control;
     case "level-setting":
       return removedIds.has(control.tankId) ? null : control;
@@ -160,6 +161,7 @@ const remapNodeReference = (
   const isTank = to.type === "tank";
   switch (control.type) {
     case "timed-setting":
+    case "valve-timed-setting":
       return control;
     case "level-setting":
       if (control.tankId !== from) return control;

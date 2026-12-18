@@ -2,6 +2,7 @@ import { nanoid } from "nanoid";
 
 import { AssetId, NodeAsset } from "../asset-types";
 import { PumpStatus } from "../asset-types/pump";
+import { ValveStatus } from "../asset-types/valve";
 
 export type ControlId = string;
 
@@ -18,6 +19,19 @@ export type PumpTimedSettingControl = {
   type: "timed-setting";
   linkId: AssetId;
   steps: PumpTimedSettingStep[];
+};
+
+export type ValveTimedSettingStep = {
+  time: number;
+  status?: ValveStatus;
+  setting: number;
+};
+
+export type ValveTimedSettingControl = {
+  id: ControlId;
+  type: "valve-timed-setting";
+  linkId: AssetId;
+  steps: ValveTimedSettingStep[];
 };
 
 export type LevelSettingControl = {
@@ -83,7 +97,10 @@ export type PumpControl =
   | LevelSettingControl
   | VariableSpeedPumpControl;
 
-export type ValveControl = FlowModulatingValveControl | LevelOpeningControl;
+export type ValveControl =
+  | ValveTimedSettingControl
+  | FlowModulatingValveControl
+  | LevelOpeningControl;
 
 export type Control = PumpControl | ValveControl;
 
@@ -93,6 +110,7 @@ export const isPumpControl = (control: Control): control is PumpControl => {
     case "level-setting":
     case "variable-speed-pump":
       return true;
+    case "valve-timed-setting":
     case "flow-modulating-valve":
     case "level-opening":
       return false;
@@ -113,6 +131,15 @@ export const getLinkPumpTimedSetting = (
   controls.find(
     (control): control is PumpTimedSettingControl =>
       control.type === "timed-setting" && control.linkId === linkId,
+  ) ?? null;
+
+export const getLinkValveTimedSetting = (
+  controls: Controls,
+  linkId: AssetId,
+): ValveTimedSettingControl | null =>
+  controls.find(
+    (control): control is ValveTimedSettingControl =>
+      control.type === "valve-timed-setting" && control.linkId === linkId,
   ) ?? null;
 
 export const getLinkLevelSetting = (
@@ -158,6 +185,17 @@ export const buildPumpTimedSetting = (
 ): PumpTimedSettingControl => ({
   id,
   type: "timed-setting",
+  linkId,
+  steps,
+});
+
+export const buildValveTimedSetting = (
+  linkId: AssetId,
+  steps: ValveTimedSettingStep[],
+  id: ControlId = createControlId(),
+): ValveTimedSettingControl => ({
+  id,
+  type: "valve-timed-setting",
   linkId,
   steps,
 });

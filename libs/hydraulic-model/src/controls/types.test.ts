@@ -8,9 +8,11 @@ import {
   getLinkLevelOpening,
   buildVariableSpeedPump,
   buildPumpTimedSetting,
+  buildValveTimedSetting,
   createEmptyControls,
   getLinkLevelSetting,
   getLinkPumpTimedSetting,
+  getLinkValveTimedSetting,
   isPumpControl,
   isValveControl,
   setAssetControl,
@@ -281,11 +283,40 @@ describe("controls helpers", () => {
       expect(isPumpControl(valveControl)).toBe(false);
     });
 
+    it("takes valve-timed-setting as a valve control", () => {
+      const control = buildValveTimedSetting(IDS.P2, []);
+
+      expect(isValveControl(control)).toBe(true);
+      expect(isPumpControl(control)).toBe(false);
+    });
+
     it("takes level-opening as a valve control", () => {
       const control = buildDefaultLevelOpening(IDS.P2, tank.id, 0, 5);
 
       expect(isValveControl(control)).toBe(true);
       expect(isPumpControl(control)).toBe(false);
+    });
+  });
+
+  describe("valve timed-setting controls", () => {
+    it("returns the valve timed-setting control of a link", () => {
+      const control = buildValveTimedSetting(IDS.P1, [
+        { time: 3600, setting: 30 },
+        { time: 7200, status: "closed", setting: 30 },
+      ]);
+      const controls = setAssetControl(createEmptyControls(), IDS.P1, control);
+
+      expect(getLinkValveTimedSetting(controls, IDS.P1)).toBe(control);
+    });
+
+    it("does not return a pump timed-setting control", () => {
+      const controls = setAssetControl(
+        createEmptyControls(),
+        IDS.P1,
+        buildPumpTimedSetting(IDS.P1, []),
+      );
+
+      expect(getLinkValveTimedSetting(controls, IDS.P1)).toBeNull();
     });
   });
 

@@ -12,6 +12,7 @@ import {
   Controls,
   buildFlowModulatingValve,
   buildLevelOpening,
+  buildValveTimedSetting,
   buildVariableSpeedPump,
 } from "./types";
 
@@ -265,6 +266,16 @@ describe("ControlsLookup", () => {
     expect(isValveSettingSetByControl(lookup, IDS.V2)).toBe(false);
     expect(isValveSettingSetByControl(lookup, IDS.V3)).toBe(false);
     expect(isValveSettingSetByControl(lookup, IDS.T1)).toBe(false);
+  });
+
+  it("says a valve setting is not set by a timed-setting control", () => {
+    const IDS = { V1: 1 } as const;
+    const lookup = new ControlsLookup();
+    lookup.addControl(
+      buildValveTimedSetting(IDS.V1, [{ time: 3600, setting: 30 }]),
+    );
+
+    expect(isValveSettingSetByControl(lookup, IDS.V1)).toBe(false);
   });
 
   it("finds a flow-modulating valve control by its valve, its sensor and its control node", () => {

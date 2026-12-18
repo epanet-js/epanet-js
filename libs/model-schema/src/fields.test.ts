@@ -93,6 +93,25 @@ describe("whole-value cells", () => {
     expect(whole("allControls", [{ ...control, linkId: "3" }])).toBe(false);
   });
 
+  it("checks a valve timed-setting control with and without a status", () => {
+    const control = {
+      id: "c1",
+      type: "valve-timed-setting",
+      linkId: 3,
+      steps: [
+        { time: 3600, setting: 30 },
+        { time: 7200, status: "closed", setting: 30 },
+      ],
+    };
+    const withStep = (step: object) => [{ ...control, steps: [step] }];
+
+    expect(whole("allControls", [control])).toBe(true);
+    expect(
+      whole("allControls", withStep({ time: 0, status: "on", setting: 1 })),
+    ).toBe(false);
+    expect(whole("allControls", withStep({ time: 0 }))).toBe(false);
+  });
+
   it("checks the pipe library", () => {
     const material = {
       label: "DUCTILE_IRON",

@@ -178,7 +178,10 @@ const EMPTY_TANKS: Tank[] = [];
 const controlTrackingData = (
   control: Control | null,
 ): { stepsCount?: number } => {
-  if (control?.type === "timed-setting") {
+  if (
+    control?.type === "timed-setting" ||
+    control?.type === "valve-timed-setting"
+  ) {
     return { stepsCount: control.steps.length };
   }
   return {};

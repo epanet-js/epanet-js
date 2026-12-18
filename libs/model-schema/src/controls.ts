@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { pumpStatuses, variableSpeedPumpQuantities } from "./enums";
+import {
+  pumpStatuses,
+  valveStatuses,
+  variableSpeedPumpQuantities,
+} from "./enums";
 
 const timedSettingStepSchema = z.object({
   time: z.number(),
@@ -12,6 +16,19 @@ const timedSettingControlSchema = z.object({
   type: z.literal("timed-setting"),
   linkId: z.number(),
   steps: z.array(timedSettingStepSchema),
+});
+
+const valveTimedSettingStepSchema = z.object({
+  time: z.number(),
+  status: z.enum(valveStatuses).optional(),
+  setting: z.number(),
+});
+
+const valveTimedSettingControlSchema = z.object({
+  id: z.string(),
+  type: z.literal("valve-timed-setting"),
+  linkId: z.number(),
+  steps: z.array(valveTimedSettingStepSchema),
 });
 
 const levelSettingControlSchema = z.object({
@@ -74,6 +91,7 @@ const levelOpeningControlSchema = z.object({
 
 export const controlSchema = z.discriminatedUnion("type", [
   timedSettingControlSchema,
+  valveTimedSettingControlSchema,
   levelSettingControlSchema,
   variableSpeedPumpControlSchema,
   flowModulatingValveControlSchema,

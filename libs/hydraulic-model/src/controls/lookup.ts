@@ -104,12 +104,20 @@ export const isValveSettingSetByControl = (
 ): boolean => {
   const control = getValveControl(lookup, valveId);
   if (control === null) return false;
-  return control.type !== "level-opening" || control.continuous;
+  switch (control.type) {
+    case "valve-timed-setting":
+      return false;
+    case "flow-modulating-valve":
+      return true;
+    case "level-opening":
+      return control.continuous;
+  }
 };
 
 const referencedIds = (control: Control): AssetId[] => {
   switch (control.type) {
     case "timed-setting":
+    case "valve-timed-setting":
       return [control.linkId];
     case "level-setting":
       return [control.linkId, control.tankId];
