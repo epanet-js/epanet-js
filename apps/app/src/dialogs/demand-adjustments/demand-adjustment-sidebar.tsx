@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo, useCallback } from "react";
+import { baseDemandAdjustment } from "src/hydraulic-model/demand-adjustments";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
-  baseDemandAdjustment,
   type DemandAdjustment,
   type DemandAdjustmentId,
 } from "@epanet-js/hydraulic-model";

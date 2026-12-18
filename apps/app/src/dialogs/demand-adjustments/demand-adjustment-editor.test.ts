@@ -1,11 +1,13 @@
 import {
   CONSTANT_PATTERN,
   type DemandAdjustment,
-  type DemandDistribution,
   type DemandPatternKey,
-  type PatternAverages,
   type Patterns,
 } from "@epanet-js/hydraulic-model";
+import {
+  type DemandDistribution,
+  type PatternAverages,
+} from "src/hydraulic-model/demand-adjustments";
 import {
   type AdjustmentRow,
   applyRowEdits,

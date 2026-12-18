@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  baseDemandAdjustment,
+  type DemandDistribution,
+  type PatternAverages,
+  computePatternAverages,
+  demandAdjustmentKinds,
+  demandDistributionSteps,
+} from "src/hydraulic-model/demand-adjustments";
 import { useAtomValue } from "jotai";
 import {
   BASE_DEMAND_ADJUSTMENT_ID,
-  baseDemandAdjustment,
   type DemandAdjustment,
   type DemandAdjustmentId,
-  type DemandDistribution,
   type DemandPatternKey,
-  type PatternAverages,
   areDemandAdjustmentListsEqual,
-  computePatternAverages,
-  demandDistributionSteps,
   isDemandAdjustmentLabelAvailable,
   newDemandAdjustmentId,
   newDemandAdjustmentVersion,
@@ -145,6 +148,11 @@ export const DemandAdjustmentsDialog = () => {
     userTracking.capture({
       name: "demandAdjustments.saved",
       adjustmentsCount: draft.length,
+      kinds: [
+        ...new Set(
+          draft.flatMap((adjustment) => demandAdjustmentKinds(adjustment)),
+        ),
+      ],
     });
   }, [saveDemandAdjustments, draft, userTracking]);
 

@@ -347,7 +347,7 @@ type SimulationExecuted = {
   name: "simulation.executed";
   source: "shortcut" | "toolbar";
   qualityType: QualitySimulationType;
-  demandAdjustments: ("globalScaling" | "patternScaling")[];
+  demandAdjustments: ("globalScaling" | "patternScaling" | "patternSwap")[];
 };
 
 type SimulationValidationIssuesFound = {
@@ -1494,6 +1494,7 @@ type DemandAdjustmentSwitched = {
 type DemandAdjustmentsSaved = {
   name: "demandAdjustments.saved";
   adjustmentsCount: number;
+  kinds: ("globalScaling" | "patternScaling" | "patternSwap")[];
 };
 
 type DemandAdjustmentsClosed = {

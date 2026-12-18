@@ -2053,7 +2053,7 @@
       "reservoirHead": "Reservoir {{1}} uses it for its head.",
       "pumpSpeed": "Pump {{1}} uses it for its speed.",
       "pumpEnergyPrice": "Pump {{1}} uses it for its energy price.",
-      "demandAdjustment": "Demand adjustment \"{{1}}\" has a pattern rule for it."
+      "demandAdjustment": "Demand adjustment \"{{1}}\" uses it in a pattern rule."
     },
     "demandPatterns": "Demand",
     "reservoirHeadPatterns": "Reservoir head",

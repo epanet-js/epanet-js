@@ -80,8 +80,13 @@ export const computeCustomerPointsStats = async (
       demandsCountOverrides,
     );
 
+    const resolvedDemands = resolveDemands(
+      cpDemands,
+      demandAdjustment,
+      patterns,
+    );
     const uniquePatternLabels = new Set<string | undefined>();
-    for (const demand of cpDemands) {
+    for (const demand of resolvedDemands) {
       const pattern = demand.patternId
         ? patterns.get(demand.patternId)
         : undefined;
@@ -98,7 +103,7 @@ export const computeCustomerPointsStats = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      resolveDemands(cpDemands, demandAdjustment, patterns),
+      resolvedDemands,
       patterns,
       patternAvgCache,
     );
@@ -162,8 +167,13 @@ export const computeCustomerPointsSummary = async (
       demandsCountOverrides,
     );
 
+    const resolvedDemands = resolveDemands(
+      cpDemands,
+      demandAdjustment,
+      patterns,
+    );
     const uniquePatternLabels = new Set<string | undefined>();
-    for (const demand of cpDemands) {
+    for (const demand of resolvedDemands) {
       const pattern = demand.patternId
         ? patterns.get(demand.patternId)
         : undefined;
@@ -180,7 +190,7 @@ export const computeCustomerPointsSummary = async (
     }
 
     const averageDemand = calculateAverageDemand(
-      resolveDemands(cpDemands, demandAdjustment, patterns),
+      resolvedDemands,
       patterns,
       patternAvgCache,
     );

@@ -126,7 +126,7 @@ describe("PatternsDialog deleting a pattern", () => {
     expect(patternIdsOf(store)).toEqual([IDS.PAT1, IDS.PAT3]);
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({
-        description: 'Demand adjustment "Max day" has a pattern rule for it.',
+        description: 'Demand adjustment "Max day" uses it in a pattern rule.',
       }),
     );
   });

@@ -18,6 +18,7 @@ import {
   calculateAverageDemand,
   type Demand,
   type DemandAdjustment,
+  adjustedPatternId,
   demandAdjustmentFactor,
   resolveDemands,
 } from "@epanet-js/hydraulic-model";
@@ -61,11 +62,17 @@ const patternLabel = (
 ) =>
   (patternId !== undefined && patterns.get(patternId)?.label) || constantLabel;
 
-const resolvesDifferently = (demands: Demand[], adjustment: DemandAdjustment) =>
+const resolvesDifferently = (
+  demands: Demand[],
+  adjustment: DemandAdjustment,
+  patterns: Patterns,
+) =>
   demands.some(
     (demand) =>
-      demand.baseDemand !== 0 &&
-      demandAdjustmentFactor(adjustment, demand.patternId) !== 1,
+      (demand.baseDemand !== 0 &&
+        demandAdjustmentFactor(adjustment, demand.patternId) !== 1) ||
+      adjustedPatternId(adjustment, demand.patternId, patterns) !==
+        demand.patternId,
   );
 
 const useReferenceNames = () => {
@@ -108,7 +115,7 @@ export const useDemandsReferences = ({
       adjustmentLabel: names.baseLabel,
       demands,
       patterns,
-      hasChanged: resolvesDifferently(demands, demandAdjustment),
+      hasChanged: resolvesDifferently(demands, demandAdjustment, patterns),
     });
   }
   if (mainComparison.baseValue) {
@@ -521,6 +528,11 @@ export const ResolvedDemandCategories = ({
                 adjustment,
                 demand.patternId,
               );
+              const patternId = adjustedPatternId(
+                adjustment,
+                demand.patternId,
+                patterns,
+              );
               return (
                 <div role="row" className="contents" key={index}>
                   <div
@@ -537,13 +549,9 @@ export const ResolvedDemandCategories = ({
                   </div>
                   <div
                     role="cell"
-                    className="px-2 py-1 text-subtle truncate min-w-0"
+                    className={`px-2 py-1 truncate min-w-0 ${patternId !== demand.patternId ? "text-default" : "text-subtle"}`}
                   >
-                    {patternLabel(
-                      demand.patternId,
-                      patterns,
-                      translate("constant"),
-                    )}
+                    {patternLabel(patternId, patterns, translate("constant"))}
                   </div>
                 </div>
               );

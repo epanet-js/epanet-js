@@ -1,10 +1,10 @@
 import { useMemo } from "react";
-import { useAtomValue } from "jotai";
 import {
   type DemandDistribution,
-  type DemandPatternKey,
   type PatternAverages,
-} from "@epanet-js/hydraulic-model";
+} from "src/hydraulic-model/demand-adjustments";
+import { useAtomValue } from "jotai";
+import { type DemandPatternKey } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
 import {
   DataGrid,

@@ -1,12 +1,5 @@
 import { nanoid } from "nanoid";
-import { getActiveCustomerPoints } from "./customer-points";
-import {
-  type Demand,
-  averagePatternMultiplier,
-  getCustomerPointDemands,
-  getJunctionDemands,
-} from "./demands";
-import type { HydraulicModel } from "./hydraulic-model";
+import type { Demand } from "./demands";
 import type { PatternId, Patterns } from "./patterns";
 
 export type DemandAdjustmentId = string;
@@ -44,7 +37,7 @@ export const ownPatternSwap = (
   key: DemandPatternKey,
 ): DemandPatternKey | undefined => adjustment.byPattern?.[key]?.swapTo;
 
-const swapTarget = (
+export const resolvePatternSwap = (
   adjustment: DemandAdjustment,
   key: DemandPatternKey,
   patternExists: (patternId: PatternId) => boolean,
@@ -59,8 +52,10 @@ export const adjustedPatternId = (
   patternId: PatternId | undefined,
   patterns: Patterns,
 ): PatternId | undefined => {
-  const target = swapTarget(adjustment, demandPatternKey(patternId), (id) =>
-    patterns.has(id),
+  const target = resolvePatternSwap(
+    adjustment,
+    demandPatternKey(patternId),
+    (id) => patterns.has(id),
   );
   return target === CONSTANT_PATTERN ? undefined : target;
 };
@@ -147,34 +142,6 @@ export const resolveDemands = (
       })
     : demands;
 
-const factorFor = (
-  demand: Demand,
-  adjustment: DemandAdjustment | undefined,
-): number =>
-  adjustment ? demandAdjustmentFactor(adjustment, demand.patternId) : 1;
-
-export const adjustedBaseDemand = (
-  demand: Demand | undefined,
-  adjustment: DemandAdjustment | undefined,
-): number => (demand ? demand.baseDemand * factorFor(demand, adjustment) : 0);
-
-export const averageAdjustedDemand = (
-  demands: Demand[],
-  adjustment: DemandAdjustment | undefined,
-  patterns: Patterns,
-): number =>
-  demands.reduce((total, demand) => {
-    const patternId = adjustment
-      ? adjustedPatternId(adjustment, demand.patternId, patterns)
-      : demand.patternId;
-    return (
-      total +
-      demand.baseDemand *
-        factorFor(demand, adjustment) *
-        (patternId ? averagePatternMultiplier(patternId, patterns) : 1)
-    );
-  }, 0);
-
 export const demandAdjustmentUsingPattern = (
   adjustments: DemandAdjustment[],
   patternId: PatternId,
@@ -194,158 +161,12 @@ export const isPatternUsedByDemandAdjustments = (
 ): boolean =>
   demandAdjustmentUsingPattern(adjustments, patternId) !== undefined;
 
-export type DemandDistribution = Map<DemandPatternKey, number>;
-
-export function* demandDistributionSteps({
-  assets,
-  demands,
-  customerPointsLookup,
-}: Pick<
-  HydraulicModel,
-  "assets" | "demands" | "customerPointsLookup"
->): Generator<void, DemandDistribution> {
-  const distribution: DemandDistribution = new Map();
-  const add = (baseDemand: number, patternId?: PatternId) => {
-    if (baseDemand === 0) return;
-    const key = demandPatternKey(patternId);
-    distribution.set(key, (distribution.get(key) ?? 0) + baseDemand);
-  };
-
-  for (const asset of assets.values()) {
-    if (asset.type !== "junction" || !asset.isActive) continue;
-    yield;
-    for (const demand of getJunctionDemands(demands, asset.id)) {
-      add(demand.baseDemand, demand.patternId);
-    }
-    for (const customerPoint of getActiveCustomerPoints(
-      customerPointsLookup,
-      assets,
-      asset.id,
-    )) {
-      yield;
-      for (const demand of getCustomerPointDemands(demands, customerPoint.id)) {
-        add(demand.baseDemand, demand.patternId);
-      }
-    }
-  }
-  return distribution;
-}
-
-export const computeDemandDistribution = (
-  model: Pick<HydraulicModel, "assets" | "demands" | "customerPointsLookup">,
-): DemandDistribution => {
-  const steps = demandDistributionSteps(model);
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  return step.value;
-};
-
-export const totalBaseDemand = (distribution: DemandDistribution) => {
-  let total = 0;
-  for (const base of distribution.values()) total += base;
-  return total;
-};
-
-export type PatternAverages = Map<DemandPatternKey, number>;
-
-export const computePatternAverages = (
-  distribution: DemandDistribution,
-  patterns: Patterns,
-): PatternAverages => {
-  const averages: PatternAverages = new Map();
-  if (distribution.has(CONSTANT_PATTERN)) averages.set(CONSTANT_PATTERN, 1);
-  for (const patternId of patterns.keys()) {
-    averages.set(patternId, averagePatternMultiplier(patternId, patterns));
-  }
-  return averages;
-};
-
-export const adjustedPatternKey = (
-  adjustment: DemandAdjustment,
-  key: DemandPatternKey,
-  averages: PatternAverages,
-): DemandPatternKey =>
-  swapTarget(adjustment, key, (patternId) => averages.has(patternId));
-
-const averageOf = (averages: PatternAverages, key: DemandPatternKey) =>
-  averages.get(key) ?? 1;
-
-export const swappedAverageDemand = (
-  baseDemand: number,
-  adjustment: DemandAdjustment,
-  key: DemandPatternKey,
-  averages: PatternAverages,
-): number =>
-  baseDemand *
-  averageOf(averages, adjustedPatternKey(adjustment, key, averages));
-
-export const adjustedAverageDemand = (
-  baseDemand: number,
-  adjustment: DemandAdjustment,
-  key: DemandPatternKey,
-  averages: PatternAverages,
-): number =>
-  swappedAverageDemand(baseDemand, adjustment, key, averages) *
-  patternFactor(adjustment, key);
-
-export const totalAdjustedAverageDemand = (
-  distribution: DemandDistribution,
-  adjustment: DemandAdjustment,
-  averages: PatternAverages,
-  keys: Iterable<DemandPatternKey> = distribution.keys(),
-): number => {
-  let total = 0;
-  for (const key of keys) {
-    const base = distribution.get(key);
-    if (base === undefined) continue;
-    total += adjustedAverageDemand(base, adjustment, key, averages);
-  }
-  return total;
-};
-
-export const weightedPatternFactor = (
-  distribution: DemandDistribution,
-  adjustment: DemandAdjustment,
-  averages: PatternAverages,
-  keys: Iterable<DemandPatternKey> = distribution.keys(),
-): number => {
-  let average = 0;
-  let weighted = 0;
-  for (const key of keys) {
-    const keyBase = distribution.get(key);
-    if (keyBase === undefined) continue;
-    const keyAverage = swappedAverageDemand(keyBase, adjustment, key, averages);
-    average += keyAverage;
-    weighted += keyAverage * patternFactor(adjustment, key);
-  }
-  return average
-    ? weighted / average
-    : demandAdjustmentDefaultFactor(adjustment);
-};
-
-export const factorForAverageDemand = (
-  averageDemand: number,
-  baseDemand: number,
-  key: DemandPatternKey,
-  averages: PatternAverages,
-): number | undefined => {
-  if (averageDemand === 0) return 0;
-  const unscaled = baseDemand * averageOf(averages, key);
-  return unscaled === 0 ? undefined : averageDemand / unscaled;
-};
-
 export type DemandAdjustments = {
   adjustments: DemandAdjustment[];
   activeId: DemandAdjustmentId;
 };
 
 export const BASE_DEMAND_ADJUSTMENT_ID: DemandAdjustmentId = "base";
-
-export const baseDemandAdjustment = (label: string): DemandAdjustment => ({
-  id: BASE_DEMAND_ADJUSTMENT_ID,
-  version: BASE_DEMAND_ADJUSTMENT_ID,
-  label,
-});
 
 export const demandAdjustmentsFromMultiplier = (
   globalDemandMultiplier: number,

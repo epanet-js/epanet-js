@@ -56,7 +56,7 @@ pattern.set({ label: "WEEKDAY" });`,
 const PATTERN_USERS =
   "a junction or customer point demand, a reservoir's head, a node's quality source, a pump's speed or energy price, or the simulation's global energy price names it";
 
-const DELETE_PATTERN_DESCRIPTION = `A pattern is in use while ${PATTERN_USERS}, or a demand adjustment has a pattern rule for it. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first. Scripts can't change demand adjustments, so a pattern rule has to be removed in the Demands dialog before the pattern can be deleted. Its label is free again straight away. The deletion reaches the network with the other changes.`;
+const DELETE_PATTERN_DESCRIPTION = `A pattern is in use while ${PATTERN_USERS}, or a demand adjustment uses it in a pattern rule. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first. Scripts can't change demand adjustments, so a pattern rule has to be removed in the Demands dialog before the pattern can be deleted. Its label is free again straight away. The deletion reaches the network with the other changes.`;
 
 const DELETE_PATTERN: Member = network({
   name: "deletePattern",

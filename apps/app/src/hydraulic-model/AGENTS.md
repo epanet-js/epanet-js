@@ -28,6 +28,9 @@ Change those there, not here. Import them from the bare package name (there are
 no subpaths); this directory's `index.ts` re-exports them so existing
 `src/hydraulic-model` imports keep working.
 
+App-only derivations over the model (dialog previews, table accessors) live
+here; anything the INP build, scripting or persistence needs stays in the lib.
+
 `topology/` exists on **both** sides and they are not the same thing: the
 package holds the `Topology` class and its queries, this directory holds only
 the worker-transferable encoding (`topologyEncoder`, `topologyView`,

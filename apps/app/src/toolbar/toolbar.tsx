@@ -36,10 +36,8 @@ import {
 } from "src/commands/run-simulation";
 import { useShowReport } from "src/commands/show-report";
 import { useUserTracking } from "src/infra/user-tracking";
-import {
-  demandAdjustmentKinds,
-  useActiveDemandAdjustment,
-} from "src/hooks/use-active-demand-adjustment";
+import { useActiveDemandAdjustment } from "src/hooks/use-active-demand-adjustment";
+import { demandAdjustmentKinds } from "src/hydraulic-model/demand-adjustments";
 import { useHistoryControl } from "src/commands/history-control";
 import {
   showSimulationSettingsShortcut,

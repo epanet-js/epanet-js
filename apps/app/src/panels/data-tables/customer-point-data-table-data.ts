@@ -1,9 +1,12 @@
 import {
   type CustomerPointId,
   type DemandAdjustment,
-  adjustedBaseDemand,
-  averageAdjustedDemand,
 } from "@epanet-js/hydraulic-model";
+import {
+  adjustedBaseDemand,
+  firstAdjustedPatternId,
+  averageAdjustedDemand,
+} from "src/hydraulic-model/demand-adjustments";
 import {
   getCustomerPointDemands,
   type HydraulicModel,
@@ -62,10 +65,12 @@ export function cpAccessor(
           : null;
       case "demandsCount":
         return getCustomerPointDemands(model.demands, row.id).length;
-      case "patternId": {
-        const first = getCustomerPointDemands(model.demands, row.id)[0];
-        return first?.patternId ?? null;
-      }
+      case "patternId":
+        return firstAdjustedPatternId(
+          demands(),
+          demandAdjustment,
+          model.patterns,
+        );
       case "baseDemand":
         return adjustedBaseDemand(demands()[0], demandAdjustment);
       case "avgDemand":

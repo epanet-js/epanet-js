@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type DemandDistribution,
+  type PatternAverages,
+  adjustedAverageDemand,
+  adjustedPatternKey,
+  factorForAverageDemand,
+  swappedAverageDemand,
+  totalAdjustedAverageDemand,
+  weightedPatternFactor,
+} from "src/hydraulic-model/demand-adjustments";
 import { useAtomValue } from "jotai";
 import {
   CONSTANT_PATTERN,
   type DemandAdjustment,
-  type DemandDistribution,
   type DemandPatternKey,
-  type PatternAverages,
   type Patterns,
-  adjustedAverageDemand,
-  adjustedPatternKey,
   demandAdjustmentDefaultFactor,
-  factorForAverageDemand,
   ownPatternFactor,
   ownPatternSwap,
-  swappedAverageDemand,
-  totalAdjustedAverageDemand,
-  weightedPatternFactor,
   withDefaultFactor,
   withPatternFactor,
   withPatternSwap,

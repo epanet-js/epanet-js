@@ -8,9 +8,12 @@ import {
   tankVolumeCurveRange,
   getActiveCustomerPoints,
   type DemandAdjustment,
-  adjustedBaseDemand,
-  averageAdjustedDemand,
 } from "@epanet-js/hydraulic-model";
+import {
+  adjustedBaseDemand,
+  firstAdjustedPatternId,
+  averageAdjustedDemand,
+} from "src/hydraulic-model/demand-adjustments";
 import {
   getJunctionDemands,
   getCustomerPointDemands,
@@ -116,7 +119,11 @@ function computeAssetComputedField(
     case "baseDemand":
       return adjustedBaseDemand(junctionDemands()[0], demandAdjustment);
     case "patternId":
-      return getJunctionDemands(model.demands, id)[0]?.patternId ?? null;
+      return firstAdjustedPatternId(
+        junctionDemands(),
+        demandAdjustment,
+        model.patterns,
+      );
     case "demandsCount":
       return getJunctionDemands(model.demands, id).length;
     case "avgDemand":

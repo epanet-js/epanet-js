@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useCallback, useState } from "react";
+import { firstAdjustedPatternId } from "src/hydraulic-model/demand-adjustments";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   Asset,
@@ -18,7 +19,10 @@ import {
   getCustomerPointDemands,
   getJunctionDemands,
 } from "src/hydraulic-model";
-import { resolveDemands } from "@epanet-js/hydraulic-model";
+import {
+  type DemandAdjustment,
+  resolveDemands,
+} from "@epanet-js/hydraulic-model";
 import {
   chemicalSourceTypes,
   type ChemicalSourceType,
@@ -542,8 +546,14 @@ const JunctionEditor = ({
         customerPoints,
         hydraulicModel.demands,
         hydraulicModel.patterns,
+        demandAdjustment,
       ),
-    [customerPoints, hydraulicModel.demands, hydraulicModel.patterns],
+    [
+      customerPoints,
+      hydraulicModel.demands,
+      hydraulicModel.patterns,
+      demandAdjustment,
+    ],
   );
 
   const activeTopologyComparison = getComparison("isActive", junction.isActive);
@@ -880,8 +890,14 @@ const PipeEditor = ({
         customerPoints,
         hydraulicModel.demands,
         hydraulicModel.patterns,
+        demandAdjustment,
       ),
-    [customerPoints, hydraulicModel.demands, hydraulicModel.patterns],
+    [
+      customerPoints,
+      hydraulicModel.demands,
+      hydraulicModel.patterns,
+      demandAdjustment,
+    ],
   );
 
   const pipeStatusOptions = useMemo(() => {
@@ -3781,18 +3797,18 @@ function getCustomerPointsPattern(
   customerPoints: CustomerPoint[],
   demands: Demands,
   patterns: Patterns,
+  demandAdjustment: DemandAdjustment | undefined,
 ) {
-  if (!customerPoints.length) return;
   const firstCustomerPointWithDemand = customerPoints.find(
     (customerPoint) =>
       getCustomerPointDemands(demands, customerPoint.id).length > 0,
   );
   if (!firstCustomerPointWithDemand) return;
-  const customerDemands = getCustomerPointDemands(
-    demands,
-    firstCustomerPointWithDemand.id,
+  const patternId = firstAdjustedPatternId(
+    getCustomerPointDemands(demands, firstCustomerPointWithDemand.id),
+    demandAdjustment,
+    patterns,
   );
-  const patternId = customerDemands[0]?.patternId;
   if (!patternId) return;
   const pattern = patterns.get(patternId);
   if (!pattern) return;
