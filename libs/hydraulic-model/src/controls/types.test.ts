@@ -7,10 +7,10 @@ import {
   buildDefaultLevelOpening,
   getLinkLevelOpening,
   buildVariableSpeedPump,
-  buildTimedSetting,
+  buildPumpTimedSetting,
   createEmptyControls,
   getLinkLevelSetting,
-  getLinkTimedSetting,
+  getLinkPumpTimedSetting,
   isPumpControl,
   isValveControl,
   setAssetControl,
@@ -19,22 +19,22 @@ import {
 describe("controls helpers", () => {
   const IDS = { P1: 7, P2: 8 } as const;
 
-  describe("getLinkTimedSetting", () => {
+  describe("getLinkPumpTimedSetting", () => {
     it("returns null when no control exists for the link", () => {
-      expect(getLinkTimedSetting(createEmptyControls(), IDS.P1)).toBeNull();
+      expect(getLinkPumpTimedSetting(createEmptyControls(), IDS.P1)).toBeNull();
     });
 
     it("returns the timed-setting control for the link", () => {
       const controls = setAssetControl(
         createEmptyControls(),
         IDS.P1,
-        buildTimedSetting(
+        buildPumpTimedSetting(
           IDS.P1,
           [{ time: 3600, status: "off", setting: 1 }],
           "ctrl-1",
         ),
       );
-      expect(getLinkTimedSetting(controls, IDS.P1)).toEqual({
+      expect(getLinkPumpTimedSetting(controls, IDS.P1)).toEqual({
         id: "ctrl-1",
         type: "timed-setting",
         linkId: IDS.P1,
@@ -43,9 +43,9 @@ describe("controls helpers", () => {
     });
   });
 
-  describe("buildTimedSetting", () => {
+  describe("buildPumpTimedSetting", () => {
     it("builds a timed-setting control with the given id", () => {
-      expect(buildTimedSetting(IDS.P1, [], "ctrl-1")).toEqual({
+      expect(buildPumpTimedSetting(IDS.P1, [], "ctrl-1")).toEqual({
         id: "ctrl-1",
         type: "timed-setting",
         linkId: IDS.P1,
@@ -54,7 +54,7 @@ describe("controls helpers", () => {
     });
 
     it("generates an id when none is provided", () => {
-      expect(typeof buildTimedSetting(IDS.P1, []).id).toBe("string");
+      expect(typeof buildPumpTimedSetting(IDS.P1, []).id).toBe("string");
     });
   });
 
@@ -94,7 +94,7 @@ describe("controls helpers", () => {
       const controls = setAssetControl(
         createEmptyControls(),
         IDS.P1,
-        buildTimedSetting(IDS.P1, []),
+        buildPumpTimedSetting(IDS.P1, []),
       );
       expect(getLinkLevelSetting(controls, IDS.P1)).toBeNull();
     });
@@ -105,12 +105,14 @@ describe("controls helpers", () => {
       const timed = setAssetControl(
         createEmptyControls(),
         IDS.P1,
-        buildTimedSetting(IDS.P1, [{ time: 3600, status: "off", setting: 1 }]),
+        buildPumpTimedSetting(IDS.P1, [
+          { time: 3600, status: "off", setting: 1 },
+        ]),
       );
       const level = buildDefaultLevelSetting(IDS.P1, 12, 2, 9, 1.5);
       const updated = setAssetControl(timed, IDS.P1, level);
       expect(updated).toHaveLength(1);
-      expect(getLinkTimedSetting(updated, IDS.P1)).toBeNull();
+      expect(getLinkPumpTimedSetting(updated, IDS.P1)).toBeNull();
       expect(getLinkLevelSetting(updated, IDS.P1)).toEqual(level);
     });
 
@@ -118,17 +120,21 @@ describe("controls helpers", () => {
       const initial = setAssetControl(
         createEmptyControls(),
         IDS.P2,
-        buildTimedSetting(IDS.P2, [{ time: 3600, status: "on", setting: 1 }]),
+        buildPumpTimedSetting(IDS.P2, [
+          { time: 3600, status: "on", setting: 1 },
+        ]),
       );
 
       const updated = setAssetControl(
         initial,
         IDS.P1,
-        buildTimedSetting(IDS.P1, [{ time: 7200, status: "on", setting: 2 }]),
+        buildPumpTimedSetting(IDS.P1, [
+          { time: 7200, status: "on", setting: 2 },
+        ]),
       );
 
       expect(updated).toHaveLength(2);
-      expect(getLinkTimedSetting(updated, IDS.P2)?.steps).toEqual([
+      expect(getLinkPumpTimedSetting(updated, IDS.P2)?.steps).toEqual([
         { time: 3600, status: "on", setting: 1 },
       ]);
     });
@@ -137,14 +143,16 @@ describe("controls helpers", () => {
       const initial = setAssetControl(
         createEmptyControls(),
         IDS.P1,
-        buildTimedSetting(IDS.P1, [{ time: 3600, status: "off", setting: 1 }]),
+        buildPumpTimedSetting(IDS.P1, [
+          { time: 3600, status: "off", setting: 1 },
+        ]),
       );
       expect(setAssetControl(initial, IDS.P1, null)).toHaveLength(0);
     });
 
     it("does not mutate the input controls", () => {
       const initial = createEmptyControls();
-      setAssetControl(initial, IDS.P1, buildTimedSetting(IDS.P1, []));
+      setAssetControl(initial, IDS.P1, buildPumpTimedSetting(IDS.P1, []));
       expect(initial).toHaveLength(0);
     });
   });
@@ -257,7 +265,7 @@ describe("controls helpers", () => {
   describe("isPumpControl and isValveControl", () => {
     const tank = buildTank({ id: 20 });
     const pumpControls = [
-      buildTimedSetting(IDS.P1, []),
+      buildPumpTimedSetting(IDS.P1, []),
       buildDefaultLevelSetting(IDS.P1, tank.id, 0, 5, 1),
       buildDefaultVspFlowControl(IDS.P1),
     ];

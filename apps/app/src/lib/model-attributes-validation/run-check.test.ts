@@ -1227,7 +1227,7 @@ describe("validateModelAttributes", () => {
           definitionType: "power",
           power: 10,
         })
-        .aTimedSettingControl({ linkId: IDS.PU1, steps })
+        .aPumpTimedSettingControl({ linkId: IDS.PU1, steps })
         .build();
 
     const timedIssues = async (model: ReturnType<typeof aTimedPump>) =>

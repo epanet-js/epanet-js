@@ -6,12 +6,12 @@ import {
   getLinkFlowModulatingValve,
   getLinkLevelOpening,
   getLinkLevelSetting,
-  getLinkTimedSetting,
+  getLinkPumpTimedSetting,
   getLinkVariableSpeedPump,
   LevelOpeningControl,
   LevelSettingControl,
   LevelSettingError,
-  TimedSettingControl,
+  PumpTimedSettingControl,
   validateLevelSetting,
   validateTimeSequence,
   VariableSpeedPumpControl,
@@ -566,9 +566,9 @@ const variableSpeedPressureTargetValuePositive: Rule = {
 const timedSettingControlOf = (
   entity: ValidatableEntity,
   model?: HydraulicModel,
-): TimedSettingControl | null =>
+): PumpTimedSettingControl | null =>
   model
-    ? getLinkTimedSetting(
+    ? getLinkPumpTimedSetting(
         model.controls,
         readEntityProp(entity, "id") as AssetId,
       )
@@ -578,7 +578,7 @@ const timedSettingStepsRule = (
   checkName: string,
   severity: Severity,
   message: string,
-  isValid: (control: TimedSettingControl) => boolean,
+  isValid: (control: PumpTimedSettingControl) => boolean,
 ): Rule => ({
   id: `pump.timedSettingSteps.${checkName}`,
   type: "model",
@@ -587,7 +587,7 @@ const timedSettingStepsRule = (
   accessor: timedSettingControlOf,
   appliesWhen: (entity, model) =>
     isActiveEntity(entity) && timedSettingControlOf(entity, model) !== null,
-  check: (value) => value === null || isValid(value as TimedSettingControl),
+  check: (value) => value === null || isValid(value as PumpTimedSettingControl),
   severity,
   message,
 });

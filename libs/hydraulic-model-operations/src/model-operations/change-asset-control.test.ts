@@ -1,7 +1,7 @@
 import {
   Control,
   getLinkLevelSetting,
-  getLinkTimedSetting,
+  getLinkPumpTimedSetting,
 } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { buildTestFactories } from "@epanet-js/hydraulic-model-testing";
@@ -47,14 +47,14 @@ describe("changeAssetControl", () => {
       control,
     });
 
-    expect(getLinkTimedSetting(controls, IDS.P1)?.steps).toEqual([
+    expect(getLinkPumpTimedSetting(controls, IDS.P1)?.steps).toEqual([
       { time: 3600, status: "off", setting: 1 },
     ]);
   });
 
   it("replaces an existing control for the same asset", () => {
     const hydraulicModel = aModel()
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P1,
         steps: [{ time: 3600, status: "off", setting: 1 }],
       })
@@ -71,14 +71,14 @@ describe("changeAssetControl", () => {
     });
 
     expect(controls.filter((c) => c.linkId === IDS.P1)).toHaveLength(1);
-    expect(getLinkTimedSetting(controls, IDS.P1)?.steps).toEqual([
+    expect(getLinkPumpTimedSetting(controls, IDS.P1)?.steps).toEqual([
       { time: 7200, status: "on", setting: 1.5 },
     ]);
   });
 
   it("leaves controls for other assets intact", () => {
     const hydraulicModel = aModel()
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P2,
         steps: [{ time: 3600, status: "off", setting: 1 }],
       })
@@ -94,14 +94,14 @@ describe("changeAssetControl", () => {
       },
     });
 
-    expect(getLinkTimedSetting(controls, IDS.P2)?.steps).toEqual([
+    expect(getLinkPumpTimedSetting(controls, IDS.P2)?.steps).toEqual([
       { time: 3600, status: "off", setting: 1 },
     ]);
   });
 
   it("replaces a timed control with a level control on the same asset", () => {
     const hydraulicModel = aModel()
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P1,
         steps: [{ time: 3600, status: "off", setting: 1 }],
       })
@@ -120,7 +120,7 @@ describe("changeAssetControl", () => {
     });
 
     expect(controls.filter((c) => c.linkId === IDS.P1)).toHaveLength(1);
-    expect(getLinkTimedSetting(controls, IDS.P1)).toBeNull();
+    expect(getLinkPumpTimedSetting(controls, IDS.P1)).toBeNull();
     expect(getLinkLevelSetting(controls, IDS.P1)).toEqual({
       id: "ctrl-1",
       type: "level-setting",
@@ -133,7 +133,7 @@ describe("changeAssetControl", () => {
 
   it("clears the control when control is null", () => {
     const hydraulicModel = aModel()
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P1,
         steps: [{ time: 3600, status: "off", setting: 1 }],
       })
@@ -144,6 +144,6 @@ describe("changeAssetControl", () => {
       control: null,
     });
 
-    expect(getLinkTimedSetting(controls, IDS.P1)).toBeNull();
+    expect(getLinkPumpTimedSetting(controls, IDS.P1)).toBeNull();
   });
 });

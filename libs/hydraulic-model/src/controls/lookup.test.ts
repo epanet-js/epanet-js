@@ -8,14 +8,14 @@ import {
 } from "./lookup";
 import {
   LevelSettingControl,
-  TimedSettingControl,
+  PumpTimedSettingControl,
   Controls,
   buildFlowModulatingValve,
   buildLevelOpening,
   buildVariableSpeedPump,
 } from "./types";
 
-const aTimedControl = (id: string, linkId: number): TimedSettingControl => ({
+const aTimedControl = (id: string, linkId: number): PumpTimedSettingControl => ({
   id,
   type: "timed-setting",
   linkId,

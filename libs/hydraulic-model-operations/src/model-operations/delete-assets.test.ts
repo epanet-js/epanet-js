@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   getJunctionDemands,
   getLinkLevelSetting,
-  getLinkTimedSetting,
+  getLinkPumpTimedSetting,
 } from "@epanet-js/hydraulic-model";
 import type { ChangeSet, EntityKind } from "@epanet-js/change-set";
 import { deleteAssets } from "./delete-assets";
@@ -298,14 +298,14 @@ describe("deleteAssets", () => {
         .aJunction(IDS.N1)
         .aJunction(IDS.N2)
         .aPump(IDS.P1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-        .aTimedSettingControl({
+        .aPumpTimedSettingControl({
           linkId: IDS.P1,
           steps: [{ time: 3600, status: "off", setting: 1 }],
         })
         .aJunction(IDS.N3)
         .aJunction(IDS.N4)
         .aPump(IDS.P2, { startNodeId: IDS.N3, endNodeId: IDS.N4 })
-        .aTimedSettingControl({
+        .aPumpTimedSettingControl({
           linkId: IDS.P2,
           steps: [{ time: 7200, status: "on", setting: 1 }],
         })
@@ -313,9 +313,11 @@ describe("deleteAssets", () => {
 
       run(hydraulicModel, { assetIds: [IDS.P1] });
 
-      expect(getLinkTimedSetting(hydraulicModel.controls, IDS.P1)).toBeNull();
       expect(
-        getLinkTimedSetting(hydraulicModel.controls, IDS.P2),
+        getLinkPumpTimedSetting(hydraulicModel.controls, IDS.P1),
+      ).toBeNull();
+      expect(
+        getLinkPumpTimedSetting(hydraulicModel.controls, IDS.P2),
       ).not.toBeNull();
     });
 
@@ -347,7 +349,7 @@ describe("deleteAssets", () => {
         .aJunction(IDS.N1)
         .aJunction(IDS.N2)
         .aPump(IDS.P1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-        .aTimedSettingControl({
+        .aPumpTimedSettingControl({
           linkId: IDS.P1,
           steps: [{ time: 3600, status: "off", setting: 1 }],
         })

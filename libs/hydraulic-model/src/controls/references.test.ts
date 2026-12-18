@@ -19,7 +19,7 @@ import {
   buildDefaultLevelSetting,
   buildFlowModulatingValve,
   buildLevelOpening,
-  buildTimedSetting,
+  buildPumpTimedSetting,
   buildVariableSpeedPump,
 } from "./types";
 
@@ -82,7 +82,7 @@ describe("detachControlReferences", () => {
 
   it("drops every control of a removed pump", () => {
     const controls: Controls = [
-      buildTimedSetting(IDS.PU2, [], "timed-1"),
+      buildPumpTimedSetting(IDS.PU2, [], "timed-1"),
       aVariableSpeedPump({ linkId: IDS.PU2 }),
       buildDefaultLevelSetting(IDS.PU3, IDS.T1, 1, 5, 1, "level-1"),
     ];
@@ -235,7 +235,7 @@ describe("detachControlReferences", () => {
   });
 
   it("keeps the identity of untouched controls", () => {
-    const untouched = buildTimedSetting(IDS.PU3, [], "timed-1");
+    const untouched = buildPumpTimedSetting(IDS.PU3, [], "timed-1");
     const otherVsp = aVariableSpeedPump({ linkId: IDS.PU2, targetId: IDS.J1 });
     const controls: Controls = [
       untouched,
@@ -286,7 +286,7 @@ describe("remapControlLinkReference", () => {
 
   it("never re-points the control's own link", () => {
     const controls: Controls = [
-      buildTimedSetting(IDS.PU1, [], "timed-1"),
+      buildPumpTimedSetting(IDS.PU1, [], "timed-1"),
       buildDefaultLevelSetting(IDS.PU1, IDS.T1, 1, 5, 1, "level-1"),
     ];
 

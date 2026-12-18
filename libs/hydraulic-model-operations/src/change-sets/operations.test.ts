@@ -5,7 +5,7 @@ import {
   type NodeAsset,
   emptyCustomAttributesDefinition,
   getAttributes,
-  getLinkTimedSetting,
+  getLinkPumpTimedSetting,
   type HydraulicModel,
 } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
@@ -457,7 +457,7 @@ const cases: OperationCase[] = [
         },
       }),
     expectApplied: ({ model }) => {
-      expect(getLinkTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
+      expect(getLinkPumpTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
         { time: 0, status: "off", setting: 1 },
       ]);
     },

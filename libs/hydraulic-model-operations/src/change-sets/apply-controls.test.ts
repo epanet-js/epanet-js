@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getLinkTimedSetting } from "@epanet-js/hydraulic-model";
+import { getLinkPumpTimedSetting } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { applyOperation } from "../__helpers__/apply-operation";
 import { changeSet, replaceControls } from "./index";
@@ -24,7 +24,7 @@ describe("change sets from replaceControls", () => {
       .aJunction(IDS.N1)
       .aJunction(IDS.N2)
       .aPump(IDS.P1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P1,
         steps: [{ time: 3600, status: "off", setting: 1 }],
       })
@@ -50,7 +50,7 @@ describe("change sets from replaceControls", () => {
 
     const { undo } = applyOperation(model, operation, labelManager);
 
-    expect(getLinkTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
+    expect(getLinkPumpTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
       { time: 3600, status: "off", setting: 1 },
       { time: 7200, status: "on", setting: 1.5 },
     ]);
@@ -71,7 +71,7 @@ describe("change sets from replaceControls", () => {
     expect(model.controls).toEqual([]);
 
     undo();
-    expect(getLinkTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
+    expect(getLinkPumpTimedSetting(model.controls, IDS.P1)?.steps).toEqual([
       { time: 3600, status: "off", setting: 1 },
     ]);
   });

@@ -28,8 +28,8 @@ import {
   VariableSpeedPumpControl,
   FlowModulatingValveControl,
   LevelOpeningControl,
-  TimedSettingStep,
-  buildTimedSetting,
+  PumpTimedSettingStep,
+  buildPumpTimedSetting,
   buildVariableSpeedPump,
   buildFlowModulatingValve,
   buildLevelOpening,
@@ -537,7 +537,17 @@ export class HydraulicModelBuilder {
     return this;
   }
 
-  aTimedSettingControl(data: { linkId: AssetId; steps: TimedSettingStep[] }) {
+  aPumpTimedSettingControl(data: {
+    linkId: AssetId;
+    steps: PumpTimedSettingStep[];
+  }) {
+    this.controlsValue = setAssetControl(
+      this.controlsValue,
+      data.linkId,
+      buildPumpTimedSetting(data.linkId, data.steps),
+    );
+    return this;
+  }
     this.controlsValue = setAssetControl(
       this.controlsValue,
       data.linkId,

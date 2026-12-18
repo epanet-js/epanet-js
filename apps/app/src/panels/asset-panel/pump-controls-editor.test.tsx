@@ -6,7 +6,7 @@ import {
   Patterns,
   PumpStatus,
   Tank,
-  TimedSettingControl,
+  PumpTimedSettingControl,
 } from "@epanet-js/hydraulic-model";
 import {
   resolvePermissions,
@@ -505,7 +505,7 @@ describe("PumpControlsEditor", () => {
     await startEditingTime(user, 1);
     await user.keyboard("3:00{Enter}");
 
-    const { steps } = onChange.mock.lastCall?.[0] as TimedSettingControl;
+    const { steps } = onChange.mock.lastCall?.[0] as PumpTimedSettingControl;
     expect(steps.map(({ time }) => time)).toEqual([10800, 7200]);
     expect(getCell(1, 0)).toHaveClass("bg-warning-subtle");
     expect(getCell(2, 0)).toHaveClass("bg-warning-subtle");

@@ -5,12 +5,12 @@ import {
   buildDefaultVspFlowControl,
   buildDefaultLevelSetting,
   buildDefaultVspPressureControl,
-  buildTimedSetting,
+  buildPumpTimedSetting,
   Patterns,
   PumpControl,
   PumpStatus,
   Tank,
-  TimedSettingStep,
+  PumpTimedSettingStep,
 } from "@epanet-js/hydraulic-model";
 import { Unit } from "@epanet-js/quantity";
 import { useTranslate } from "src/hooks/use-translate";
@@ -184,7 +184,7 @@ export const PumpControlsEditor = ({
       return;
     }
     if (newValue === "timeBased") {
-      onControlChange(buildTimedSetting(linkId, []));
+      onControlChange(buildPumpTimedSetting(linkId, []));
       return;
     }
     if (newValue === "levelBased") {
@@ -204,9 +204,9 @@ export const PumpControlsEditor = ({
     onControlChange(null);
   };
 
-  const handleStepsChange = (steps: TimedSettingStep[] | null) => {
+  const handleStepsChange = (steps: PumpTimedSettingStep[] | null) => {
     onControlChange(
-      steps === null ? null : buildTimedSetting(linkId, steps, control?.id),
+      steps === null ? null : buildPumpTimedSetting(linkId, steps, control?.id),
     );
   };
 

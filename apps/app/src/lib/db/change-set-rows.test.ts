@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildTimedSetting,
+  buildPumpTimedSetting,
   createEmptyRawControls,
   emptyCustomAttributesDefinition,
   setAssetControl,
@@ -668,7 +668,7 @@ describe("buildChangeSetPayload demands and singletons", () => {
     const controls = setAssetControl(
       model.controls,
       IDS.P1,
-      buildTimedSetting(IDS.P1, [{ time: 5, status: "on", setting: 2 }]),
+      buildPumpTimedSetting(IDS.P1, [{ time: 5, status: "on", setting: 2 }]),
     );
 
     const payload = buildChangeSetPayload(

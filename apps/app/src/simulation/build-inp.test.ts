@@ -2047,7 +2047,7 @@ describe("build inp", () => {
           .aNode(IDS.N1)
           .aNode(IDS.N2)
           .aPump(IDS.PU1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-          .aTimedSettingControl({
+          .aPumpTimedSettingControl({
             linkId: IDS.PU1,
             steps: [
               { time: 3600, status: "off", setting: 1 },
@@ -2072,7 +2072,7 @@ describe("build inp", () => {
           .aNode(IDS.N1)
           .aNode(IDS.N2)
           .aPump(IDS.PU1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-          .aTimedSettingControl({
+          .aPumpTimedSettingControl({
             linkId: IDS.PU1,
             steps: [
               { time: 3600, status: "off", setting: 2 },
@@ -2098,7 +2098,7 @@ describe("build inp", () => {
           .aNode(IDS.N1)
           .aNode(IDS.N2)
           .aPump(IDS.PU1, { startNodeId: IDS.N1, endNodeId: IDS.N2 })
-          .aTimedSettingControl({
+          .aPumpTimedSettingControl({
             linkId: IDS.PU1,
             steps: [{ time: 5400, status: "on", setting: 1 }],
           })
@@ -2122,7 +2122,7 @@ describe("build inp", () => {
             template: "LINK P9 OPEN IF NODE T1 ABOVE 100",
             assetReferences: [],
           })
-          .aTimedSettingControl({
+          .aPumpTimedSettingControl({
             linkId: IDS.PU1,
             steps: [{ time: 3600, status: "off", setting: 1 }],
           })
@@ -2337,7 +2337,7 @@ THEN LINK {{0}} STATUS IS OPEN`,
             endNodeId: IDS.N2,
             isActive: false,
           })
-          .aTimedSettingControl({
+          .aPumpTimedSettingControl({
             linkId: IDS.PU1,
             steps: [{ time: 3600, status: "on", setting: 1 }],
           })

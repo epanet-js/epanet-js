@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { WHOLE_VALUE } from "@epanet-js/change-set";
 import {
-  buildTimedSetting,
+  buildPumpTimedSetting,
   emptyCustomAttributesDefinition,
   setAssetControl,
   type PipeMaterial,
@@ -174,11 +174,11 @@ describe("change-set builder", () => {
       .aJunction(IDS.J2)
       .aPipe(IDS.P1, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
       .aPipe(IDS.P2, { startNodeId: IDS.J1, endNodeId: IDS.J2 })
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P1,
         steps: [{ time: 0, status: "off", setting: 1 }],
       })
-      .aTimedSettingControl({
+      .aPumpTimedSettingControl({
         linkId: IDS.P2,
         steps: [{ time: 0, status: "off", setting: 1 }],
       })
@@ -187,7 +187,7 @@ describe("change-set builder", () => {
     const next = setAssetControl(
       model.controls,
       IDS.P1,
-      buildTimedSetting(IDS.P1, [{ time: 5, status: "on", setting: 2 }]),
+      buildPumpTimedSetting(IDS.P1, [{ time: 5, status: "on", setting: 2 }]),
     );
 
     const built = changeSet(model, "changeAssetControl", [

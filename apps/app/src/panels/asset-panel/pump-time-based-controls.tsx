@@ -3,7 +3,7 @@ import { isTimeInSequenceAt, numericChecks } from "@epanet-js/hydraulic-model";
 import {
   PumpStatus,
   pumpStatuses,
-  TimedSettingStep,
+  PumpTimedSettingStep,
 } from "@epanet-js/hydraulic-model";
 import {
   DataGrid,
@@ -32,8 +32,8 @@ export const PumpTimeBasedControls = ({
 }: {
   initialStatus: PumpStatus;
   initialSpeed: number;
-  steps: TimedSettingStep[];
-  onStepsChange: (steps: TimedSettingStep[] | null) => void;
+  steps: PumpTimedSettingStep[];
+  onStepsChange: (steps: PumpTimedSettingStep[] | null) => void;
   readOnly?: boolean;
 }) => {
   const translate = useTranslate();

@@ -7,17 +7,17 @@ export type ControlId = string;
 
 export const createControlId = (): ControlId => nanoid();
 
-export type TimedSettingStep = {
+export type PumpTimedSettingStep = {
   time: number;
   status: PumpStatus;
   setting: number;
 };
 
-export type TimedSettingControl = {
+export type PumpTimedSettingControl = {
   id: ControlId;
   type: "timed-setting";
   linkId: AssetId;
-  steps: TimedSettingStep[];
+  steps: PumpTimedSettingStep[];
 };
 
 export type LevelSettingControl = {
@@ -79,7 +79,7 @@ export type LevelOpeningControl = {
 };
 
 export type PumpControl =
-  | TimedSettingControl
+  | PumpTimedSettingControl
   | LevelSettingControl
   | VariableSpeedPumpControl;
 
@@ -106,12 +106,12 @@ export type Controls = Control[];
 
 export const createEmptyControls = (): Controls => [];
 
-export const getLinkTimedSetting = (
+export const getLinkPumpTimedSetting = (
   controls: Controls,
   linkId: AssetId,
-): TimedSettingControl | null =>
+): PumpTimedSettingControl | null =>
   controls.find(
-    (control): control is TimedSettingControl =>
+    (control): control is PumpTimedSettingControl =>
       control.type === "timed-setting" && control.linkId === linkId,
   ) ?? null;
 
@@ -151,11 +151,11 @@ export const getLinkLevelOpening = (
       control.type === "level-opening" && control.linkId === linkId,
   ) ?? null;
 
-export const buildTimedSetting = (
+export const buildPumpTimedSetting = (
   linkId: AssetId,
-  steps: TimedSettingStep[],
+  steps: PumpTimedSettingStep[],
   id: ControlId = createControlId(),
-): TimedSettingControl => ({
+): PumpTimedSettingControl => ({
   id,
   type: "timed-setting",
   linkId,
