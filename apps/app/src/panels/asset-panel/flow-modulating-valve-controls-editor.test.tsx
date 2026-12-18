@@ -9,10 +9,8 @@ import {
 } from "@epanet-js/hydraulic-model";
 import type { UnitsSpec } from "@epanet-js/project-settings";
 import { dialogAtom } from "src/state/dialog";
-import {
-  FlowModulatingValveTargets,
-  ValveControlsEditor,
-} from "./flow-modulating-valve-controls-editor";
+import { FlowModulatingValveTargets } from "./flow-modulating-valve-controls-editor";
+import { ValveControlsEditor } from "./valve-controls-editor";
 
 vi.mock("echarts-for-react", () => ({
   default: () => <div data-testid="curve-chart" />,
@@ -62,9 +60,10 @@ const Harness = ({
       valveId={IDS.V1}
       setting={SETTING}
       control={control}
-      targets={TARGETS}
+      flowModulating={TARGETS}
       hasRawControls={hasRawControls}
       onControlChange={(next) => {
+        if (next !== null && next.type !== "flow-modulating-valve") return;
         onChange(next);
         setControl(next);
       }}

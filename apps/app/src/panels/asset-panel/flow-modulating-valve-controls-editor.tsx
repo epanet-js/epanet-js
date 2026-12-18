@@ -1,8 +1,7 @@
-import { type ReactNode, useCallback, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Selector } from "@epanet-js/ui-kit";
 import {
   AssetId,
-  buildDefaultFlowModulatingValve,
   FlowModulatingValveControl,
   FlowModulatingValvePoint,
   LinkAsset,
@@ -21,8 +20,7 @@ import {
 } from "@epanet-js/hydraulic-model";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { useShowControls } from "src/commands/show-controls";
-import { DeleteIcon, AddIcon, ExternalLinkIcon } from "src/icons";
+import { DeleteIcon, AddIcon } from "src/icons";
 import { InlineField, NestedSection } from "src/components/form/fields";
 import { TextField } from "src/components/form/text-field";
 import { useUserTracking } from "src/infra/user-tracking";
@@ -40,8 +38,6 @@ export type FlowModulatingValveTargets = {
   units: UnitsSpec;
 };
 
-type ControlType = "none" | "flowModulated";
-
 type PointRow = { flow: number; pressure: number };
 
 const FLOW_STEP_WITHOUT_SLOPE = 1;
@@ -51,121 +47,6 @@ const selectorStyleOptions = {
   textSize: "text-size-base",
   paddingY: 2,
 } as const;
-
-export const ValveControlsEditor = ({
-  valveId,
-  setting,
-  control,
-  targets,
-  onControlChange,
-  hasRawControls = false,
-  readOnly = false,
-}: {
-  valveId: AssetId;
-  setting: number;
-  control: FlowModulatingValveControl | null;
-  targets: FlowModulatingValveTargets;
-  onControlChange: (control: FlowModulatingValveControl | null) => void;
-  hasRawControls?: boolean;
-  readOnly?: boolean;
-}) => {
-  const translate = useTranslate();
-  const controlType: ControlType = control ? "flowModulated" : "none";
-  const canBeFlowModulated = targets.outletNodeId !== null;
-
-  const typeOptions = useMemo(
-    () => [
-      { value: "none" as const, label: translate("none") },
-      {
-        value: "flowModulated" as const,
-        label: translate("controls.flowModulating.type"),
-        disabled: !canBeFlowModulated,
-      },
-    ],
-    [translate, canBeFlowModulated],
-  );
-
-  const handleTypeChange = (newValue: ControlType) => {
-    if (newValue === controlType) return;
-    if (newValue === "flowModulated" && targets.outletNodeId !== null) {
-      onControlChange(
-        buildDefaultFlowModulatingValve(valveId, targets.outletNodeId, setting),
-      );
-      return;
-    }
-    onControlChange(null);
-  };
-
-  return (
-    <ValveControlTypeField
-      options={typeOptions}
-      selected={controlType}
-      onChange={handleTypeChange}
-      hasRawControls={hasRawControls}
-      readOnly={readOnly}
-    >
-      {control && (
-        <FlowModulatingValveControlsEditor
-          control={control}
-          targets={targets}
-          onControlChange={onControlChange}
-          readOnly={readOnly}
-        />
-      )}
-    </ValveControlTypeField>
-  );
-};
-
-export const ValveControlTypeField = <T extends string>({
-  options,
-  selected,
-  onChange,
-  hasRawControls,
-  readOnly,
-  children,
-}: {
-  options: { value: T; label: string; disabled?: boolean }[];
-  selected: T;
-  onChange: (value: T) => void;
-  hasRawControls: boolean;
-  readOnly: boolean;
-  children: ReactNode;
-}) => {
-  const translate = useTranslate();
-  const showControls = useShowControls();
-  const selectedOption = options.find((o) => o.value === selected);
-
-  return (
-    <>
-      <InlineField name={translate("type")} labelSize="md">
-        {readOnly ? (
-          <TextField padding="md">{selectedOption?.label ?? ""}</TextField>
-        ) : (
-          <div className="w-full">
-            <Selector
-              ariaLabel={translate("type")}
-              options={options}
-              selected={selected}
-              onChange={onChange}
-              styleOptions={selectorStyleOptions}
-            />
-          </div>
-        )}
-      </InlineField>
-      {children}
-      {hasRawControls && (
-        <button
-          type="button"
-          onClick={() => showControls({ source: "assetPanel" })}
-          className="flex items-center gap-x-1.5 py-1 text-size-base font-semibold text-orange-800 cursor-pointer"
-        >
-          <ExternalLinkIcon size="md" />
-          <span>{translate("controls.rawControlsDetected")}</span>
-        </button>
-      )}
-    </>
-  );
-};
 
 export const FlowModulatingValveControlsEditor = ({
   control,

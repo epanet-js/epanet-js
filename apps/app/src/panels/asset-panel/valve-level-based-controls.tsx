@@ -14,7 +14,6 @@ import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { InlineField, NestedSection } from "src/components/form/fields";
 import { NumericField } from "src/components/form/numeric-field";
 import { TextField } from "src/components/form/text-field";
-import { ValveControlTypeField } from "./flow-modulating-valve-controls-editor";
 import {
   CheckboxRow,
   useAssetHighlight,
@@ -47,68 +46,6 @@ export const defaultLevelOpeningFor = (
     tank.id,
     tank.minLevel ?? 0,
     tank.maxLevel ?? 0,
-  );
-};
-
-type ControlType = "none" | "levelBased";
-
-export const PcvControlsEditor = ({
-  valveId,
-  control,
-  targets,
-  onControlChange,
-  hasRawControls = false,
-  readOnly = false,
-}: {
-  valveId: AssetId;
-  control: LevelOpeningControl | null;
-  targets: ValveLevelBasedTargets;
-  onControlChange: (control: LevelOpeningControl | null) => void;
-  hasRawControls?: boolean;
-  readOnly?: boolean;
-}) => {
-  const translate = useTranslate();
-  const controlType: ControlType = control ? "levelBased" : "none";
-  const hasTanks = targets.tanks.length > 0;
-
-  const typeOptions = useMemo(
-    () => [
-      { value: "none" as const, label: translate("none") },
-      {
-        value: "levelBased" as const,
-        label: translate("controls.levelBased"),
-        disabled: !hasTanks,
-      },
-    ],
-    [translate, hasTanks],
-  );
-
-  const handleTypeChange = (newValue: ControlType) => {
-    if (newValue === controlType) return;
-    onControlChange(
-      newValue === "levelBased"
-        ? defaultLevelOpeningFor(valveId, targets)
-        : null,
-    );
-  };
-
-  return (
-    <ValveControlTypeField
-      options={typeOptions}
-      selected={controlType}
-      onChange={handleTypeChange}
-      hasRawControls={hasRawControls}
-      readOnly={readOnly}
-    >
-      {control && (
-        <ValveLevelBasedControls
-          control={control}
-          targets={targets}
-          onControlChange={onControlChange}
-          readOnly={readOnly}
-        />
-      )}
-    </ValveControlTypeField>
   );
 };
 

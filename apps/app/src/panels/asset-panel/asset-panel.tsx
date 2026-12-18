@@ -118,6 +118,7 @@ import {
 } from "src/components/form/fields";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
+import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useQuickGraph } from "./quick-graph";
 import {
   useAssetComparison,
@@ -137,14 +138,10 @@ import {
   useDemandsComparison,
 } from "./demands-editor";
 import { PumpControlsEditor } from "./pump-controls-editor";
-import {
-  ValveControlsEditor,
-  type FlowModulatingValveTargets,
-} from "./flow-modulating-valve-controls-editor";
-import {
-  PcvControlsEditor,
-  type ValveLevelBasedTargets,
-} from "./valve-level-based-controls";
+import { type ValveTimeBasedConfig } from "./valve-time-based-controls";
+import { ValveControlsEditor } from "./valve-controls-editor";
+import { type FlowModulatingValveTargets } from "./flow-modulating-valve-controls-editor";
+import { type ValveLevelBasedTargets } from "./valve-level-based-controls";
 import { PumpDefinitionDetails } from "./pump-definition-details";
 import {
   getAttribute,
@@ -2316,10 +2313,19 @@ const ValveEditor = ({
 
   const isPrv = valve.kind === "prv";
   const isPcv = valve.kind === "pcv";
-  const showControls = isPrv || isPcv;
+  const isTimedControlsOn = useFeatureFlag("FLAG_VALVE_TIMED_CONTROLS");
+  const canBeTimeBased = isTimedControlsOn && valve.kind !== "gpv";
+  const showControls = isPrv || isPcv || canBeTimeBased;
   const valveControl = showControls
     ? getValveControl(hydraulicModel.controlsLookup, valve.id)
     : null;
+  const timeBased: ValveTimeBasedConfig | undefined = canBeTimeBased
+    ? {
+        initialStatus: valve.initialStatus,
+        initialSetting: valve.setting ?? 0,
+        settingUnit: getSettingUnit(),
+      }
+    : undefined;
   const flowModulatingControl =
     isPrv && valveControl?.type === "flow-modulating-valve"
       ? valveControl
@@ -2619,34 +2625,18 @@ const ValveEditor = ({
         readonly={readonly}
         onPropertyChange={onPropertyChange}
       />
-      {isPcv && (
-        <SectionWrapper title={translate("controls.title")} section="controls">
-          <PcvControlsEditor
-            key={valve.id}
-            valveId={valve.id}
-            control={levelOpeningControl}
-            targets={levelBasedTargets}
-            onControlChange={(control) =>
-              onControlChange(valve.id, control, levelOpeningControl)
-            }
-            hasRawControls={isReferencedByRawControls(
-              hydraulicModel.rawControls,
-              valve.id,
-            )}
-            readOnly={readonly}
-          />
-        </SectionWrapper>
-      )}
-      {isPrv && (
+      {showControls && (
         <SectionWrapper title={translate("controls.title")} section="controls">
           <ValveControlsEditor
             key={valve.id}
             valveId={valve.id}
             setting={valve.setting ?? 0}
-            control={flowModulatingControl}
-            targets={flowModulatingTargets}
+            control={valveControl}
+            flowModulating={isPrv ? flowModulatingTargets : undefined}
+            levelBased={isPcv ? levelBasedTargets : undefined}
+            timeBased={timeBased}
             onControlChange={(control) =>
-              onControlChange(valve.id, control, flowModulatingControl)
+              onControlChange(valve.id, control, valveControl)
             }
             hasRawControls={isReferencedByRawControls(
               hydraulicModel.rawControls,
