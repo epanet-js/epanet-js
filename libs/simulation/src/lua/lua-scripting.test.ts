@@ -15,13 +15,27 @@ describe("LuaScriptBuilder", () => {
     const script = builder.build().join("\n");
 
     expect(script).toContain(
-      "function simulate_remote_setpoint_prv(valveId, nodeId, target, upstreamId)",
+      "function simulate_remote_setpoint_prv(valveId, nodeId, setting, upstreamId, schedule)",
     );
     expect(script).toContain("RMPRV_MIN_SETTING = 0.01");
     expect(script).toContain("function on_hydraulic_step()");
     expect(script).toContain('simulate_remote_setpoint_prv("1", "2", 30, "3")');
     expect(script).toContain('simulate_remote_setpoint_prv("4", "5", 40, "6")');
     expect(script).not.toContain("on_hydraulics_solved");
+  });
+
+  it("passes the schedule of a remote setpoint PRV as time and setting pairs", () => {
+    const builder = LuaScriptBuilder();
+    builder.withRemoteSetpointPrv("1", "2", 30, "3", [
+      { time: 3600, setting: 25 },
+      { time: 7200, setting: 40 },
+    ]);
+
+    const script = builder.build().join("\n");
+
+    expect(script).toContain(
+      'simulate_remote_setpoint_prv("1", "2", 30, "3", {{3600,25},{7200,40}})',
+    );
   });
 
   describe("variable speed pumps", () => {

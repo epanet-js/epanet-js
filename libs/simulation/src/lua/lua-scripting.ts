@@ -5,11 +5,17 @@ import variableSpeedPumpsScript from "./variable-speed-pumps.lua?raw";
 import flowModulatingValvesScript from "./flow-modulating-valves.lua?raw";
 import levelOpeningValvesScript from "./level-opening-valves.lua?raw";
 
+type RemoteSetpointPrvSchedulePoint = {
+  time: number;
+  setting: number;
+};
+
 type RemoteSetpointPrv = {
   valveId: string;
   nodeId: string;
   setting: number;
   upstreamNodeId: string;
+  schedule: RemoteSetpointPrvSchedulePoint[];
 };
 
 type VspSchedulePoint = {
@@ -84,8 +90,18 @@ const remoteSetpointPrvInvocation = ({
   nodeId,
   setting,
   upstreamNodeId,
+  schedule,
 }: RemoteSetpointPrv) =>
-  `simulate_remote_setpoint_prv("${valveId}", "${nodeId}", ${setting}, "${upstreamNodeId}")`;
+  `simulate_remote_setpoint_prv(${[
+    `"${valveId}"`,
+    `"${nodeId}"`,
+    setting,
+    `"${upstreamNodeId}"`,
+    ...(schedule.length > 0 ? [remoteSetpointPrvSchedule(schedule)] : []),
+  ].join(", ")})`;
+
+const remoteSetpointPrvSchedule = (schedule: RemoteSetpointPrvSchedulePoint[]) =>
+  `{${schedule.map(({ time, setting }) => `{${time},${setting}}`).join(",")}}`;
 
 const luaStringList = (ids: string[]) =>
   `{${ids.map((id) => `"${id}"`).join(",")}}`;
@@ -238,7 +254,15 @@ export const LuaScriptBuilder = () => {
     nodeId: string,
     setting: number,
     upstreamNodeId: string,
-  ) => remoteSetpointPrvs.push({ valveId, nodeId, setting, upstreamNodeId });
+    schedule: RemoteSetpointPrvSchedulePoint[] = [],
+  ) =>
+    remoteSetpointPrvs.push({
+      valveId,
+      nodeId,
+      setting,
+      upstreamNodeId,
+      schedule,
+    });
 
   const withVariableSpeedPump = (
     pumpId: string,

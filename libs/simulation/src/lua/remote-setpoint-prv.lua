@@ -2,7 +2,18 @@ RMPRV_MIN_SETTING = 0.01
 RMPRV_PRESSURE_TOL = 0.01
 RMPRV_SETTING_TOL = 0.001
 
-function simulate_remote_setpoint_prv(valveId, nodeId, target, upstreamId)
+function rmprv_scheduled_target(target, schedule)
+    if schedule == nil then return target end
+    local elapsed = times().hydraulic_time
+    for _, entry in ipairs(schedule) do
+        if entry[1] > elapsed then break end
+        target = entry[2]
+    end
+    return target
+end
+
+function simulate_remote_setpoint_prv(valveId, nodeId, setting, upstreamId, schedule)
+    local target = rmprv_scheduled_target(setting, schedule)
     local current_pressure = node(nodeId).pressure
     local diff = current_pressure - target
 

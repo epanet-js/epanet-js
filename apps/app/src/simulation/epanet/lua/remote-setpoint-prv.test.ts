@@ -1,4 +1,5 @@
 import { presets } from "@epanet-js/project-settings";
+import { type ValveTimedSettingStep } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { SimulationSettingsBuilder } from "src/__helpers__/simulation-settings-builder";
 import { patchEpanetLoader } from "src/__helpers__/epanet-loader";
@@ -49,6 +50,25 @@ describe("remote setpoint PRV", () => {
         .every((setting) => Math.abs(setting - SETTING_FLOOR) < 1e-3),
     ).toBe(true);
   });
+
+  it("holds pressure at the remote node on each scheduled target once its time is reached", async () => {
+    const result = await runSimulation(
+      buildNetworkInp([{ time: SCHEDULED_AT, setting: SCHEDULED_TARGET }]),
+      APP_ID,
+      () => {},
+    );
+    expect(result.status).toBe("success");
+
+    const { pressures } = await getResults();
+    const stepsBefore = SCHEDULED_AT / 3600;
+
+    for (const pressure of pressures.slice(0, stepsBefore)) {
+      expect(Math.abs(pressure - REMOTE_TARGET)).toBeLessThan(0.05);
+    }
+    for (const pressure of pressures.slice(stepsBefore)) {
+      expect(Math.abs(pressure - SCHEDULED_TARGET)).toBeLessThan(0.05);
+    }
+  });
 });
 
 const getResults = async (): Promise<{
@@ -86,13 +106,15 @@ const IDS = {
 
 const APP_ID = "remote-setpoint-prv-test";
 const REMOTE_TARGET = 30;
+const SCHEDULED_TARGET = 20;
+const SCHEDULED_AT = 3 * 3600;
 const SETTING_FLOOR = 0.01;
 const HOLDING_HEAD = 60;
 const BASE_DEMAND = 30;
 const PATTERN_FACTORS = [1.0, 1.4, 0.6, 1.7, 0.5, 1.2];
 
 //   R1 --P1-- N1 --V1(PRV)-- J1 --------P2-------- J2 (demand + pattern)
-const buildNetworkInp = (): string => {
+const buildNetworkInp = (schedule: ValveTimedSettingStep[] = []): string => {
   const hydraulicModel = HydraulicModelBuilder.with()
     .aReservoir(IDS.R1, { head: 100 })
     .aJunction(IDS.N1, { elevation: 0 })
@@ -124,6 +146,7 @@ const buildNetworkInp = (): string => {
       diameter: 200,
       roughness: 100,
     })
+    .aValveTimedSettingControl({ linkId: IDS.V1, steps: schedule })
     .build();
 
   const simulationSettings = SimulationSettingsBuilder.with()

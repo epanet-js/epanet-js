@@ -2167,6 +2167,21 @@ describe("build inp", () => {
         expect(inp).not.toContain("AT TIME");
       });
 
+      it("passes the settings sorted by time to the script when the PRV regulates a target node", () => {
+        const inp = buildScheduledValveInp(
+          IDS,
+          [
+            { time: 7200, status: "closed", setting: 40 },
+            { time: 3600, setting: 25 },
+          ],
+          { targetNodeId: IDS.N2 },
+        );
+
+        expect(inp).toContain(
+          `simulate_remote_setpoint_prv("${IDS.V1}", "${IDS.N2}", 30, "${IDS.N1}", {{3600,25},{7200,40}})`,
+        );
+      });
+
       it("emits the control lines when the target node is inactive", () => {
         const inp = buildScheduledValveInp(
           IDS,

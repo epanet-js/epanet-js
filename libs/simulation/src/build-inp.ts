@@ -35,6 +35,7 @@ import {
   type LevelOpeningControl,
   type ValveTimedSettingStep,
   getLinkFlowModulatingValve,
+  getLinkValveTimedSetting,
 } from "@epanet-js/hydraulic-model";
 import {
   type Projection,
@@ -1696,7 +1697,13 @@ function* scriptRows(
     const setting = valve.setting ?? 0;
     const [upstreamNodeId] = getLinkConnectionIds(hydraulicModel, idMap, valve);
 
-    builder.withRemoteSetpointPrv(linkId, targetId, setting, upstreamNodeId);
+    builder.withRemoteSetpointPrv(
+      linkId,
+      targetId,
+      setting,
+      upstreamNodeId,
+      remoteSetpointScheduleOf(hydraulicModel, valve),
+    );
   }
 
   for (const control of scriptedVariableSpeedPumps(hydraulicModel)) {
@@ -1885,6 +1892,17 @@ const remoteSetpointTargetOf = (
   const target = hydraulicModel.assets.get(valve.targetNodeId);
   if (!target || !target.isNode || !target.isActive) return null;
   return target as NodeAsset;
+};
+
+const remoteSetpointScheduleOf = (
+  hydraulicModel: HydraulicModel,
+  valve: Valve,
+): { time: number; setting: number }[] => {
+  const control = getLinkValveTimedSetting(hydraulicModel.controls, valve.id);
+  if (!control) return [];
+  return control.steps
+    .map(({ time, setting }) => ({ time, setting }))
+    .sort((a, b) => a.time - b.time);
 };
 
 const scriptedVariableSpeedPumps = (
