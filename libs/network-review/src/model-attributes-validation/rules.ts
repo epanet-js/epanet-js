@@ -7,11 +7,13 @@ import {
   getLinkLevelOpening,
   getLinkLevelSetting,
   getLinkPumpTimedSetting,
+  getLinkValveTimedSetting,
   getLinkVariableSpeedPump,
   LevelOpeningControl,
   LevelSettingControl,
   LevelSettingError,
   PumpTimedSettingControl,
+  ValveTimedSettingControl,
   validateLevelSetting,
   validateTimeSequence,
   VariableSpeedPumpControl,
@@ -619,6 +621,61 @@ const timedSettingControlRules: Rule[] = [
   ),
 ];
 
+const valveTimedSettingControlOf = (
+  entity: ValidatableEntity,
+  model?: HydraulicModel,
+): ValveTimedSettingControl | null =>
+  model
+    ? getLinkValveTimedSetting(
+        model.controls,
+        readEntityProp(entity, "id") as AssetId,
+      )
+    : null;
+
+const valveTimedSettingStepsRule = (
+  checkName: string,
+  severity: Severity,
+  message: string,
+  isValid: (control: ValveTimedSettingControl) => boolean,
+): Rule => ({
+  id: `valve.timedSettingSteps.${checkName}`,
+  type: "model",
+  entityType: "valve",
+  field: "timedSettingSteps",
+  accessor: valveTimedSettingControlOf,
+  appliesWhen: (entity, model) =>
+    isActiveEntity(entity) &&
+    valveTimedSettingControlOf(entity, model) !== null,
+  check: (value) =>
+    value === null || isValid(value as ValveTimedSettingControl),
+  severity,
+  message,
+});
+
+const valveTimedSettingControlRules: Rule[] = [
+  valveTimedSettingStepsRule(
+    "timesInSequence",
+    "error",
+    "mustBeInTimeOrder",
+    (control) =>
+      !validateTimeSequence(timesOf(control.steps)).includes("outOfOrder"),
+  ),
+  valveTimedSettingStepsRule(
+    "settingsNonNegative",
+    "error",
+    "mustBeNonNegative",
+    (control) =>
+      control.steps.every((step) => numericChecks.nonNegative(step.setting)),
+  ),
+  valveTimedSettingStepsRule(
+    "timesDistinct",
+    "warning",
+    "mustNotRepeatTimes",
+    (control) =>
+      !validateTimeSequence(timesOf(control.steps)).includes("repeated"),
+  ),
+];
+
 const variableSpeedScheduleRule = (
   checkName: string,
   severity: Severity,
@@ -974,6 +1031,7 @@ export const RULES: Rule[] = [
   ...variableSpeedControlRules,
   ...variableSpeedScheduleRules,
   ...timedSettingControlRules,
+  ...valveTimedSettingControlRules,
   ...curvePointsRules,
   variableSpeedFlowTargetSameDirection,
   // Customer points

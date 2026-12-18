@@ -1,3 +1,4 @@
+import { type ValveTimedSettingStep } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { countValidationIssues, validateModelAttributes } from "./run-check";
 import {
@@ -1293,6 +1294,70 @@ describe("validateModelAttributes", () => {
       expect(await timedIssues(model)).toEqual([
         "pump.timedSettingSteps.timesInSequence",
       ]);
+    });
+  });
+
+  describe("valve time-based control", () => {
+    const IDS = { J1: 1, J2: 2, V1: 3 } as const;
+
+    const aTimedValve = (steps: ValveTimedSettingStep[]) =>
+      HydraulicModelBuilder.with()
+        .aJunction(IDS.J1, { elevation: 50 })
+        .aJunction(IDS.J2, { elevation: 50 })
+        .aValve(IDS.V1, {
+          startNodeId: IDS.J1,
+          endNodeId: IDS.J2,
+          kind: "prv",
+          setting: 30,
+        })
+        .aValveTimedSettingControl({ linkId: IDS.V1, steps })
+        .build();
+
+    const timedIssues = async (model: ReturnType<typeof aTimedValve>) =>
+      ruleIdsOf(await validateModelAttributes(model)).filter((id) =>
+        id.startsWith("valve.timedSettingSteps"),
+      );
+
+    it("passes increasing times with and without a status", async () => {
+      const model = aTimedValve([
+        { time: 3600, setting: 25 },
+        { time: 7200, status: "closed", setting: 25 },
+      ]);
+
+      expect(await timedIssues(model)).toEqual([]);
+    });
+
+    it("flags times out of order", async () => {
+      const model = aTimedValve([
+        { time: 7200, setting: 25 },
+        { time: 3600, setting: 40 },
+      ]);
+
+      expect(await timedIssues(model)).toEqual([
+        "valve.timedSettingSteps.timesInSequence",
+      ]);
+    });
+
+    it("flags a negative setting", async () => {
+      const model = aTimedValve([{ time: 3600, setting: -1 }]);
+
+      expect(await timedIssues(model)).toEqual([
+        "valve.timedSettingSteps.settingsNonNegative",
+      ]);
+    });
+
+    it("warns about repeated times", async () => {
+      const model = aTimedValve([
+        { time: 3600, setting: 25 },
+        { time: 3600, setting: 40 },
+      ]);
+
+      expect(await timedIssues(model)).toEqual([
+        "valve.timedSettingSteps.timesDistinct",
+      ]);
+      expect(severityOf("valve.timedSettingSteps.timesDistinct")).toBe(
+        "warning",
+      );
     });
   });
 
