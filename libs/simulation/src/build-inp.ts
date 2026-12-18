@@ -1608,6 +1608,7 @@ function* valveTimedSettingControlRows(
     if (control.type !== "valve-timed-setting") continue;
     const valve = hydraulicModel.assets.get(control.linkId);
     if (!valve || !valve.isActive || valve.type !== "valve") continue;
+    if ((valve as Valve).kind === "gpv") continue;
     if (remoteSetpointTargetOf(hydraulicModel, valve) !== null) continue;
 
     const linkId = idMap.linkId(valve as Valve);
