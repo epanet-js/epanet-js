@@ -13,6 +13,7 @@ import {
   type DemandAdjustment,
   type DemandAdjustments,
   FlowModulatingValveControl,
+  type ValveTimedSettingStep,
 } from "@epanet-js/hydraulic-model";
 import { presets } from "@epanet-js/project-settings";
 import { defaultSimulationSettings } from "src/simulation/simulation-settings";
@@ -2140,6 +2141,50 @@ describe("build inp", () => {
       });
     });
 
+    describe("valve timed-setting controls", () => {
+      const IDS = { N1: 1, N2: 2, V1: 3 } as const;
+      const steps: ValveTimedSettingStep[] = [
+        { time: 3600, setting: 25 },
+        { time: 5400, status: "closed", setting: 25 },
+        { time: 7200, status: "open", setting: 25 },
+        { time: 10800, status: "active", setting: 40 },
+      ];
+
+      it("emits a control line per step when the valve has no target node", () => {
+        const inp = buildScheduledValveInp(IDS, steps, {});
+
+        expect(inp).toContain(`LINK ${IDS.V1} 25 AT TIME 1`);
+        expect(inp).toContain(`LINK ${IDS.V1} CLOSED AT TIME 1:30`);
+        expect(inp).toContain(`LINK ${IDS.V1} OPEN AT TIME 2`);
+        expect(inp).toContain(`LINK ${IDS.V1} 40 AT TIME 3`);
+      });
+
+      it("emits no control lines when the PRV regulates a target node", () => {
+        const inp = buildScheduledValveInp(IDS, steps, {
+          targetNodeId: IDS.N2,
+        });
+
+        expect(inp).not.toContain("AT TIME");
+      });
+
+      it("emits the control lines when the target node is inactive", () => {
+        const inp = buildScheduledValveInp(
+          IDS,
+          steps,
+          { targetNodeId: IDS.N2 },
+          { isTargetActive: false },
+        );
+
+        expect(inp).toContain(`LINK ${IDS.V1} 25 AT TIME 1`);
+      });
+
+      it("emits no control lines when the valve is inactive", () => {
+        const inp = buildScheduledValveInp(IDS, steps, { isActive: false });
+
+        expect(inp).not.toContain("AT TIME");
+      });
+    });
+
     describe("level-setting controls", () => {
       it("emits an on and an off control line", () => {
         const IDS = { N1: 1, N2: 2, PU1: 3, T1: 4 } as const;
@@ -3331,3 +3376,28 @@ describe("build inp with demand adjustments", () => {
     expect(inp).toContain("Demand Multiplier\t1");
   });
 });
+
+const buildScheduledValveInp = (
+  ids: { N1: number; N2: number; V1: number },
+  steps: ValveTimedSettingStep[],
+  valve: { targetNodeId?: number; isActive?: boolean },
+  { isTargetActive = true }: { isTargetActive?: boolean } = {},
+) => {
+  const hydraulicModel = HydraulicModelBuilder.with()
+    .aJunction(ids.N1)
+    .aJunction(ids.N2, { isActive: isTargetActive })
+    .aValve(ids.V1, {
+      startNodeId: ids.N1,
+      endNodeId: ids.N2,
+      kind: "prv",
+      setting: 30,
+      ...valve,
+    })
+    .aValveTimedSettingControl({ linkId: ids.V1, steps })
+    .build();
+
+  return buildInp(hydraulicModel, {
+    units: presets.LPS.units,
+    simulationSettings: defaultSimulationSettings,
+  });
+};

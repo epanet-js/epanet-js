@@ -33,6 +33,7 @@ import {
   type VariableSpeedPumpControl,
   type FlowModulatingValveControl,
   type LevelOpeningControl,
+  type ValveTimedSettingStep,
   getLinkFlowModulatingValve,
 } from "@epanet-js/hydraulic-model";
 import {
@@ -1573,13 +1574,14 @@ function* controlRows(
     yield formatSimpleControl(control, idResolver);
   }
 
-  yield* timedSettingControlRows(hydraulicModel, idMap);
+  yield* pumpTimedSettingControlRows(hydraulicModel, idMap);
+  yield* valveTimedSettingControlRows(hydraulicModel, idMap);
   yield* levelSettingControlRows(hydraulicModel, idMap);
   yield* variableSpeedPumpTankLevelRows(hydraulicModel, idMap);
   yield* levelOpeningControlRows(hydraulicModel, idMap);
 }
 
-function* timedSettingControlRows(
+function* pumpTimedSettingControlRows(
   hydraulicModel: HydraulicModel,
   idMap: EpanetIds,
 ): Generator<string> {
@@ -1596,6 +1598,28 @@ function* timedSettingControlRows(
     }
   }
 }
+
+function* valveTimedSettingControlRows(
+  hydraulicModel: HydraulicModel,
+  idMap: EpanetIds,
+): Generator<string> {
+  for (const control of hydraulicModel.controls) {
+    if (control.type !== "valve-timed-setting") continue;
+    const valve = hydraulicModel.assets.get(control.linkId);
+    if (!valve || !valve.isActive || valve.type !== "valve") continue;
+    if (remoteSetpointTargetOf(hydraulicModel, valve) !== null) continue;
+
+    const linkId = idMap.linkId(valve as Valve);
+    for (const step of control.steps) {
+      yield `LINK ${linkId} ${valveStepAction(step)} AT TIME ${formatSecondsToTime(step.time)}`;
+    }
+  }
+}
+
+const valveStepAction = ({ status, setting }: ValveTimedSettingStep): string =>
+  status === "open" || status === "closed"
+    ? status.toUpperCase()
+    : String(setting);
 
 function* levelSettingControlRows(
   hydraulicModel: HydraulicModel,
