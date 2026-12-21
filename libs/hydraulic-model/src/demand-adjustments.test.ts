@@ -418,6 +418,16 @@ describe("withPatternFactor", () => {
     expect(adjustment.byPattern).toEqual({ [LEAKAGE]: { factor: 1.2 } });
   });
 
+  it("does not keep a factor equal to the default factor", () => {
+    const adjustment = withPatternFactor(
+      withPatternFactor(maxDay, RESIDENTIAL, 1.8),
+      RESIDENTIAL,
+      1.5,
+    );
+
+    expect(adjustment).toEqual(maxDay);
+  });
+
   it("drops the factors when the last one is cleared", () => {
     const adjustment = withPatternFactor(
       withPatternFactor(minNight, RESIDENTIAL, 1.8),

@@ -104,7 +104,11 @@ export const withPatternFactor = (
   key: DemandPatternKey,
   factor: number | undefined,
 ): DemandAdjustment =>
-  withPatternRule(adjustment, key, { ...adjustment.byPattern?.[key], factor });
+  withPatternRule(adjustment, key, {
+    ...adjustment.byPattern?.[key],
+    factor:
+      factor === demandAdjustmentDefaultFactor(adjustment) ? undefined : factor,
+  });
 
 export const withPatternSwap = (
   adjustment: DemandAdjustment,
