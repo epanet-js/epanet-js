@@ -13,6 +13,7 @@ import { useMove } from "@react-aria/interactions";
 import clsx from "clsx";
 import { useMediaQuery } from "react-responsive";
 import { ChevronLeftIcon, ChevronRightIcon } from "src/icons";
+import { useUserTracking } from "src/infra/user-tracking";
 
 const MIN_MAP_WIDTH = 80;
 
@@ -38,10 +39,6 @@ export function useWindowResizeSplits() {
         // First try reducing the left width.
         if (windowWidth - splits.right > MIN_MAP_WIDTH) {
           newSplits.leftOpen = false;
-          return newSplits;
-        }
-        if (windowWidth - splits.right > MIN_MAP_WIDTH) {
-          newSplits.rightOpen = false;
           return newSplits;
         }
 
@@ -119,21 +116,41 @@ function useResize(
   const [splits, setSplits] = useAtom(splitsAtom);
   const showPanel = splits[`${side}Open`];
   const rawSplit = useRef<number | null>(null);
+  const startWidth = useRef<number | null>(null);
+  const resizedWidth = useRef<number | null>(null);
+  const userTracking = useUserTracking();
 
   const { moveProps } = useMove({
     onMoveStart() {
       rawSplit.current = splits[side];
+      startWidth.current = splits[side];
+      resizedWidth.current = null;
     },
     onMove(e) {
       if (rawSplit.current === null) return;
       rawSplit.current += side === "left" ? e.deltaX : -e.deltaX;
       const raw = Math.round(rawSplit.current);
       setSplits((splits) => {
-        return solveSplits(splits, side, raw, isCollapseAllowed, onToggle);
+        const newSplits = solveSplits(
+          splits,
+          side,
+          raw,
+          isCollapseAllowed,
+          onToggle,
+        );
+        resizedWidth.current = newSplits[side];
+        return newSplits;
       });
     },
     onMoveEnd() {
       rawSplit.current = null;
+      const width = resizedWidth.current;
+      resizedWidth.current = null;
+      if (width === null || width === startWidth.current) return;
+      userTracking.capture({
+        name: side === "left" ? "leftPanel.resized" : "rightPanel.resized",
+        width,
+      });
     },
   });
 
@@ -157,11 +174,16 @@ const clamp = (value: number, min: number, max: number) =>
 function useResizeBottom() {
   const [splits, setSplits] = useAtom(splitsAtom);
   const rawSplit = useRef<number | null>(null);
+  const startHeight = useRef<number | null>(null);
+  const resizedHeight = useRef<number | null>(null);
+  const userTracking = useUserTracking();
 
   const { moveProps } = useMove({
     onMoveStart() {
       rawSplit.current =
         typeof splits.bottom === "number" ? splits.bottom : 300;
+      startHeight.current = rawSplit.current;
+      resizedHeight.current = null;
     },
     onMove(e) {
       if (rawSplit.current === null) return;
@@ -171,10 +193,15 @@ function useResizeBottom() {
         { min: MIN_BOTTOM_HEIGHT, max: window.innerHeight - 200 },
       );
       rawSplit.current = accumulated;
+      resizedHeight.current = value;
       setSplits((splits) => ({ ...splits, bottom: value }));
     },
     onMoveEnd() {
       rawSplit.current = null;
+      const height = resizedHeight.current;
+      resizedHeight.current = null;
+      if (height === null || height === startHeight.current) return;
+      userTracking.capture({ name: "bottomPanel.resized", height });
     },
   });
 

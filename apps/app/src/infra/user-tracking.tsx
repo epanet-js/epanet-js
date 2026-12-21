@@ -2036,6 +2036,9 @@ export type UserEvent =
     }
   | { name: "leftPanel.tabSwitched"; panelType: string }
   | { name: "rightPanel.tabSwitched"; panelType: string }
+  | { name: "leftPanel.resized"; width: number }
+  | { name: "rightPanel.resized"; width: number }
+  | { name: "bottomPanel.resized"; height: number }
   | {
       name: "verticalPanel.toggled";
       open: boolean;
