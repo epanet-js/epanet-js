@@ -40,7 +40,6 @@ export const issueCodes = [
   "pumpPressureBandUnsupported",
   "remoteSetpointPsvUnsupported",
   "remoteSetpointNodeMissing",
-  "remoteSetpointScheduleUnsupported",
   "constantRatioPrvUnsupported",
   "scheduledRatioPrvUnsupported",
   "flowModulatedSetpointUnsupported",

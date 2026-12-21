@@ -71,8 +71,6 @@
       "remoteSetpointPsvUnsupported_other": "{{count}} PSVs have a remote setpoint, which is not supported, so they were imported sustaining the pressure at their own inlets",
       "remoteSetpointNodeMissing_one": "1 PRV has a remote setpoint at a node that is not in the network, so it was imported reducing the pressure at its own outlet",
       "remoteSetpointNodeMissing_other": "{{count}} PRVs have a remote setpoint at a node that is not in the network, so they were imported reducing the pressure at their own outlets",
-      "remoteSetpointScheduleUnsupported_one": "1 PRV with a remote setpoint has a setting schedule, which is not supported, so its schedule was imported but will not work as in the source",
-      "remoteSetpointScheduleUnsupported_other": "{{count}} PRVs with a remote setpoint have setting schedules, which are not supported, so their schedules were imported but will not work as in the source",
       "constantRatioPrvUnsupported_one": "1 PRV holds a constant ratio of its inlet pressure, which is not supported, so it was imported open with the ratio as its setting",
       "constantRatioPrvUnsupported_other": "{{count}} PRVs hold a constant ratio of their inlet pressure, which is not supported, so they were imported open with the ratio as their setting",
       "scheduledRatioPrvUnsupported_one": "1 PRV holds a ratio of its inlet pressure for part of the day, which is not supported, so its schedule was imported with the ratio as a pressure setting",

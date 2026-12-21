@@ -385,7 +385,7 @@ describe("valve remote target", () => {
     });
   });
 
-  it("keeps the schedule of a remote prv and raises an issue for it", () => {
+  it("builds the schedule of a remote prv as a timed-setting control without an issue", () => {
     const { hydraulicModel, issues } = buildModel(
       aNetwork({
         junctions: threeJunctions,
@@ -414,13 +414,15 @@ describe("valve remote target", () => {
 
     const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
     expect(valve.targetNodeId).toBeDefined();
-    expect(hydraulicModel.rawControls.simple).toHaveLength(2);
-    expect(issues).toContainEqual({
-      code: "remoteSetpointScheduleUnsupported",
-      severity: "warning",
-      ref: "10",
-      label: "V1",
-    });
+    expect(hydraulicModel.rawControls.simple).toEqual([]);
+    expect(hydraulicModel.controls).toEqual([
+      expect.objectContaining({
+        type: "valve-timed-setting",
+        linkId: valve.id,
+        steps: [{ time: 43200, setting: 25 }],
+      }),
+    ]);
+    expect(issues).toEqual([]);
   });
 });
 

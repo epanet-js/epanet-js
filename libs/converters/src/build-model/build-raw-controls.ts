@@ -3,7 +3,6 @@ import type {
   TankLevelControlData,
   TimedSettingControlData,
 } from "../network-data";
-import { IssueCollector } from "../issues";
 import {
   HydraulicModel,
   AssetId,
@@ -17,20 +16,12 @@ export const rawControlsFor = (
   controlData: ControlData,
   hydraulicModel: HydraulicModel,
   context: LinkContext,
-  issues: IssueCollector,
 ): SimpleControl[] | undefined => {
   const linkId = context.linkIdByRef.get(controlData.link.ref);
   if (linkId === undefined) return [];
 
   switch (controlData.type) {
     case "timedSetting":
-      reportScheduledRemoteTarget(
-        controlData,
-        linkId,
-        hydraulicModel,
-        context,
-        issues,
-      );
       return scheduleRows(controlData, linkId, hydraulicModel, context);
     case "tankLevel":
       return controlData.link.kind === "pump"
@@ -43,25 +34,6 @@ export const rawControlsFor = (
     default:
       return [];
   }
-};
-
-const reportScheduledRemoteTarget = (
-  { link }: TimedSettingControlData,
-  linkId: AssetId,
-  hydraulicModel: HydraulicModel,
-  context: LinkContext,
-  issues: IssueCollector,
-): void => {
-  const asset = hydraulicModel.assets.get(linkId);
-  if (asset?.type !== "valve" || (asset as Valve).targetNodeId === undefined)
-    return;
-
-  issues.add({
-    code: "remoteSetpointScheduleUnsupported",
-    severity: "warning",
-    ref: link.ref,
-    label: context.linkLabelByRef.get(link.ref),
-  });
 };
 
 const linkRow = (

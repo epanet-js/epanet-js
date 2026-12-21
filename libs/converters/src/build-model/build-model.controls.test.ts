@@ -1,6 +1,7 @@
 import type {
   FlowModulatedSetpointControlData,
   TankLevelControlData,
+  TimedSettingStepData,
   NetworkData,
   ValveData,
   VariableSpeedPumpControlData,
@@ -10,7 +11,15 @@ import type {
   LevelSettingControl,
   VariableSpeedPumpControl,
 } from "@epanet-js/hydraulic-model";
-import { Junction, Pipe, Pump, Tank, Valve } from "@epanet-js/hydraulic-model";
+import {
+  type HydraulicModel,
+  Junction,
+  Pipe,
+  Pump,
+  Tank,
+  Valve,
+  getLinkValveTimedSetting,
+} from "@epanet-js/hydraulic-model";
 import { buildModel } from "./build-model";
 import {
   aCatalogue,
@@ -340,69 +349,123 @@ describe("build controls from network data", () => {
     });
   });
 
-  it("writes a valve's scheduled setting as epanet controls", () => {
-    const { hydraulicModel } = buildModel(
-      aNetwork({
-        junctions: [
-          aJunction({ ref: "1", label: "J1", coordinates: [0, 0] }),
-          aJunction({ ref: "2", label: "J2", coordinates: [1, 0] }),
-        ],
-        valves: [aValve({ ref: "10", label: "V1", kind: "fcv", setting: 70 })],
-        controls: [
-          {
-            type: "timedSetting",
-            link: { kind: "valve", ref: "10" },
-            steps: [
-              { time: 0, setting: 70 },
-              { time: 43200, setting: 55 },
-            ],
-          },
-        ],
-        units: { flow: "l/s" },
-      }),
-      { projections: aCatalogue() },
-    );
+  describe("valve schedule", () => {
+    const twoJunctions = [
+      aJunction({ ref: "1", label: "J1", coordinates: [0, 0] }),
+      aJunction({ ref: "2", label: "J2", coordinates: [1, 0] }),
+    ];
 
-    const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
+    const aScheduledValve = (
+      valve: Partial<ValveData> & Pick<ValveData, "kind">,
+      steps: TimedSettingStepData[],
+      network: Partial<NetworkData> = {},
+    ) =>
+      buildModel(
+        aNetwork({
+          junctions: twoJunctions,
+          valves: [aValve({ ref: "10", label: "V1", ...valve })],
+          controls: [
+            { type: "timedSetting", link: { kind: "valve", ref: "10" }, steps },
+          ],
+          ...network,
+        }),
+        { projections: aCatalogue() },
+      );
 
-    expect(hydraulicModel.rawControls.simple).toEqual([
-      {
-        template: "LINK {{0}} 70 AT TIME 0:00",
-        assetReferences: [{ assetId: valve.id, isActionTarget: true }],
-      },
-      {
-        template: "LINK {{0}} 55 AT TIME 12:00",
-        assetReferences: [{ assetId: valve.id, isActionTarget: true }],
-      },
-    ]);
-    expect(hydraulicModel.controls).toEqual([]);
-  });
+    it("builds a timed-setting control and leaves out the step that restates the valve's own setting", () => {
+      const { hydraulicModel } = aScheduledValve(
+        { kind: "fcv", setting: 70 },
+        [
+          { time: 0, setting: 70 },
+          { time: 43200, setting: 55 },
+        ],
+        { units: { flow: "l/s" } },
+      );
 
-  it("converts a scheduled setting through the valve's own quantity", () => {
-    const { hydraulicModel } = buildModel(
-      aNetwork({
-        junctions: [
-          aJunction({ ref: "1", label: "J1", coordinates: [0, 0] }),
-          aJunction({ ref: "2", label: "J2", coordinates: [1, 0] }),
-        ],
-        valves: [
-          aValve({ ref: "10", label: "V1", kind: "fcv", setting: 3600 }),
-        ],
-        controls: [
-          {
-            type: "timedSetting",
-            link: { kind: "valve", ref: "10" },
-            steps: [{ time: 3600, setting: 3600 }],
-          },
-        ],
-        units: { flow: "l/h" },
-      }),
-      { projections: aCatalogue() },
-    );
+      const valve = getByLabel(hydraulicModel.assets, "V1") as Valve;
 
-    expect(hydraulicModel.rawControls.simple[0].template).toEqual(
-      "LINK {{0}} 1 AT TIME 1:00",
-    );
+      expect(hydraulicModel.controls).toEqual([
+        {
+          id: expect.any(String) as string,
+          type: "valve-timed-setting",
+          linkId: valve.id,
+          steps: [{ time: 43200, setting: 55 }],
+        },
+      ]);
+      expect(hydraulicModel.rawControls.simple).toEqual([]);
+    });
+
+    it("converts a scheduled setting through the valve's own quantity", () => {
+      const { hydraulicModel } = aScheduledValve(
+        { kind: "fcv", setting: 3600 },
+        [{ time: 3600, setting: 3600 }],
+        { units: { flow: "l/h" } },
+      );
+
+      expect(stepsOf(hydraulicModel)).toEqual([{ time: 3600, setting: 1 }]);
+    });
+
+    it("gives a status step the setting in force before it", () => {
+      const { hydraulicModel } = aScheduledValve({ kind: "tcv", setting: 5 }, [
+        { time: 3600, status: "closed" },
+        { time: 7200, setting: 8 },
+        { time: 10800, status: "open" },
+      ]);
+
+      expect(stepsOf(hydraulicModel)).toEqual([
+        { time: 3600, status: "closed", setting: 5 },
+        { time: 7200, setting: 8 },
+        { time: 10800, status: "open", setting: 8 },
+      ]);
+    });
+
+    it("builds no control when the schedule only restates the valve's own setting", () => {
+      const { hydraulicModel } = aScheduledValve({ kind: "tcv", setting: 5 }, [
+        { time: 0, setting: 5 },
+      ]);
+
+      expect(hydraulicModel.controls).toEqual([]);
+      expect(hydraulicModel.rawControls.simple).toEqual([]);
+    });
+
+    it("writes the schedule as epanet controls when the valve also has a flow modulated setpoint", () => {
+      const { hydraulicModel } = aScheduledValve(
+        { kind: "prv", setting: 30 },
+        [{ time: 3600, setting: 25 }],
+        {
+          controls: [
+            {
+              type: "timedSetting",
+              link: { kind: "valve", ref: "10" },
+              steps: [{ time: 3600, setting: 25 }],
+            },
+            {
+              type: "flowModulatedSetpoint",
+              link: { kind: "valve", ref: "10" },
+              source: { kind: "valve", ref: "10" },
+              points: [
+                { flow: 0, pressure: 30 },
+                { flow: 10, pressure: 40 },
+              ],
+              interpolation: "linear",
+            },
+          ],
+        },
+      );
+
+      expect(hydraulicModel.controls.map(({ type }) => type)).toEqual([
+        "flow-modulating-valve",
+      ]);
+      expect(
+        hydraulicModel.rawControls.simple.map(({ template }) => template),
+      ).toEqual(["LINK {{0}} 25 AT TIME 1:00"]);
+    });
+
+    const stepsOf = (hydraulicModel: HydraulicModel) =>
+      getLinkValveTimedSetting(
+        hydraulicModel.controls,
+        (getByLabel(hydraulicModel.assets, "V1") as Valve).id,
+      )?.steps;
   });
 
   describe("tank float", () => {

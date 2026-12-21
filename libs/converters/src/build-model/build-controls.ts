@@ -5,6 +5,7 @@ import type {
   FlowModulatedSetpointControlData,
   TankFloatControlData,
   TankLevelControlData,
+  TimedSettingControlData,
   VariableSpeedPumpControlData,
   NetworkData,
 } from "../network-data";
@@ -19,11 +20,15 @@ import {
   Tank,
   Valve,
   buildLevelOpening,
+  buildValveTimedSetting,
+  ValveTimedSettingControl,
+  ValveTimedSettingStep,
   VariableSpeedPumpControl,
   buildControlsLookup,
   createControlId,
 } from "@epanet-js/hydraulic-model";
 import { type LinkContext } from "./context";
+import { settingConverterFor } from "./build-links";
 import { rawControlsFor } from "./build-raw-controls";
 
 export const addControls = (
@@ -33,9 +38,17 @@ export const addControls = (
   issues: IssueCollector,
 ): void => {
   const built: Controls = [];
+  const otherwiseControlledValves = valveRefsWithAnotherControl(controls);
 
   for (const controlData of controls) {
-    const raw = rawControlsFor(controlData, hydraulicModel, context, issues);
+    const raw = isBuiltAsValveSchedule(
+      controlData,
+      hydraulicModel,
+      context,
+      otherwiseControlledValves,
+    )
+      ? undefined
+      : rawControlsFor(controlData, hydraulicModel, context);
     if (raw !== undefined) {
       hydraulicModel.rawControls.simple.push(...raw);
       continue;
@@ -61,8 +74,11 @@ const controlOf = (
   | VariableSpeedPumpControl
   | FlowModulatingValveControl
   | LevelOpeningControl
+  | ValveTimedSettingControl
   | undefined => {
   switch (controlData.type) {
+    case "timedSetting":
+      return valveTimedSettingControlOf(controlData, hydraulicModel, context);
     case "tankLevel":
       return tankLevelControlOf(controlData, context);
     case "tankFloat":
@@ -80,6 +96,70 @@ const controlOf = (
       return undefined;
   }
 };
+
+const valveRefsWithAnotherControl = (controls: ControlData[]): Set<string> =>
+  new Set(
+    controls
+      .filter(
+        ({ type, link }) =>
+          link.kind === "valve" &&
+          (type === "flowModulatedSetpoint" || type === "tankFloat"),
+      )
+      .map(({ link }) => link.ref),
+  );
+
+const isBuiltAsValveSchedule = (
+  controlData: ControlData,
+  hydraulicModel: HydraulicModel,
+  context: LinkContext,
+  otherwiseControlledValves: Set<string>,
+): boolean => {
+  if (controlData.type !== "timedSetting") return false;
+  if (controlData.link.kind !== "valve") return false;
+  if (otherwiseControlledValves.has(controlData.link.ref)) return false;
+
+  const valve = scheduledValveOf(controlData, hydraulicModel, context);
+  return valve !== undefined && valve.kind !== "gpv";
+};
+
+const scheduledValveOf = (
+  { link }: TimedSettingControlData,
+  hydraulicModel: HydraulicModel,
+  { linkIdByRef }: LinkContext,
+): Valve | undefined => {
+  const linkId = linkIdByRef.get(link.ref);
+  const asset =
+    linkId === undefined ? undefined : hydraulicModel.assets.get(linkId);
+  return asset?.type === "valve" ? (asset as Valve) : undefined;
+};
+
+const valveTimedSettingControlOf = (
+  controlData: TimedSettingControlData,
+  hydraulicModel: HydraulicModel,
+  context: LinkContext,
+): ValveTimedSettingControl | undefined => {
+  const valve = scheduledValveOf(controlData, hydraulicModel, context);
+  if (valve === undefined) return undefined;
+
+  const convert = settingConverterFor(valve.kind, context);
+  let setting = valve.setting ?? 0;
+  const steps = controlData.steps.map((step): ValveTimedSettingStep => {
+    if ("status" in step)
+      return { time: step.time, status: step.status, setting };
+
+    setting = convert(step.setting);
+    return { time: step.time, setting };
+  });
+  const changes = steps.filter((step) => !restatesInitialSetting(step, valve));
+  if (changes.length === 0) return undefined;
+
+  return buildValveTimedSetting(valve.id, changes);
+};
+
+const restatesInitialSetting = (
+  { time, status, setting }: ValveTimedSettingStep,
+  valve: Valve,
+): boolean => time === 0 && status === undefined && setting === valve.setting;
 
 const variableSpeedPumpControlOf = (
   control: VariableSpeedPumpControlData,
