@@ -45,6 +45,48 @@ const BATCH_SIZE = 5000;
 const yieldToMain = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+type CustomerPointDemandFacts = {
+  demandsCount: number;
+  patternLabels: Set<string | undefined>;
+  averageDemandPerDay: number;
+};
+
+const customerPointDemandFacts = (
+  customerPoint: CustomerPoint,
+  demands: Demands,
+  patterns: Patterns,
+  units: UnitsSpec,
+  demandAdjustment: DemandAdjustment | undefined,
+  patternAvgCache: PatternAverageCache,
+): CustomerPointDemandFacts => {
+  const storedDemands = getCustomerPointDemands(demands, customerPoint.id);
+  const resolvedDemands = resolveDemands(
+    storedDemands,
+    demandAdjustment,
+    patterns,
+  );
+  const patternLabels = new Set<string | undefined>();
+  for (const demand of resolvedDemands) {
+    const pattern = demand.patternId
+      ? patterns.get(demand.patternId)
+      : undefined;
+    patternLabels.add(pattern?.label);
+  }
+  const averageDemand = calculateAverageDemand(
+    resolvedDemands,
+    patterns,
+    patternAvgCache,
+  );
+  return {
+    demandsCount: storedDemands.length,
+    patternLabels,
+    averageDemandPerDay: convertTo(
+      { value: averageDemand, unit: units.customerDemand },
+      units.customerDemandPerDay,
+    ),
+  };
+};
+
 export const computeCustomerPointsStats = async (
   customerPoints: CustomerPoint[],
   demands: Demands,
@@ -56,43 +98,37 @@ export const computeCustomerPointsStats = async (
   const connectionsStats = new Map<string, PropertyStats>();
   const demandsStats = new Map<string, PropertyStats>();
   const patternAvgCache: PatternAverageCache = new Map();
-  const flowUnit = units.customerDemand;
-  const perDayUnit = units.customerDemandPerDay;
   const customerDemandOverrides = {
-    unit: perDayUnit,
+    unit: units.customerDemandPerDay,
     decimals: getDecimals(formatting, "customerDemandPerDay") ?? 3,
   };
   const demandsCountOverrides = { isInteger: true, decimals: 0 };
 
   for (let i = 0; i < customerPoints.length; i++) {
     const cp = customerPoints[i];
-    const cpDemands = getCustomerPointDemands(demands, cp.id);
+    const { demandsCount, patternLabels, averageDemandPerDay } =
+      customerPointDemandFacts(
+        cp,
+        demands,
+        patterns,
+        units,
+        demandAdjustment,
+        patternAvgCache,
+      );
 
     updateBooleanStats(connectionsStats, "connected", !!cp.connection, cp.id);
 
     updateQuantityStats(
       demandsStats,
       "demandsCount",
-      cpDemands.length,
+      demandsCount,
       units,
       formatting,
       cp.id,
       demandsCountOverrides,
     );
 
-    const resolvedDemands = resolveDemands(
-      cpDemands,
-      demandAdjustment,
-      patterns,
-    );
-    const uniquePatternLabels = new Set<string | undefined>();
-    for (const demand of resolvedDemands) {
-      const pattern = demand.patternId
-        ? patterns.get(demand.patternId)
-        : undefined;
-      uniquePatternLabels.add(pattern?.label);
-    }
-    for (const label of uniquePatternLabels) {
+    for (const label of patternLabels) {
       updateLinkStats(
         demandsStats,
         "customerPattern",
@@ -102,15 +138,6 @@ export const computeCustomerPointsStats = async (
       );
     }
 
-    const averageDemand = calculateAverageDemand(
-      resolvedDemands,
-      patterns,
-      patternAvgCache,
-    );
-    const averageDemandPerDay = convertTo(
-      { value: averageDemand, unit: flowUnit },
-      perDayUnit,
-    );
     updateQuantityStats(
       demandsStats,
       "customerDemand",
@@ -143,43 +170,37 @@ export const computeCustomerPointsSummary = async (
   const connectionsStats = new Map<string, Accumulator>();
   const demandsStats = new Map<string, Accumulator>();
   const patternAvgCache: PatternAverageCache = new Map();
-  const flowUnit = units.customerDemand;
-  const perDayUnit = units.customerDemandPerDay;
   const customerDemandOverrides = {
-    unit: perDayUnit,
+    unit: units.customerDemandPerDay,
     decimals: getDecimals(formatting, "customerDemandPerDay") ?? 3,
   };
   const demandsCountOverrides = { isInteger: true, decimals: 0 };
 
   for (let i = 0; i < customerPoints.length; i++) {
     const cp = customerPoints[i];
-    const cpDemands = getCustomerPointDemands(demands, cp.id);
+    const { demandsCount, patternLabels, averageDemandPerDay } =
+      customerPointDemandFacts(
+        cp,
+        demands,
+        patterns,
+        units,
+        demandAdjustment,
+        patternAvgCache,
+      );
 
     updateBooleanSummary(connectionsStats, "connected", !!cp.connection, cp.id);
 
     updateQuantitySummary(
       demandsStats,
       "demandsCount",
-      cpDemands.length,
+      demandsCount,
       units,
       formatting,
       cp.id,
       demandsCountOverrides,
     );
 
-    const resolvedDemands = resolveDemands(
-      cpDemands,
-      demandAdjustment,
-      patterns,
-    );
-    const uniquePatternLabels = new Set<string | undefined>();
-    for (const demand of resolvedDemands) {
-      const pattern = demand.patternId
-        ? patterns.get(demand.patternId)
-        : undefined;
-      uniquePatternLabels.add(pattern?.label);
-    }
-    for (const label of uniquePatternLabels) {
+    for (const label of patternLabels) {
       updateLinkSummary(
         demandsStats,
         "customerPattern",
@@ -189,15 +210,6 @@ export const computeCustomerPointsSummary = async (
       );
     }
 
-    const averageDemand = calculateAverageDemand(
-      resolvedDemands,
-      patterns,
-      patternAvgCache,
-    );
-    const averageDemandPerDay = convertTo(
-      { value: averageDemand, unit: flowUnit },
-      perDayUnit,
-    );
     updateQuantitySummary(
       demandsStats,
       "customerDemand",

@@ -18,8 +18,6 @@ import {
   calculateAverageDemand,
   type Demand,
   type DemandAdjustment,
-  adjustedPatternId,
-  demandAdjustmentFactor,
   resolveDemands,
 } from "@epanet-js/hydraulic-model";
 import { localizeDecimal } from "@epanet-js/i18n";
@@ -62,18 +60,16 @@ const patternLabel = (
 ) =>
   (patternId !== undefined && patterns.get(patternId)?.label) || constantLabel;
 
-const resolvesDifferently = (
-  demands: Demand[],
-  adjustment: DemandAdjustment,
-  patterns: Patterns,
-) =>
-  demands.some(
-    (demand) =>
-      (demand.baseDemand !== 0 &&
-        demandAdjustmentFactor(adjustment, demand.patternId) !== 1) ||
-      adjustedPatternId(adjustment, demand.patternId, patterns) !==
-        demand.patternId,
-  );
+const adjustedFields = (demand: Demand, resolved: Demand) => ({
+  baseDemand: resolved.baseDemand !== demand.baseDemand,
+  pattern: resolved.patternId !== demand.patternId,
+});
+
+const resolvesDifferently = (demands: Demand[], resolvedDemands: Demand[]) =>
+  demands.some((demand, index) => {
+    const adjusted = adjustedFields(demand, resolvedDemands[index]);
+    return adjusted.baseDemand || adjusted.pattern;
+  });
 
 const useReferenceNames = () => {
   const translate = useTranslate();
@@ -115,7 +111,10 @@ export const useDemandsReferences = ({
       adjustmentLabel: names.baseLabel,
       demands,
       patterns,
-      hasChanged: resolvesDifferently(demands, demandAdjustment, patterns),
+      hasChanged: resolvesDifferently(
+        demands,
+        resolveDemands(demands, demandAdjustment, patterns),
+      ),
     });
   }
   if (mainComparison.baseValue) {
@@ -496,6 +495,7 @@ export const ResolvedDemandCategories = ({
   const translate = useTranslate();
   if (demands.length === 0) return null;
 
+  const resolvedDemands = resolveDemands(demands, adjustment, patterns);
   const headerCell = "px-2 py-1 font-semibold text-subtle truncate";
 
   return (
@@ -524,15 +524,8 @@ export const ResolvedDemandCategories = ({
               </div>
             </div>
             {demands.map((demand, index) => {
-              const factor = demandAdjustmentFactor(
-                adjustment,
-                demand.patternId,
-              );
-              const patternId = adjustedPatternId(
-                adjustment,
-                demand.patternId,
-                patterns,
-              );
+              const resolved = resolvedDemands[index];
+              const adjusted = adjustedFields(demand, resolved);
               return (
                 <div role="row" className="contents" key={index}>
                   <div
@@ -543,15 +536,19 @@ export const ResolvedDemandCategories = ({
                   </div>
                   <div
                     role="cell"
-                    className={`px-2 py-1 tabular-nums truncate min-w-0 ${factor !== 1 ? "text-default" : "text-subtle"}`}
+                    className={`px-2 py-1 tabular-nums truncate min-w-0 ${adjusted.baseDemand ? "text-default" : "text-subtle"}`}
                   >
-                    {localizeDecimal(demand.baseDemand * factor)}
+                    {localizeDecimal(resolved.baseDemand)}
                   </div>
                   <div
                     role="cell"
-                    className={`px-2 py-1 truncate min-w-0 ${patternId !== demand.patternId ? "text-default" : "text-subtle"}`}
+                    className={`px-2 py-1 truncate min-w-0 ${adjusted.pattern ? "text-default" : "text-subtle"}`}
                   >
-                    {patternLabel(patternId, patterns, translate("constant"))}
+                    {patternLabel(
+                      resolved.patternId,
+                      patterns,
+                      translate("constant"),
+                    )}
                   </div>
                 </div>
               );
