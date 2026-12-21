@@ -6,12 +6,8 @@ const network = memberOf("Network");
 export const SECTION: SectionDef = {
   id: "demand-adjustments",
   title: "Demand adjustments",
-  intro: (features) =>
-    `A demand adjustment ${
-      features.includes("demandPatternSwap")
-        ? "scales the base demands for a run, and can move them to another pattern, without changing them"
-        : "scales the base demands for a run without changing them"
-    }. Each scenario has its own adjustments, and at most one is active; with none active, runs use the base demands as they are.`,
+  intro:
+    "A demand adjustment scales the base demands for a run, and can move them to another pattern, without changing them. Each scenario has its own adjustments, and at most one is active; with none active, runs use the base demands as they are.",
   types: [
     {
       name: "DemandAdjustment",
@@ -27,19 +23,6 @@ export const SECTION: SectionDef = {
     },
     {
       name: "PatternRule",
-      replacedBy: "demandPatternSwap",
-      definition: `interface PatternRule {
-  pattern: string | null;
-  factor: number;
-}`,
-      summary:
-        "The factor for the demands that use one pattern, instead of the adjustment's `defaultFactor`.",
-      description:
-        "`pattern` is the pattern's label, or `null` for demands with no pattern.",
-    },
-    {
-      name: "PatternRule",
-      addedBy: "demandPatternSwap",
       definition: `interface PatternRule {
   pattern: string | null;
   factor: number;

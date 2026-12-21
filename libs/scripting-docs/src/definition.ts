@@ -55,7 +55,7 @@ const BASE_DEMAND_RULE =
   "Junction demand is `junction.demands` (categories with patterns) plus the demand of `junction.customerPoints`; `junction.baseDemand` is the categories only.";
 
 const ADJUSTED_DEMAND_RULE =
-  "`demands` and `baseDemand` are base demands, as the model stores them. Simulations and `network.toInp()` use them multiplied by the active demand adjustment (`network.activeDemandAdjustment`); read `adjustedDemands` on junctions and customer points for the demands a run uses, and `demands` when the user asks about the model's own values.";
+  "`demands` and `baseDemand` are base demands, as the model stores them. Simulations and `network.toInp()` use them as the active demand adjustment (`network.activeDemandAdjustment`) changes them, scaled and possibly on another pattern; read `adjustedDemands` on junctions and customer points for the demands a run uses, and `demands` when the user asks about the model's own values.";
 
 const EDITS_RULE: Markdown = `${LISTED_EDITS} ${SWITCH_ADJUSTMENT_EDIT} ${READ_ONLY_RULE}`;
 

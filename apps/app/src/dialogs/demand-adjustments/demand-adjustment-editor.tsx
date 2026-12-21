@@ -40,7 +40,6 @@ import {
   UpgradeCard,
   useFeatureLock,
 } from "src/components/form/paywall";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useTranslate } from "src/hooks/use-translate";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
 import { useUserTracking } from "src/infra/user-tracking";
@@ -198,12 +197,11 @@ type ColumnEditing = {
   defaultFactor: () => number;
   defaultScaled: (rowIndex: number) => number;
   validateScaled: (value: number, rowIndex: number) => boolean;
-  swap?: { options: SwapOption[]; noSwapLabel: string };
 };
 
-type ColumnSizes = Record<Exclude<keyof ColumnHeaders, "swapTo">, number> & {
-  swapTo?: number;
-};
+type SwapColumn = { options: SwapOption[]; noSwapLabel: string };
+
+type ColumnSizes = Record<keyof ColumnHeaders, number>;
 
 const COLUMN_SIZES: ColumnSizes = {
   pattern: 120,
@@ -215,6 +213,7 @@ const COLUMN_SIZES: ColumnSizes = {
 
 const EXAMPLE_COLUMN_SIZES: ColumnSizes = {
   pattern: 112,
+  swapTo: 112,
   averageDemand: 104,
   factor: 80,
   scaled: 112,
@@ -223,6 +222,7 @@ const EXAMPLE_COLUMN_SIZES: ColumnSizes = {
 const adjustmentColumns = (
   headers: ColumnHeaders,
   sizes: ColumnSizes,
+  swap: SwapColumn,
   editing?: ColumnEditing,
 ): GridColumn<AdjustmentRow>[] => [
   textColumn("label", {
@@ -230,20 +230,16 @@ const adjustmentColumns = (
     size: sizes.pattern,
     isReadOnly: true,
   }),
-  ...(editing?.swap
-    ? [
-        filterableSelectColumn<DemandPatternKey, AdjustmentRow>("swapTo", {
-          header: headers.swapTo,
-          size: sizes.swapTo,
-          options: editing.swap.options,
-          placeholder: editing.swap.noSwapLabel,
-          emptyOptionLabel: editing.swap.noSwapLabel,
-          emptyValue: null,
-          isReadOnly: editing.isReadOnly,
-          isOptionDisabled: (option, row) => option === row.key,
-        }),
-      ]
-    : []),
+  filterableSelectColumn<DemandPatternKey, AdjustmentRow>("swapTo", {
+    header: headers.swapTo,
+    size: sizes.swapTo,
+    options: swap.options,
+    placeholder: swap.noSwapLabel,
+    emptyOptionLabel: swap.noSwapLabel,
+    emptyValue: null,
+    isReadOnly: editing?.isReadOnly ?? true,
+    isOptionDisabled: (option, row) => option === row.key,
+  }),
   fixedWidth(
     wrappedHeader(
       floatColumn("averageDemand", {
@@ -279,6 +275,8 @@ const adjustmentColumns = (
   ),
 ];
 
+const EXAMPLE_KEYS = { residential: -2, industrial: -3 } as const;
+
 const PatternRulesPaywall = ({
   headers,
   showExample,
@@ -287,14 +285,10 @@ const PatternRulesPaywall = ({
   showExample: boolean;
 }) => {
   const translate = useTranslate();
-  const exampleColumns = useMemo(
-    () => adjustmentColumns(headers, EXAMPLE_COLUMN_SIZES),
-    [headers],
-  );
   const exampleRows: AdjustmentRow[] = useMemo(
     () => [
       {
-        key: -2,
+        key: EXAMPLE_KEYS.residential,
         label: translate("demandAdjustments.exampleResidential"),
         swapTo: null,
         base: 10,
@@ -303,9 +297,9 @@ const PatternRulesPaywall = ({
         scaled: 15,
       },
       {
-        key: -3,
+        key: EXAMPLE_KEYS.industrial,
         label: translate("demandAdjustments.exampleIndustrial"),
-        swapTo: null,
+        swapTo: EXAMPLE_KEYS.residential,
         base: 4,
         averageDemand: 4,
         factor: 2,
@@ -313,6 +307,14 @@ const PatternRulesPaywall = ({
       },
     ],
     [translate],
+  );
+  const exampleColumns = useMemo(
+    () =>
+      adjustmentColumns(headers, EXAMPLE_COLUMN_SIZES, {
+        options: exampleRows.map(({ key, label }) => ({ value: key, label })),
+        noSwapLabel: translate("demandAdjustments.noSwap"),
+      }),
+    [headers, exampleRows, translate],
   );
 
   return (
@@ -364,7 +366,6 @@ export const DemandAdjustmentEditor = ({
   onRowKeysChange,
 }: DemandAdjustmentEditorProps) => {
   const { isLocked: rulesLocked } = useFeatureLock("demandPatternRules");
-  const isPatternSwapOn = useFeatureFlag("FLAG_DEMAND_PATTERN_SWAP");
   const userTracking = useUserTracking();
   const [isPaywallShown, setPaywallShown] = useState(false);
   const rulesReadOnly = readOnly || rulesLocked;
@@ -471,21 +472,17 @@ export const DemandAdjustmentEditor = ({
   latestRef.current = { rows, adjustment, averages, fallbackFactor };
 
   const swap = useMemo(
-    () =>
-      isPatternSwapOn
-        ? {
-            options: swapOptions(patterns, labelOf),
-            noSwapLabel: translate("demandAdjustments.noSwap"),
-          }
-        : undefined,
-    [isPatternSwapOn, patterns, labelOf, translate],
+    () => ({
+      options: swapOptions(patterns, labelOf),
+      noSwapLabel: translate("demandAdjustments.noSwap"),
+    }),
+    [patterns, labelOf, translate],
   );
 
   const columns = useMemo(
     () =>
-      adjustmentColumns(headers, COLUMN_SIZES, {
+      adjustmentColumns(headers, COLUMN_SIZES, swap, {
         isReadOnly: rulesReadOnly,
-        swap,
         defaultFactor: () => latestRef.current.fallbackFactor,
         defaultScaled: (rowIndex) => {
           const { rows, adjustment, averages } = latestRef.current;
