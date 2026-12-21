@@ -100,7 +100,9 @@ const remoteSetpointPrvInvocation = ({
     ...(schedule.length > 0 ? [remoteSetpointPrvSchedule(schedule)] : []),
   ].join(", ")})`;
 
-const remoteSetpointPrvSchedule = (schedule: RemoteSetpointPrvSchedulePoint[]) =>
+const remoteSetpointPrvSchedule = (
+  schedule: RemoteSetpointPrvSchedulePoint[],
+) =>
   `{${schedule.map(({ time, setting }) => `{${time},${setting}}`).join(",")}}`;
 
 const luaStringList = (ids: string[]) =>

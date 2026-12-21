@@ -16,7 +16,10 @@ import {
   buildVariableSpeedPump,
 } from "./types";
 
-const aTimedControl = (id: string, linkId: number): PumpTimedSettingControl => ({
+const aTimedControl = (
+  id: string,
+  linkId: number,
+): PumpTimedSettingControl => ({
   id,
   type: "timed-setting",
   linkId,
