@@ -3,6 +3,7 @@ import {
   LabelManager,
   initializeModelFactories,
   Zone,
+  type ZoneDefinition,
   type Zones,
 } from "@epanet-js/hydraulic-model";
 import { buildTestIdPools } from "../__helpers__/id-pools";
@@ -29,11 +30,30 @@ const aSquare: Zone["geometry"] = {
   ],
 };
 
+const aDefinition: ZoneDefinition = {
+  kind: "trace",
+  seeds: [10, 20],
+  stopRules: [
+    {
+      assetTypes: ["valve"],
+      conditions: [{ field: "valveKind", op: "isNot", values: ["tcv"] }],
+    },
+    {
+      assetTypes: null,
+      conditions: [{ field: "asset", op: "is", assetIds: [30] }],
+    },
+  ],
+};
+
 const aZone = ({
   label = "Z1",
   geometry = aSquare,
-}: { label?: string; geometry?: Zone["geometry"] } = {}) =>
-  new Zone(1, geometry, [0, 0, 1, 1], { label });
+  definition = null,
+}: {
+  label?: string;
+  geometry?: Zone["geometry"];
+  definition?: ZoneDefinition | null;
+} = {}) => new Zone(1, geometry, [0, 0, 1, 1], { label }, definition);
 
 const validZones = (): Zones => new Map([[1, aZone()]]);
 
@@ -57,6 +77,36 @@ describe("zonesToRows", () => {
       JSON.stringify({ "custom-1": "NORTH", "custom-2": 5 }),
     );
     expect(buildZonesData(rows, makeFactories())).toEqual(zones);
+  });
+
+  it("round-trips a zone definition", () => {
+    const zones: Zones = new Map([[1, aZone({ definition: aDefinition })]]);
+
+    const rows = zonesToRows(zones);
+
+    expect(buildZonesData(rows, makeFactories())).toEqual(zones);
+  });
+
+  it("writes no definition for a zone without one", () => {
+    expect(zonesToRows(validZones())[0].definition).toBeNull();
+  });
+
+  it("throws when a definition does not match its schema", () => {
+    const zones: Zones = new Map([
+      [
+        1,
+        aZone({
+          definition: {
+            ...aDefinition,
+            stopRules: [{ assetTypes: null, conditions: [] }],
+          },
+        }),
+      ],
+    ]);
+
+    expect(() => zonesToRows(zones)).toThrow(
+      /Zone 1 \(Z1\): definition does not match its schema/,
+    );
   });
 
   it("writes no custom attributes for a zone without values", () => {
@@ -117,6 +167,20 @@ describe("buildZonesData", () => {
     expect(() => buildZonesData([aRow({ geometry })], makeFactories())).toThrow(
       /Zone 1 \(Z1\): geometry must be a MultiPolygon of finite-number positions/,
     );
+  });
+
+  it("throws when the definition is not valid JSON", () => {
+    expect(() =>
+      buildZonesData([aRow({ definition: "{" })], makeFactories()),
+    ).toThrow(/Zone 1 \(Z1\): definition is not valid JSON/);
+  });
+
+  it("throws when the definition does not match its schema", () => {
+    const definition = JSON.stringify({ kind: "trace", seeds: ["10"] });
+
+    expect(() =>
+      buildZonesData([aRow({ definition })], makeFactories()),
+    ).toThrow(/Zone 1 \(Z1\): definition does not match its schema/);
   });
 
   it("throws when the bbox is not an array of numbers", () => {

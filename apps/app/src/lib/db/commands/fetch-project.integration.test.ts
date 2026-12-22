@@ -349,6 +349,40 @@ describe("fetch-project id pools", () => {
     expect(factories.idPools.newId("zone")).toBe(DELETED.ZONE + 1);
   });
 
+  it("does not reuse the ids a zone definition still names", async () => {
+    const DELETED = { SEED: IDS.J1 + 10, BOUNDARY: IDS.J1 + 20 };
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aJunction(IDS.J1)
+        .aZone({
+          id: IDS.ZONE1,
+          label: "ZA",
+          geometry: aSquare(0),
+          bbox: [0, 0, 1, 1] as BBox,
+          definition: {
+            kind: "trace",
+            seeds: [IDS.J1, DELETED.SEED],
+            stopRules: [
+              {
+                assetTypes: null,
+                conditions: [
+                  { field: "asset", op: "is", assetIds: [DELETED.BOUNDARY] },
+                ],
+              },
+            ],
+          },
+        })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+
+    const { factories } = await fetchProject();
+
+    expect(factories.idPools.newId("asset")).toBe(DELETED.BOUNDARY + 1);
+  });
+
   it("does not reuse the id of a deleted global energy price pattern", async () => {
     const DELETED_PATTERN = IDS.PAT1 + 5;
     await importProject({

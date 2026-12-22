@@ -3,6 +3,7 @@ import {
   changeZoneProperty,
   changeZoneProperties,
 } from "./change-zone-property";
+import type { ZoneDefinition } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { applyOperation } from "../__helpers__/apply-operation";
 import {
@@ -168,5 +169,72 @@ describe("changeZoneProperties", () => {
         changes: [{ property: "label", value: "EAST" }],
       }),
     ).toThrow("Zone 999 not found");
+  });
+});
+
+describe("changeZoneProperty with a definition", () => {
+  const definition: ZoneDefinition = {
+    kind: "trace",
+    seeds: [10],
+    stopRules: [
+      { assetTypes: ["tank", "reservoir"], conditions: [] },
+      {
+        assetTypes: ["pipe", "valve"],
+        conditions: [{ field: "initialStatus", op: "is", values: ["closed"] }],
+      },
+    ],
+  };
+
+  it("sets the definition and keeps the rest of the zone", () => {
+    const { labelManager } = buildTestFactories();
+    const hydraulicModel = buildModel(labelManager);
+
+    const changeSet = changeZoneProperty(hydraulicModel, {
+      zoneIds: [IDS.Z1],
+      property: "definition",
+      value: definition,
+    });
+    applyOperation(hydraulicModel, changeSet, labelManager);
+
+    expect(hydraulicModel.zones.get(IDS.Z1)).toEqual(
+      buildZone({ id: IDS.Z1, label: "NORTH", ...aSquare(0), definition }),
+    );
+  });
+
+  it("restores the zone without a definition on undo", () => {
+    const { labelManager } = buildTestFactories();
+    const hydraulicModel = buildModel(labelManager);
+
+    const changeSet = changeZoneProperty(hydraulicModel, {
+      zoneIds: [IDS.Z1],
+      property: "definition",
+      value: definition,
+    });
+    const { undo } = applyOperation(hydraulicModel, changeSet, labelManager);
+    undo();
+
+    expect(hydraulicModel.zones.get(IDS.Z1)!.definition).toBeNull();
+  });
+
+  it("rejects a rule whose condition does not fit its asset types", () => {
+    const hydraulicModel = buildModel();
+
+    expect(() =>
+      changeZoneProperty(hydraulicModel, {
+        zoneIds: [IDS.Z1],
+        property: "definition",
+        value: {
+          kind: "trace",
+          seeds: [10],
+          stopRules: [
+            {
+              assetTypes: ["pipe"],
+              conditions: [{ field: "valveKind", op: "is", values: ["prv"] }],
+            },
+          ],
+        },
+      }),
+    ).toThrow("zone 1: definition is not valid");
+    expect(hydraulicModel.zones.get(IDS.Z1)!.definition).toBeNull();
   });
 });

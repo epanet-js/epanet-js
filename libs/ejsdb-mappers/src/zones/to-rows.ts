@@ -1,6 +1,7 @@
 import type { Zone, Zones } from "@epanet-js/hydraulic-model";
 import {
   zoneBboxSchema,
+  zoneDefinitionSchema,
   zoneGeometrySchema,
   zoneRowSchema,
   type ZoneRow,
@@ -20,12 +21,14 @@ export const toZoneRow = (zone: Zone): ZoneRow => {
       `Zone ${zone.id} (${zone.label}): bbox must be an array of finite numbers — ${bboxResult.error.message}`,
     );
   }
+  const definition = serializeDefinition(zone);
   const candidate = {
     id: zone.id,
     label: zone.label,
     geometry: JSON.stringify(geometryResult.data),
     bbox: JSON.stringify(bboxResult.data),
     custom_attributes: serializeZoneCustomAttributes(zone),
+    definition,
   };
   const rowResult = zoneRowSchema.safeParse(candidate);
   if (!rowResult.success) {
@@ -34,6 +37,17 @@ export const toZoneRow = (zone: Zone): ZoneRow => {
     );
   }
   return rowResult.data;
+};
+
+const serializeDefinition = (zone: Zone): string | null => {
+  if (zone.definition === null) return null;
+  const result = zoneDefinitionSchema.safeParse(zone.definition);
+  if (!result.success) {
+    throw new Error(
+      `Zone ${zone.id} (${zone.label}): definition does not match its schema — ${result.error.message}`,
+    );
+  }
+  return JSON.stringify(result.data);
 };
 
 export const zonesToRows = (zones: Zones): ZoneRow[] => {

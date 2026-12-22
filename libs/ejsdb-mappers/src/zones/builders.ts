@@ -2,6 +2,7 @@ import type { ModelFactories, Zone, Zones } from "@epanet-js/hydraulic-model";
 import {
   parseRows,
   zoneBboxSchema,
+  zoneDefinitionSchema,
   zoneGeometrySchema,
   zoneRowSchema,
   type ZoneRow,
@@ -20,6 +21,7 @@ export const buildZonesData = (
       label: row.label,
       geometry: parseGeometry(row),
       bbox: parseBbox(row),
+      definition: parseDefinition(row),
     });
     applyZoneCustomAttributes(zone, row.custom_attributes);
     zones.set(zone.id, zone);
@@ -27,9 +29,12 @@ export const buildZonesData = (
   return zones;
 };
 
-const parseJson = (row: ZoneRow, field: "geometry" | "bbox"): unknown => {
+const parseJson = (
+  row: ZoneRow,
+  field: "geometry" | "bbox" | "definition",
+): unknown => {
   try {
-    return JSON.parse(row[field]);
+    return JSON.parse(row[field] as string);
   } catch (error) {
     throw new Error(
       `Zone ${row.id} (${row.label}): ${field} is not valid JSON`,
@@ -56,4 +61,15 @@ const parseBbox = (row: ZoneRow): Zone["bbox"] => {
     );
   }
   return result.data as Zone["bbox"];
+};
+
+const parseDefinition = (row: ZoneRow): Zone["definition"] => {
+  if (row.definition === null) return null;
+  const result = zoneDefinitionSchema.safeParse(parseJson(row, "definition"));
+  if (!result.success) {
+    throw new Error(
+      `Zone ${row.id} (${row.label}): definition does not match its schema — ${result.error.message}`,
+    );
+  }
+  return result.data;
 };

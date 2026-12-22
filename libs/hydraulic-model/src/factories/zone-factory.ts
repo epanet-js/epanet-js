@@ -2,6 +2,7 @@ import type { BBox, MultiPolygon } from "geojson";
 import turfGetBbox from "@turf/bbox";
 import type { IdGenerator } from "@epanet-js/id-generator";
 import { Zone, type ZoneId } from "../zones";
+import type { ZoneDefinition } from "../zone-definition";
 import { LabelManager } from "../label-manager";
 
 export class ZoneFactory {
@@ -28,14 +29,16 @@ export class ZoneFactory {
     geometry,
     bbox,
     label,
+    definition = null,
   }: {
     id: ZoneId;
     geometry: MultiPolygon;
     bbox: BBox;
     label: string;
+    definition?: ZoneDefinition | null;
   }): Zone {
     this.labelManager.register(label, "zone", id);
-    return new Zone(id, geometry, bbox, { label });
+    return new Zone(id, geometry, bbox, { label }, definition);
   }
 
   private resolveLabel(id: number, label?: string): string {

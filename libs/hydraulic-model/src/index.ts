@@ -43,4 +43,5 @@ export * from "./active-only-queries";
 export * from "./custom-attributes";
 export * from "./hydraulic-model";
 export * from "./zones";
+export * from "./zone-definition";
 export * from "./zones-geo";

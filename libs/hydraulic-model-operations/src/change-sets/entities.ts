@@ -222,6 +222,7 @@ export const zoneToFields = (zone: Zone): Fields => {
   const fields: Fields = {
     geometry: zone.geometry,
     bbox: zone.bbox,
+    definition: zone.definition,
   };
   for (const key of zone.listProperties()) {
     fields[key] = zone.getProperty(key) as Cell;
@@ -230,11 +231,12 @@ export const zoneToFields = (zone: Zone): Fields => {
 };
 
 export const buildZoneFromFields = (id: ZoneId, fields: Fields): Zone => {
-  const { geometry, bbox, ...properties } = fields;
+  const { geometry, bbox, definition, ...properties } = fields;
   return new Zone(
     id,
     geometry as Zone["geometry"],
     bbox as Zone["bbox"],
     properties as unknown as { label: string },
+    (definition ?? null) as Zone["definition"],
   );
 };

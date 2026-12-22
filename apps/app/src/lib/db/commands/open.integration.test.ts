@@ -10,6 +10,7 @@ import {
   type Junction,
   type Reservoir,
   type Pipe,
+  type ZoneDefinition,
 } from "@epanet-js/hydraulic-model";
 import { ensureUniqueId } from "./ensure-unique-id";
 import { exportDb } from "./export-db";
@@ -672,5 +673,67 @@ describe("open integration", () => {
       }),
     );
     expect(rows).toEqual([["NORTH", null]]);
+  });
+
+  describe("zone definitions", () => {
+    const square = {
+      type: "MultiPolygon" as const,
+      coordinates: [
+        [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      ],
+    };
+
+    it("keeps a zone's definition through export and open", async () => {
+      const definition: ZoneDefinition = {
+        kind: "trace",
+        seeds: [1],
+        stopRules: [
+          { assetTypes: ["tank", "reservoir"], conditions: [] },
+          {
+            assetTypes: ["pipe"],
+            conditions: [
+              { field: "diameter", op: "between", min: 300, max: null },
+            ],
+          },
+        ],
+      };
+      await importProject({
+        newDb: true,
+        hydraulicModel: HydraulicModelBuilder.with()
+          .aJunction(1)
+          .aZone({
+            id: 1,
+            label: "NORTH",
+            geometry: square,
+            bbox: [0, 0, 1, 1],
+            definition,
+          })
+          .aZone({
+            id: 2,
+            label: "SOUTH",
+            geometry: square,
+            bbox: [0, 0, 1, 1],
+          })
+          .build(),
+        projectSettings: defaultProjectSettings,
+        simulationSettings: defaultSimulationSettings,
+      });
+      const blob = await exportDb();
+
+      await openProject(new File([blob], "zones.epnt"));
+
+      const project = await fetchProject();
+      expect(project.hydraulicModel.zones.get(1)?.definition).toEqual(
+        definition,
+      );
+      expect(project.hydraulicModel.zones.get(2)?.definition).toBeNull();
+    });
   });
 });

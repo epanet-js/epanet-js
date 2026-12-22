@@ -14,6 +14,7 @@ import {
   HydraulicModelBuilder,
   buildZone,
 } from "@epanet-js/hydraulic-model-testing";
+import type { ZoneDefinition } from "@epanet-js/hydraulic-model";
 import { setInitialState } from "src/__helpers__/state";
 import { addNode } from "@epanet-js/hydraulic-model-operations";
 import { changeZones } from "@epanet-js/hydraulic-model-operations";
@@ -217,11 +218,16 @@ const addJunction = (store: Store) => {
   });
 };
 
-const importZone = (store: Store, id: number) => {
+const importZone = (
+  store: Store,
+  id: number,
+  definition: ZoneDefinition | null = null,
+) => {
   const { result } = renderHook(() => useModelTransaction(), withStore(store));
   const zone = buildZone({
     id,
     label: "NORTH",
+    definition,
     geometry: {
       type: "MultiPolygon" as const,
       coordinates: [
@@ -776,6 +782,65 @@ describe("branch store", () => {
     await reopen(store);
 
     expect(store.get(modelFactoriesAtom).idPools.newId("zone")).toBe(8);
+  });
+
+  it("keeps the asset id pool above the ids a scenario's zone definition names", async () => {
+    const MISSING = { SEED: 90, BOUNDARY: 95 };
+    const { store: branchStore } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    switchToScenario(store);
+    importZone(store, 7, {
+      kind: "trace",
+      seeds: [MISSING.SEED],
+      stopRules: [
+        {
+          assetTypes: null,
+          conditions: [
+            { field: "asset", op: "is", assetIds: [MISSING.BOUNDARY] },
+          ],
+        },
+      ],
+    });
+    await writeQueue.whenIdle();
+
+    await reopen(store);
+
+    expect(store.get(modelFactoriesAtom).idPools.newId("asset")).toBe(
+      MISSING.BOUNDARY + 1,
+    );
+  });
+
+  it("refuses to open when a scenario holds a zone definition it cannot read", async () => {
+    const { store: branchStore, recorded } = aRecordingStore();
+    registerBranchStore(branchStore);
+    const store = await aSavedProject();
+    recorded.push({
+      branchId: "scenario-1",
+      changeSet: ChangeSet.of("changeZoneProperty", [
+        {
+          entity: "zone",
+          id: 7,
+          kind: "update",
+          before: { definition: null },
+          after: {
+            definition: {
+              kind: "trace",
+              seeds: [1],
+              stopRules: [{ assetTypes: null, conditions: [] }],
+            },
+          },
+        },
+      ]),
+      direction: "forward",
+    });
+
+    const result = await reopen(store);
+
+    expect(result).toMatchObject({ status: "scenarios-failed" });
+    expect(
+      result.status === "scenarios-failed" ? result.errorDetails : "",
+    ).toContain("Zone 7: definition is not valid");
   });
 
   it("refuses to open when the stored branches cannot be read", async () => {

@@ -6,7 +6,10 @@ import {
   type AssetId,
   type ModelFactories,
   type PatternId,
+  type Zones,
+  referencedAssetIds,
 } from "@epanet-js/hydraulic-model";
+import { zoneDefinitionSchema } from "@epanet-js/model-schema";
 import type { ChangeSet, EntityKind } from "@epanet-js/change-set";
 import type { IdPool } from "@epanet-js/id-generator";
 import type { SelectionSet } from "src/lib/collections";
@@ -48,6 +51,14 @@ export const observeIdentifiers = (
       factories.idPools.forPool(pool).observe(entry.id);
     }
 
+    if (entry.entity === "zone") {
+      observeZoneDefinition(
+        factories,
+        entry.id,
+        entry.get("after", "definition"),
+      );
+    }
+
     if (!labelType) continue;
     const label = entry.get("after", "label");
     if (typeof label !== "string") continue;
@@ -56,6 +67,24 @@ export const observeIdentifiers = (
       counters.set(labelType, index + 1);
     }
   }
+};
+
+const observeZoneDefinition = (
+  factories: ModelFactories,
+  zoneId: number | string,
+  value: unknown,
+): void => {
+  if (value === null || value === undefined) return;
+  const result = zoneDefinitionSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(
+      `Zone ${zoneId}: definition is not valid — ${result.error.issues
+        .map((issue) => issue.message)
+        .join("; ")}`,
+    );
+  }
+  const assetPool = factories.idPools.forPool("asset");
+  for (const id of referencedAssetIds(result.data)) assetPool.observe(id);
 };
 
 type SettingsReferences = {
@@ -72,6 +101,7 @@ export type References = {
   selectionSets?: readonly SelectionSet[];
   simulationSettings?: SettingsReferences;
   demandAdjustments?: readonly DemandAdjustment[];
+  zones?: Zones;
 };
 
 export const observeReferencedIds = (
@@ -80,6 +110,7 @@ export const observeReferencedIds = (
     selectionSets = [],
     simulationSettings = NO_SETTINGS_REFERENCES,
     demandAdjustments = [],
+    zones,
   }: References,
 ): void => {
   const { idPools } = factories;
@@ -99,6 +130,10 @@ export const observeReferencedIds = (
   }
   if (qualityTraceNodeId !== null) {
     idPools.forPool("asset").observe(qualityTraceNodeId);
+  }
+  for (const zone of zones?.values() ?? []) {
+    if (zone.definition)
+      observeAll("asset", referencedAssetIds(zone.definition));
   }
   const patternPool = idPools.forPool("pattern");
   for (const adjustment of demandAdjustments) {

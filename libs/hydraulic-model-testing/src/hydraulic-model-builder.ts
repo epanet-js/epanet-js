@@ -22,6 +22,7 @@ import {
   RuleBasedControl,
   AssetFactory,
   Zone,
+  type ZoneDefinition,
   type Zones,
   Controls,
   LevelSettingControl,
@@ -130,6 +131,7 @@ export type ZoneBuildData = {
   geometry: MultiPolygon;
   bbox: BBox;
   customAttributes?: Record<string, string | number | null>;
+  definition?: ZoneDefinition | null;
 };
 
 export const buildZone = ({
@@ -138,8 +140,9 @@ export const buildZone = ({
   geometry,
   bbox,
   customAttributes = {},
+  definition = null,
 }: ZoneBuildData) => {
-  const zone = new Zone(id, geometry, bbox, { label });
+  const zone = new Zone(id, geometry, bbox, { label }, definition);
   for (const [attributeId, value] of Object.entries(customAttributes)) {
     if (value !== null) zone.setProperty(attributeId, value);
   }

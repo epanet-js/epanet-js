@@ -224,6 +224,7 @@ export const fetchProject = async (
           selectionSets,
           simulationSettings,
           demandAdjustments: storedAdjustments,
+          zones,
         });
         const junctionDemands = buildJunctionDemandsData(junctionDemandsRaw);
 
