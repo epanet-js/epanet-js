@@ -5,4 +5,6 @@ export * from "./pipe-library";
 export * from "./raw-controls";
 export * from "./custom-attributes";
 export * from "./zones";
+export * from "./trace-stop-rules";
+export * from "./zone-definition";
 export * from "./fields";

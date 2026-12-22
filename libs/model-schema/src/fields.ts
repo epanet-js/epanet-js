@@ -21,6 +21,7 @@ import {
 import { pipeLibrarySchema } from "./pipe-library";
 import { rawControlsSchema } from "./raw-controls";
 import { zoneBboxSchema, zoneGeometrySchema } from "./zones";
+import { zoneDefinitionSchema } from "./zone-definition";
 import {
   curvePointsCell,
   flagCell,
@@ -159,6 +160,7 @@ const zone: FieldSchemas = {
   label: textCell,
   geometry: zoneGeometrySchema,
   bbox: zoneBboxSchema,
+  definition: zoneDefinitionSchema.nullable(),
 };
 
 // Entities with no fields of their own: the whole value rides in one cell.

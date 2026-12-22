@@ -11,6 +11,7 @@ import { pointsSchema, type CurveRow } from "../schema/curves";
 import { multipliersSchema, type PatternRow } from "../schema/patterns";
 import {
   zoneBboxSchema,
+  zoneDefinitionSchema,
   zoneGeometrySchema,
   type ZoneRow,
 } from "../schema/zones";
@@ -112,6 +113,17 @@ const toDbZoneBbox = (value: unknown): string => {
   if (!result.success) {
     throw new Error(
       `Zone bbox must be an array of finite numbers — ${result.error.message}`,
+    );
+  }
+  return JSON.stringify(result.data);
+};
+
+const toDbZoneDefinition = (value: unknown): string | null => {
+  if (value === null || value === undefined) return null;
+  const result = zoneDefinitionSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(
+      `Zone definition does not match its schema — ${result.error.message}`,
     );
   }
   return JSON.stringify(result.data);
@@ -272,4 +284,5 @@ export const zoneMap: ColumnMap<ZoneRow> = {
   label: column<ZoneRow>("label"),
   geometry: column<ZoneRow>("geometry", toDbZoneGeometry),
   bbox: column<ZoneRow>("bbox", toDbZoneBbox),
+  definition: column<ZoneRow>("definition", toDbZoneDefinition),
 };

@@ -358,10 +358,17 @@ const insertCurve = (row: CurveRow) => {
 
 const insertZone = (row: ZoneRow) => {
   getStmt(
-    `INSERT INTO zones (id, label, geometry, bbox, custom_attributes) VALUES (?, ?, ?, ?, ?) ` +
-      `ON CONFLICT(id) DO UPDATE SET label = excluded.label, geometry = excluded.geometry, bbox = excluded.bbox, custom_attributes = excluded.custom_attributes`,
+    `INSERT INTO zones (id, label, geometry, bbox, custom_attributes, definition) VALUES (?, ?, ?, ?, ?, ?) ` +
+      `ON CONFLICT(id) DO UPDATE SET label = excluded.label, geometry = excluded.geometry, bbox = excluded.bbox, custom_attributes = excluded.custom_attributes, definition = excluded.definition`,
   )
-    .bind([row.id, row.label, row.geometry, row.bbox, row.custom_attributes])
+    .bind([
+      row.id,
+      row.label,
+      row.geometry,
+      row.bbox,
+      row.custom_attributes,
+      row.definition,
+    ])
     .stepReset();
 };
 
@@ -442,7 +449,7 @@ const BULK_CHUNK_SIZES = {
   customer_points: 3200, //  9 cols × 3200 = 28800 params
   customer_point_demands: 7500, //  4 cols × 7500 = 30000 params
   junction_demands: 7500, //  4 cols × 7500 = 30000 params
-  zones: 6000, // 5 cols × 6000 = 30000 params
+  zones: 500, // 6 cols, rows carry geometry and definition JSON
   selection_set_groups: 10000, // 3 cols × 10000 = 30000 params
   selection_sets: 500, // 6 cols, rows carry id-list blobs
   scripts: 500, // 5 cols, rows carry script sources
@@ -980,7 +987,7 @@ const bulkInsertJunctionDemands = (rows: readonly JunctionDemandRow[]) => {
 const bulkInsertZones = (rows: readonly ZoneRow[]) => {
   bulkInsert(
     "zones",
-    ["id", "label", "geometry", "bbox", "custom_attributes"],
+    ["id", "label", "geometry", "bbox", "custom_attributes", "definition"],
     rows,
     (row, params) => {
       params.push(
@@ -989,6 +996,7 @@ const bulkInsertZones = (rows: readonly ZoneRow[]) => {
         row.geometry,
         row.bbox,
         row.custom_attributes,
+        row.definition,
       );
     },
     BULK_CHUNK_SIZES.zones,
