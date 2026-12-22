@@ -25,7 +25,7 @@ Any of these breaks file compatibility unless a migration ships with it:
 - Changing constraints, indexes, or `PRAGMA user_version` semantics
 - Editing bulk-insert column lists in `src/worker-api.ts` (they must match the table schema exactly)
 - Editing row-shape Zod schemas in `src/schema/*.ts` (they must match the columns)
-- Changing the shape of any JSON blob persisted as a string column. Today these are:
+- Removing a field from, or adding a required field to, any JSON blob persisted as a string column, or narrowing what an existing field accepts (dropping an enum value, tightening a range, changing its type or shape). A rename counts as a removal and an addition. Today these are:
   - `raw_controls.data` (raw controls JSON)
   - `controls.data` (controls JSON)
   - `simulation_settings.data` — and `scenarios.simulation_settings`, which holds
@@ -35,12 +35,15 @@ Any of these breaks file compatibility unless a migration ships with it:
   - `project.settings`
   - `project.pipe_library`
   - `project.bookmarks`
+  - `project.custom_attributes_definition` (attributes grouped by asset type, validated by `customAttributesDefinitionSchema`)
   - `map_themes.spec`
   - `pumps.curve_points`
   - `patterns.multipliers`
   - `curves.points`
   - `pipes.coords`, `pumps.coords`, `valves.coords`
   - `zones.geometry`, `zones.bbox`
+  - `custom_attributes` on `junctions`, `reservoirs`, `tanks`, `pipes`, `pumps`, `valves`, `customer_points` and `zones` (values keyed by custom attribute id, validated by `customAttributesDataSchema`)
+  - `zones.definition` (a tagged union on `kind`, validated by `zoneDefinitionSchema`; its stop rules by `stopRuleSchema`)
 - Changing the byte layout of a binary blob column. Today: `selection_sets.assets` and `selection_sets.customer_points` — little-endian int32, 4 bytes per id, no header, length implied by the blob size. `NULL` means "none of that kind", and a zero-length blob reads the same. `src/id-list.ts` is the only definition of that layout; a new selectable kind is added as another nullable BLOB column, never by changing the encoding.
 
 If your change is in the list, it is a file-format change. Migration required.
@@ -50,6 +53,7 @@ If your change is in the list, it is a file-format change. Migration required.
 These are safe — they don't touch the format:
 
 - Refactors that preserve the column set and row shape
+- Adding an optional field to a JSON blob: blobs saved without it still parse
 - Reorganizing files in the consuming `src/lib/db/mappers/` while keeping their outputs identical
 - New commands in `src/lib/db/commands/` that read/write existing tables in their established shape
 - Adding or restructuring tests

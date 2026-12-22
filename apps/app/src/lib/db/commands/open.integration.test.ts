@@ -245,6 +245,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE pipes DROP COLUMN leak_expansion");
       db.exec("DROP TABLE demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 21");
     });
     const blob = await exportDb();
@@ -285,6 +286,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 24");
     });
     const blob = await exportDb();
@@ -337,6 +339,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 25");
     });
     const blob = await exportDb();
@@ -377,6 +380,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 26");
     });
     const blob = await exportDb();
@@ -410,6 +414,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 29");
     });
     const blob = await exportDb();
@@ -446,6 +451,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 30");
     });
     const blob = await exportDb();
@@ -477,6 +483,7 @@ describe("open integration", () => {
       );
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 31");
     });
     const blob = await exportDb();
@@ -510,6 +517,7 @@ describe("open integration", () => {
       db.exec(
         "INSERT INTO scenarios (scenario_id, name, number, delta) VALUES ('scenario-1', 'Scenario #1', 1, X'')",
       );
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 32");
     });
     const blob = await exportDb();
@@ -588,6 +596,7 @@ describe("open integration", () => {
       db.exec("ALTER TABLE scenarios DROP COLUMN demand_adjustments");
       db.exec("ALTER TABLE project DROP COLUMN active_demand_adjustment_id");
       db.exec("ALTER TABLE scenarios DROP COLUMN active_demand_adjustment_id");
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec("PRAGMA user_version = 28");
     });
     const blob = await exportDb();
@@ -619,5 +628,49 @@ describe("open integration", () => {
     expect(USelection.getAssetIds(project.selectionSets[0].selection)).toEqual([
       1,
     ]);
+  });
+  it("migrates a file saved before zones stored a definition, keeping its zones", async () => {
+    await importProject({
+      newDb: true,
+      hydraulicModel: HydraulicModelBuilder.with()
+        .aZone({
+          id: 1,
+          label: "NORTH",
+          geometry: {
+            type: "MultiPolygon",
+            coordinates: [
+              [
+                [
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 0],
+                ],
+              ],
+            ],
+          },
+          bbox: [0, 0, 1, 1],
+        })
+        .build(),
+      projectSettings: defaultProjectSettings,
+      simulationSettings: defaultSimulationSettings,
+    });
+    await withTransaction("downgrade", (db) => {
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
+      db.exec("PRAGMA user_version = 34");
+    });
+    const blob = await exportDb();
+
+    const result = await openProject(new File([blob], "before.epnt"));
+
+    expect(result).toMatchObject({ status: "migrated", fileVersion: 34 });
+    const project = await fetchProject();
+    expect(project.hydraulicModel.zones.get(1)?.label).toBe("NORTH");
+    const rows = await withTransaction("read", (db) =>
+      db.exec("SELECT label, definition FROM zones", {
+        returnValue: "resultRows",
+      }),
+    );
+    expect(rows).toEqual([["NORTH", null]]);
   });
 });

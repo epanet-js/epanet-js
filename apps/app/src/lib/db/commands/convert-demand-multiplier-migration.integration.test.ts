@@ -87,6 +87,7 @@ const openFileSavedBefore = async ({
         },
       );
     }
+    db.exec("ALTER TABLE zones DROP COLUMN definition");
     db.exec(`PRAGMA user_version = ${VERSION_BEFORE}`);
   });
   const blob = await exportDb();
@@ -281,6 +282,7 @@ describe("migration 0034: converting the global demand multiplier", () => {
       db.exec(
         "UPDATE scenarios SET simulation_settings = json_set(simulation_settings, '$.globalDemandMultiplier', 1.5)",
       );
+      db.exec("ALTER TABLE zones DROP COLUMN definition");
       db.exec(`PRAGMA user_version = ${VERSION_BEFORE}`);
     });
     const blob = await exportDb();

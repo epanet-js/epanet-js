@@ -1,0 +1,1 @@
+ALTER TABLE zones ADD COLUMN definition TEXT DEFAULT NULL;
