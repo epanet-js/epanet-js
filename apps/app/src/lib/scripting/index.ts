@@ -6,6 +6,7 @@ export type {
   ScriptBBox,
   ScriptBookmark,
   ScriptConsoleLevel,
+  ScriptDemandAdjustmentChanges,
   ScriptEvent,
   ScriptLastResults,
   ScriptProject,

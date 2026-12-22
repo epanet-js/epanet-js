@@ -2,6 +2,7 @@ import type {
   AssetId,
   CurveType,
   CustomerPointId,
+  DemandAdjustment,
   DemandAdjustments,
   HeadlossFormula,
   ModelFactories,
@@ -27,6 +28,11 @@ export type ScriptAttachment = { name: string; content: string };
 export type ScriptSelectionSet = { label: string; targets: ScriptTargets };
 
 export type ScriptOutputSelectionSet = ScriptSelectionSet & { commit: boolean };
+
+export type ScriptDemandAdjustmentChanges = {
+  edited: DemandAdjustment[] | null;
+  switchedTo: string | null;
+};
 
 export type ScriptBBox = [
   minLng: number,
@@ -138,7 +144,7 @@ export type ScriptRunOutcome =
       status: "success";
       edits: Uint8Array | null;
       currentRunId: string | null;
-      demandAdjustmentSwitch: string | null;
+      demandAdjustments: ScriptDemandAdjustmentChanges;
       selection: ScriptTargets | null;
       zoomTo:
         | ((

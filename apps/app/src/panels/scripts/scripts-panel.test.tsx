@@ -32,6 +32,7 @@ import {
 } from "src/hooks/use-permissions";
 import {
   registerScripting,
+  type ScriptDemandAdjustmentChanges,
   type ScriptParameter,
   type ScriptParametersReading,
   type ScriptRunOutcome,
@@ -874,7 +875,7 @@ describe("ScriptsPanel", () => {
         finished: Promise.resolve<ScriptRunOutcome>({
           status: "success",
           currentRunId: null,
-          demandAdjustmentSwitch: null,
+          demandAdjustments: { edited: null, switchedTo: null },
           edits: changeProperty(model, {
             assetIds: [IDS.P1],
             property: "diameter",
@@ -1066,7 +1067,7 @@ describe("ScriptsPanel", () => {
           finished: Promise.resolve<ScriptRunOutcome>({
             status: "success",
             currentRunId: null,
-            demandAdjustmentSwitch: null,
+            demandAdjustments: { edited: null, switchedTo: null },
             edits: removeZones(model, { zoneIds: [ZONES.DELETED] }).bytes,
             selection: null,
             zoomTo: null,
@@ -1115,7 +1116,7 @@ describe("ScriptsPanel", () => {
         finished: Promise.resolve<ScriptRunOutcome>({
           status: "success",
           currentRunId: null,
-          demandAdjustmentSwitch: null,
+          demandAdjustments: { edited: null, switchedTo: null },
           edits: changePatterns(
             model,
             new Map([[9, { id: 9, label: "NIGHT", multipliers: [1] }]]),
@@ -1156,22 +1157,34 @@ describe("ScriptsPanel", () => {
       defaultFactor: 1.5,
     };
 
-    const aRunThatSwitchesTo = (demandAdjustmentSwitch: string) =>
-      vi.fn(() => ({
-        finished: Promise.resolve<ScriptRunOutcome>({
-          status: "success",
-          currentRunId: null,
-          demandAdjustmentSwitch,
-          edits: null,
-          selection: null,
-          zoomTo: null,
-          attachments: [],
-          selectionSets: [],
-          bookmarks: [],
-          usage: [],
-        }),
-        cancel: vi.fn(),
-      }));
+    const aRunThatHandsBack = (
+      {
+        edited = null,
+        switchedTo = null,
+      }: Partial<ScriptDemandAdjustmentChanges>,
+      whileRunning: () => void = () => {},
+    ) =>
+      vi.fn(() => {
+        whileRunning();
+        return {
+          finished: Promise.resolve<ScriptRunOutcome>({
+            status: "success",
+            currentRunId: null,
+            demandAdjustments: { edited, switchedTo },
+            edits: null,
+            selection: null,
+            zoomTo: null,
+            attachments: [],
+            selectionSets: [],
+            bookmarks: [],
+            usage: [],
+          }),
+          cancel: vi.fn(),
+        };
+      });
+
+    const aRunThatSwitchesTo = (switchedTo: string) =>
+      aRunThatHandsBack({ switchedTo });
 
     const aStoreWithMaxDay = () => {
       const store = aStoreWithAPipe();
@@ -1219,6 +1232,108 @@ describe("ScriptsPanel", () => {
       expect(store.get(demandAdjustmentsDerivedAtom).activeId).toEqual(
         BASE_DEMAND_ADJUSTMENT_ID,
       );
+    });
+
+    const PEAK: DemandAdjustment = {
+      id: "peak",
+      version: "peak-v1",
+      label: "Peak",
+      defaultFactor: 2,
+    };
+
+    const runAndSettle = async (
+      store: ReturnType<typeof aStoreWithMaxDay>,
+      startScriptRun: ReturnType<typeof aRunThatHandsBack>,
+    ) => {
+      const user = userEvent.setup();
+      registerScripting({
+        readScriptParameters,
+        startScriptRun,
+        exampleScripts: [],
+      });
+      renderPanel(store);
+      await user.click(screen.getByRole("button", { name: "Run Resize" }));
+      await vi.waitFor(() => expect(startScriptRun).toHaveBeenCalled());
+    };
+
+    it("saves the demand adjustments a script edited, versions included", async () => {
+      const store = aStoreWithMaxDay();
+      const edited = [{ ...MAX_DAY, defaultFactor: 2, version: "max-day-v2" }];
+
+      await runAndSettle(store, aRunThatHandsBack({ edited }));
+
+      await vi.waitFor(() =>
+        expect(store.get(demandAdjustmentsDerivedAtom)).toEqual({
+          adjustments: edited,
+          activeId: BASE_DEMAND_ADJUSTMENT_ID,
+        }),
+      );
+    });
+
+    it("switches to a demand adjustment the script added", async () => {
+      const store = aStoreWithMaxDay();
+
+      await runAndSettle(
+        store,
+        aRunThatHandsBack({
+          edited: [MAX_DAY, PEAK],
+          switchedTo: PEAK.id,
+        }),
+      );
+
+      await vi.waitFor(() =>
+        expect(store.get(demandAdjustmentsDerivedAtom)).toEqual({
+          adjustments: [MAX_DAY, PEAK],
+          activeId: PEAK.id,
+        }),
+      );
+    });
+
+    it("deletes the active demand adjustment and runs on the base demands", async () => {
+      const store = aStoreWithMaxDay();
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [MAX_DAY],
+        activeId: MAX_DAY.id,
+      });
+
+      await runAndSettle(
+        store,
+        aRunThatHandsBack({
+          edited: [],
+          switchedTo: BASE_DEMAND_ADJUSTMENT_ID,
+        }),
+      );
+
+      await vi.waitFor(() =>
+        expect(store.get(demandAdjustmentsDerivedAtom)).toEqual({
+          adjustments: [],
+          activeId: BASE_DEMAND_ADJUSTMENT_ID,
+        }),
+      );
+    });
+
+    it("keeps demand adjustments changed in the app while the script ran", async () => {
+      const store = aStoreWithMaxDay();
+      const changedInApp = {
+        adjustments: [{ ...MAX_DAY, label: "Max day 2030" }],
+        activeId: BASE_DEMAND_ADJUSTMENT_ID,
+      };
+
+      await runAndSettle(
+        store,
+        aRunThatHandsBack(
+          {
+            edited: [MAX_DAY, PEAK],
+            switchedTo: PEAK.id,
+          },
+          () => store.set(demandAdjustmentsDerivedAtom, changedInApp),
+        ),
+      );
+
+      await vi.waitFor(() =>
+        expect(store.get(dialogAtom)).toEqual({ type: "changeNotApplied" }),
+      );
+      expect(store.get(demandAdjustmentsDerivedAtom)).toEqual(changedInApp);
     });
   });
 

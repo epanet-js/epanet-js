@@ -4,6 +4,7 @@ import { ChangeSet } from "@epanet-js/change-set";
 import { Just } from "purify-ts/Maybe";
 import {
   getScripting,
+  type ScriptDemandAdjustmentChanges,
   type ScriptEvent,
   type ScriptLastResults,
   type ScriptParameterValue,
@@ -32,10 +33,10 @@ import { useDemandAdjustmentsTransaction } from "src/hooks/persistence/use-deman
 import { newBookmark, setPath } from "src/lib/collections";
 import { USelection, type Sel } from "src/selection";
 import {
-  type DemandAdjustmentId,
   type DemandAdjustments,
   type Zones,
   activeDemandAdjustment,
+  areDemandAdjustmentListsEqual,
   isDemandAdjustmentAvailable,
 } from "@epanet-js/hydraulic-model";
 import {
@@ -162,18 +163,29 @@ export const useRunScript = () => {
     [store, setDialog, setSelection, transact],
   );
 
-  const switchDemandAdjustment = useCallback(
-    (activeId: DemandAdjustmentId, branchId: string) => {
-      const demandAdjustments = store.get(demandAdjustmentsDerivedAtom);
+  const applyDemandAdjustments = useCallback(
+    (
+      changes: ScriptDemandAdjustmentChanges,
+      initial: DemandAdjustments,
+      branchId: string,
+    ) => {
+      const current = store.get(demandAdjustmentsDerivedAtom);
+      const next = demandAdjustmentsAfter(current, changes);
       if (
         store.get(isPlayingAtom) ||
         store.get(worktreeAtom).activeBranchId !== branchId ||
-        !isDemandAdjustmentAvailable(demandAdjustments, activeId)
+        (changes.edited !== null &&
+          (editionBlockRef.current !== null ||
+            !areDemandAdjustmentListsEqual(
+              current.adjustments,
+              initial.adjustments,
+            ))) ||
+        !isDemandAdjustmentAvailable(next, next.activeId)
       ) {
         setDialog({ type: "changeNotApplied" });
         return;
       }
-      saveDemandAdjustments({ ...demandAdjustments, activeId });
+      saveDemandAdjustments(next);
     },
     [store, setDialog, saveDemandAdjustments],
   );
@@ -182,6 +194,7 @@ export const useRunScript = () => {
     (
       outcome: ScriptRunOutcome,
       modelVersion: string,
+      initialDemandAdjustments: DemandAdjustments,
       branchId: string,
     ): boolean => {
       if (outcome.status !== "success") return false;
@@ -189,10 +202,15 @@ export const useRunScript = () => {
         outcome.edits && applyEdits(outcome.edits, modelVersion);
       if (editsApplied === "refused") return false;
       if (
-        outcome.demandAdjustmentSwitch !== null &&
+        (outcome.demandAdjustments.switchedTo !== null ||
+          outcome.demandAdjustments.edited !== null) &&
         editsApplied !== "rejected"
       ) {
-        switchDemandAdjustment(outcome.demandAdjustmentSwitch, branchId);
+        applyDemandAdjustments(
+          outcome.demandAdjustments,
+          initialDemandAdjustments,
+          branchId,
+        );
       }
       const { assets, customerPoints } = store.get(stagingModelDerivedAtom);
       const existing = ({ assetIds, customerPointIds }: ScriptTargets) =>
@@ -232,7 +250,7 @@ export const useRunScript = () => {
     [
       store,
       applyEdits,
-      switchDemandAdjustment,
+      applyDemandAdjustments,
       setSelection,
       zoomTo,
       canManageCollections,
@@ -427,7 +445,12 @@ export const useRunScript = () => {
           outcome,
           finishedAt,
         }));
-        const areEditsInModel = applyOutcome(outcome, model.version, branchId);
+        const areEditsInModel = applyOutcome(
+          outcome,
+          model.version,
+          demandAdjustments,
+          branchId,
+        );
         const currentRun =
           outcome.status === "success" && outcome.currentRunId
             ? scriptRuns.get(outcome.currentRunId)
@@ -439,13 +462,11 @@ export const useRunScript = () => {
             modelVersion: model.version,
             simulationSettings,
             demandAdjustmentVersion: activeDemandAdjustmentVersionOf(
-              demandAdjustments &&
-                outcome.status === "success" &&
-                outcome.demandAdjustmentSwitch !== null
-                ? {
-                    ...demandAdjustments,
-                    activeId: outcome.demandAdjustmentSwitch,
-                  }
+              outcome.status === "success"
+                ? demandAdjustmentsAfter(
+                    demandAdjustments,
+                    outcome.demandAdjustments,
+                  )
                 : demandAdjustments,
             ),
           }).then((isKept) =>
@@ -573,6 +594,14 @@ const withoutDeletedZones = (selection: Sel, zones: Zones): Sel =>
   USelection.getZoneIds(selection)
     .filter((id) => !zones.has(id))
     .reduce((kept, id) => USelection.removeId(kept, "zone", id), selection);
+
+const demandAdjustmentsAfter = (
+  demandAdjustments: DemandAdjustments,
+  { edited, switchedTo }: ScriptDemandAdjustmentChanges,
+): DemandAdjustments => ({
+  adjustments: edited ?? demandAdjustments.adjustments,
+  activeId: switchedTo ?? demandAdjustments.activeId,
+});
 
 const activeDemandAdjustmentVersionOf = (
   demandAdjustments: DemandAdjustments,
