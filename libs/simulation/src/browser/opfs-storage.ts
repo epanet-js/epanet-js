@@ -2,7 +2,7 @@ import { IKeyBufferStore, ISyncKeyBufferReader } from "../results-store";
 
 const ROOT_DIR = "epanet-simulation";
 const TEMP_ROOT_DIR = "epanet-temp";
-const HEARTBEAT_KEY_PREFIX = "last-simulation-access:";
+const LEGACY_HEARTBEAT_KEY_PREFIX = "last-simulation-access:";
 
 type SyncReadHandle = {
   read(buffer: Uint8Array, options: { at: number }): number;
@@ -101,9 +101,7 @@ export class OPFSStorage implements IKeyBufferStore, ISyncKeyBufferReader {
     const fileHandle = await dir.getFileHandle(filename);
     const file = await fileHandle.getFile();
     const slice = file.slice(offset, offset + length);
-    const result = await slice.arrayBuffer();
-    this.touchLastAccess();
-    return result;
+    return await slice.arrayBuffer();
   }
 
   async readBlockSeries(
@@ -172,7 +170,6 @@ export class OPFSStorage implements IKeyBufferStore, ISyncKeyBufferReader {
       }
     }
 
-    this.touchLastAccess();
     return result;
   }
 
@@ -211,14 +208,6 @@ export class OPFSStorage implements IKeyBufferStore, ISyncKeyBufferReader {
       throw new Error(`No sync read is open for "${filename}"`);
     }
     return handle;
-  }
-
-  private touchLastAccess(): void {
-    if (typeof localStorage === "undefined") return;
-    localStorage.setItem(
-      `${HEARTBEAT_KEY_PREFIX}${this.appId}`,
-      JSON.stringify({ timestamp: Date.now() }),
-    );
   }
 
   private async getAppDir(): Promise<FileSystemDirectoryHandle> {
@@ -276,17 +265,13 @@ export async function createTempFile(
 }
 
 export async function cleanupStaleOPFS(
-  thresholdMs: number,
   currentAppId: string,
+  isAppInUse: (appId: string) => Promise<boolean>,
 ): Promise<void> {
   if (!(await isOPFSAvailable())) return;
-  const staleAppIds = findStaleAppIds(thresholdMs);
-
-  for (const appId of staleAppIds) {
-    await clearApp(appId);
-  }
-
-  await clearOtherTempDirs(currentAppId);
+  removeLegacyHeartbeats();
+  await removeUnusedAppDirs(ROOT_DIR, currentAppId, isAppInUse);
+  await removeUnusedAppDirs(TEMP_ROOT_DIR, currentAppId, isAppInUse);
 }
 
 async function getRootDir(): Promise<FileSystemDirectoryHandle> {
@@ -299,24 +284,28 @@ async function getTempRootDir(): Promise<FileSystemDirectoryHandle> {
   return await root.getDirectoryHandle(TEMP_ROOT_DIR, { create: true });
 }
 
-async function clearOtherTempDirs(currentAppId: string): Promise<void> {
-  let tempRoot: FileSystemDirectoryHandle;
+async function removeUnusedAppDirs(
+  rootName: string,
+  currentAppId: string,
+  isAppInUse: (appId: string) => Promise<boolean>,
+): Promise<void> {
+  let rootDir: FileSystemDirectoryHandle;
   try {
     const root = await navigator.storage.getDirectory();
-    tempRoot = await root.getDirectoryHandle(TEMP_ROOT_DIR);
+    rootDir = await root.getDirectoryHandle(rootName);
   } catch {
-    // Temp directory does not exist yet
     return;
   }
 
   const appIds: string[] = [];
-  for await (const appId of tempRoot.keys()) {
+  for await (const appId of rootDir.keys()) {
     if (appId !== currentAppId) appIds.push(appId);
   }
 
   for (const appId of appIds) {
     try {
-      await tempRoot.removeEntry(appId, { recursive: true });
+      if (await isAppInUse(appId)) continue;
+      await rootDir.removeEntry(appId, { recursive: true });
     } catch {
       // Directory may already be gone
     }
@@ -330,28 +319,14 @@ async function clearApp(appId: string): Promise<void> {
   } catch {
     // Directory may not exist
   }
-
-  localStorage.removeItem(`${HEARTBEAT_KEY_PREFIX}${appId}`);
 }
 
-function findStaleAppIds(thresholdMs: number): string[] {
-  const now = Date.now();
-  const staleAppIds: string[] = [];
-
+function removeLegacyHeartbeats(): void {
+  if (typeof localStorage === "undefined") return;
+  const keys: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key?.startsWith(HEARTBEAT_KEY_PREFIX)) continue;
-
-    try {
-      const data = localStorage.getItem(key);
-      const { timestamp } = JSON.parse(data || "{}") as { timestamp: number };
-      if (now - timestamp > thresholdMs) {
-        staleAppIds.push(key.slice(HEARTBEAT_KEY_PREFIX.length));
-      }
-    } catch {
-      staleAppIds.push(key.slice(HEARTBEAT_KEY_PREFIX.length));
-    }
+    if (key?.startsWith(LEGACY_HEARTBEAT_KEY_PREFIX)) keys.push(key);
   }
-
-  return staleAppIds;
+  for (const key of keys) localStorage.removeItem(key);
 }

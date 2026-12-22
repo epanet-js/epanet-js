@@ -36,9 +36,9 @@ export const rebuildDbFromMemory = async (
     ? await getWorker().configure({ mode: "memory", sahpoolId: appId })
     : await getWorker().reinstallSahpool(appId);
   const storageMode: DbStorageMode = mode === "sahpool" ? "opfs" : "memory";
+  await holdSessionLock(appId);
 
   if (storageMode === "opfs") {
-    await holdSessionLock(appId);
     addToErrorLog({
       category: "db",
       level: "info",

@@ -33,9 +33,13 @@ const isSessionAlive = vi.fn<(appId: string) => Promise<boolean>>(() =>
 const holdSessionLock = vi.fn<(appId: string) => Promise<void>>(() =>
   Promise.resolve(),
 );
+const tryHoldSessionLock = vi.fn<(appId: string) => Promise<boolean>>(() =>
+  Promise.resolve(true),
+);
 vi.mock("src/infra/session-lock", () => ({
   isSessionAlive: (appId: string) => isSessionAlive(appId),
   holdSessionLock: (appId: string) => holdSessionLock(appId),
+  tryHoldSessionLock: (appId: string) => tryHoldSessionLock(appId),
 }));
 
 const isOPFSAvailable = vi.fn<() => Promise<boolean>>();
@@ -181,8 +185,23 @@ describe("configureDbStorage", () => {
       expect(captureWarning).toHaveBeenCalledWith(
         fallbackMessage("opfs-quota-exceeded"),
       );
-      expect(holdSessionLock).not.toHaveBeenCalled();
+      expect(tryHoldSessionLock).toHaveBeenCalledWith("tab-a");
       expect(cleanupStaleDbPools).not.toHaveBeenCalled();
+    });
+
+    it("rotates a live tab's appId before falling back to memory", async () => {
+      isOPFSAvailable.mockResolvedValue(true);
+      getAvailableStorageBytes.mockResolvedValue(0);
+      tryHoldSessionLock.mockResolvedValueOnce(false);
+      configure.mockResolvedValue("memory");
+
+      await configureDbStorage(nullFileTagger);
+
+      expect(configure).toHaveBeenCalledWith({
+        mode: "memory",
+        sahpoolId: "tab-a-fresh",
+      });
+      expect(holdSessionLock).toHaveBeenCalledWith("tab-a-fresh");
     });
 
     it("uses OPFS when available space meets the threshold", async () => {
@@ -211,7 +230,7 @@ describe("configureDbStorage", () => {
       expect(captureWarning).toHaveBeenCalledWith(
         fallbackMessage("opfs-quota-exceeded"),
       );
-      expect(holdSessionLock).not.toHaveBeenCalled();
+      expect(tryHoldSessionLock).toHaveBeenCalledWith("tab-a");
     });
 
     it("initializes the worker in memory without measuring the quota when OPFS is unavailable", async () => {
@@ -287,13 +306,13 @@ describe("configureDbStorage", () => {
 
   it("rotates the appId before installing when another live tab holds it", async () => {
     isOPFSAvailable.mockResolvedValue(true);
-    isSessionAlive.mockResolvedValueOnce(true);
+    tryHoldSessionLock.mockResolvedValueOnce(false);
     configure.mockResolvedValueOnce("sahpool");
 
     const result = await configureDbStorage(nullFileTagger);
 
     expect(result).toBe("sahpool");
-    expect(isSessionAlive).toHaveBeenCalledWith("tab-a");
+    expect(tryHoldSessionLock).toHaveBeenCalledWith("tab-a");
     expect(resetAppId).toHaveBeenCalledTimes(1);
     expect(configure).toHaveBeenCalledTimes(1);
     expect(configure).toHaveBeenCalledWith({
@@ -303,23 +322,47 @@ describe("configureDbStorage", () => {
     expect(holdSessionLock).toHaveBeenCalledWith("tab-a-fresh");
   });
 
-  it("holds the session lock whenever sahpool is effective", async () => {
+  it("holds the session lock when sahpool is effective", async () => {
     isOPFSAvailable.mockResolvedValue(true);
     configure.mockResolvedValueOnce("sahpool");
 
     await configureDbStorage(nullFileTagger);
 
-    expect(holdSessionLock).toHaveBeenCalledTimes(1);
-    expect(holdSessionLock).toHaveBeenCalledWith("tab-a");
+    expect(tryHoldSessionLock).toHaveBeenCalledTimes(1);
+    expect(tryHoldSessionLock).toHaveBeenCalledWith("tab-a");
+    expect(holdSessionLock).not.toHaveBeenCalled();
   });
 
-  it("does not hold the session lock when falling back to memory", async () => {
+  it("holds the session lock before anything that can fail", async () => {
+    isOPFSAvailable.mockResolvedValue(true);
+    configure.mockRejectedValueOnce(new Error("worker crashed"));
+
+    await expect(configureDbStorage(nullFileTagger)).rejects.toThrow(
+      "worker crashed",
+    );
+
+    expect(tryHoldSessionLock).toHaveBeenCalledWith("tab-a");
+  });
+
+  it("never locks a recoverable pool's appId", async () => {
+    isOPFSAvailable.mockResolvedValue(true);
+    configure.mockResolvedValueOnce("sahpool");
+    readRecoveryFingerprints.mockReturnValue([{ poolId: "tab-a" }]);
+
+    await configureDbStorage(nullFileTagger);
+
+    expect(tryHoldSessionLock).not.toHaveBeenCalled();
+    expect(holdSessionLock).toHaveBeenCalledWith("tab-a-fresh");
+  });
+
+  it("holds the session lock when falling back to memory, since simulation results still live on OPFS", async () => {
     isOPFSAvailable.mockResolvedValue(true);
     configure.mockResolvedValue("memory");
 
     await configureDbStorage(nullFileTagger);
 
-    expect(holdSessionLock).not.toHaveBeenCalled();
+    expect(holdSessionLock).toHaveBeenCalledTimes(1);
+    expect(holdSessionLock).toHaveBeenCalledWith("tab-a-fresh");
   });
 
   it("does not probe the session lock when OPFS is unavailable", async () => {
@@ -329,6 +372,7 @@ describe("configureDbStorage", () => {
     await configureDbStorage(nullFileTagger);
 
     expect(isSessionAlive).not.toHaveBeenCalled();
+    expect(tryHoldSessionLock).not.toHaveBeenCalled();
     expect(holdSessionLock).not.toHaveBeenCalled();
   });
 });

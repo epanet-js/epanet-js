@@ -16,7 +16,7 @@ describe("OPFSStorage", () => {
   let mockSimulationDir: {
     getDirectoryHandle: ReturnType<typeof vi.fn>;
     removeEntry: ReturnType<typeof vi.fn>;
-    entries: ReturnType<typeof vi.fn>;
+    keys: ReturnType<typeof vi.fn>;
   };
   let mockTempDir: {
     getDirectoryHandle: ReturnType<typeof vi.fn>;
@@ -66,8 +66,8 @@ describe("OPFSStorage", () => {
     };
     mockSimulationDir = {
       getDirectoryHandle: vi.fn().mockResolvedValue(mockAppDir),
-      removeEntry: vi.fn(),
-      entries: vi.fn(),
+      removeEntry: vi.fn().mockResolvedValue(undefined),
+      keys: vi.fn(() => toAsyncIterator([])),
     };
     mockTempDir = {
       getDirectoryHandle: vi.fn(),
@@ -132,17 +132,6 @@ describe("OPFSStorage", () => {
       expect(mockAccessHandle.write).toHaveBeenCalledWith(data);
       expect(mockAccessHandle.close).toHaveBeenCalled();
     });
-
-    it("does not update last access after saving (save runs in Web Worker where localStorage is unavailable)", async () => {
-      mockAppDir.getFileHandle.mockResolvedValue(
-        createMockFileHandle(new ArrayBuffer(0)),
-      );
-
-      const storage = new OPFSStorage("test-app-id");
-      await storage.save("results.out", new Uint8Array([1]).buffer);
-
-      expect(mockLocalStorage.setItem).not.toHaveBeenCalled();
-    });
   });
 
   describe("readSlice", () => {
@@ -165,20 +154,6 @@ describe("OPFSStorage", () => {
 
       await expect(storage.readSlice("non-existent", 0, 10)).rejects.toThrow(
         "File not found",
-      );
-    });
-
-    it("updates last access after reading slice", async () => {
-      mockAppDir.getFileHandle.mockResolvedValue(
-        createMockFileHandle(new Uint8Array([1, 2, 3]).buffer),
-      );
-
-      const storage = new OPFSStorage("test-app-id");
-      await storage.readSlice("results.out", 0, 2);
-
-      expect(mockLocalStorage.setItem).toHaveBeenCalledWith(
-        "last-simulation-access:test-app-id",
-        expect.stringContaining("timestamp"),
       );
     });
   });
@@ -308,17 +283,6 @@ describe("OPFSStorage", () => {
       const storage = new OPFSStorage("test-app-id");
       await expect(storage.clear()).resolves.not.toThrow();
     });
-
-    it("deletes last access from localStorage", async () => {
-      mockSimulationDir.removeEntry.mockResolvedValue(undefined);
-
-      const storage = new OPFSStorage("test-app-id");
-      await storage.clear();
-
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(
-        "last-simulation-access:test-app-id",
-      );
-    });
   });
 
   describe("clearRun", () => {
@@ -373,21 +337,6 @@ describe("OPFSStorage", () => {
 
       expect(mockSimulationDir.getDirectoryHandle).not.toHaveBeenCalled();
     });
-
-    it("does not remove the heartbeat key", async () => {
-      const mockScenarioDir = {
-        getDirectoryHandle: vi.fn(),
-        removeEntry: vi.fn().mockResolvedValue(undefined),
-      };
-      mockAppDir.getDirectoryHandle = vi
-        .fn()
-        .mockResolvedValue(mockScenarioDir);
-
-      const storage = new OPFSStorage("test-app-id", "scenario-1", "run-abc");
-      await storage.clearRun();
-
-      expect(mockLocalStorage.removeItem).not.toHaveBeenCalled();
-    });
   });
 
   describe("createTempFile", () => {
@@ -428,77 +377,49 @@ describe("OPFSStorage", () => {
     });
   });
 
-  describe("cleanupStale", () => {
-    const TWO_WEEKS_MS = 1000 * 60 * 60 * 24 * 14;
+  describe("cleanupStaleOPFS", () => {
+    const inUse =
+      (...liveAppIds: string[]) =>
+      (appId: string) =>
+        Promise.resolve(liveAppIds.includes(appId));
 
-    it("removes directories with old last access timestamps", async () => {
-      const oldTimestamp = Date.now() - 1000 * 60 * 60 * 24 * 15; // 15 days ago
-      mockLocalStorageData.set(
-        "last-simulation-access:stale-app",
-        JSON.stringify({ timestamp: oldTimestamp }),
+    it("removes simulation directories of apps no longer in use", async () => {
+      mockSimulationDir.keys.mockReturnValue(
+        toAsyncIterator(["current-app", "closed-app", "open-app"]),
       );
 
-      await cleanupStaleOPFS(TWO_WEEKS_MS, "current-app");
+      await cleanupStaleOPFS("current-app", inUse("open-app"));
 
-      expect(mockSimulationDir.removeEntry).toHaveBeenCalledWith("stale-app", {
+      expect(mockSimulationDir.removeEntry).toHaveBeenCalledTimes(1);
+      expect(mockSimulationDir.removeEntry).toHaveBeenCalledWith("closed-app", {
         recursive: true,
       });
-      expect(mockLocalStorage.removeItem).toHaveBeenCalledWith(
-        "last-simulation-access:stale-app",
-      );
     });
 
-    it("keeps directories with recent last access timestamps", async () => {
-      const recentTimestamp = Date.now() - 1000 * 60 * 60; // 1 hour ago
-      mockLocalStorageData.set(
-        "last-simulation-access:recent-app",
-        JSON.stringify({ timestamp: recentTimestamp }),
-      );
-
-      await cleanupStaleOPFS(TWO_WEEKS_MS, "current-app");
-
-      expect(mockSimulationDir.removeEntry).not.toHaveBeenCalled();
-      expect(mockLocalStorage.removeItem).not.toHaveBeenCalled();
-    });
-
-    it("does not remove anything when no last access timestamps exist", async () => {
-      await cleanupStaleOPFS(TWO_WEEKS_MS, "current-app");
-
-      expect(mockSimulationDir.removeEntry).not.toHaveBeenCalled();
-    });
-
-    it("removes temp directories from other app instances", async () => {
+    it("removes temp directories of apps no longer in use", async () => {
       mockTempDir.keys.mockReturnValue(
-        toAsyncIterator(["current-app", "other-app", "another-app"]),
+        toAsyncIterator(["current-app", "closed-app", "open-app"]),
       );
 
-      await cleanupStaleOPFS(TWO_WEEKS_MS, "current-app");
+      await cleanupStaleOPFS("current-app", inUse("open-app"));
 
-      expect(mockTempDir.removeEntry).toHaveBeenCalledWith("other-app", {
+      expect(mockTempDir.removeEntry).toHaveBeenCalledTimes(1);
+      expect(mockTempDir.removeEntry).toHaveBeenCalledWith("closed-app", {
         recursive: true,
       });
-      expect(mockTempDir.removeEntry).toHaveBeenCalledWith("another-app", {
-        recursive: true,
-      });
-      expect(mockTempDir.removeEntry).not.toHaveBeenCalledWith(
-        "current-app",
-        expect.anything(),
-      );
     });
 
-    it("does not throw when the temp directory does not exist", async () => {
-      mockRootDir.getDirectoryHandle.mockImplementation((name: string) =>
-        name === "epanet-temp"
-          ? Promise.reject(new Error("NotFoundError"))
-          : Promise.resolve(mockSimulationDir),
+    it("does not throw when the directories do not exist", async () => {
+      mockRootDir.getDirectoryHandle.mockRejectedValue(
+        new Error("NotFoundError"),
       );
 
       await expect(
-        cleanupStaleOPFS(TWO_WEEKS_MS, "current-app"),
+        cleanupStaleOPFS("current-app", inUse()),
       ).resolves.not.toThrow();
     });
 
-    it("keeps cleaning temp directories when one removal fails", async () => {
+    it("keeps cleaning when one removal fails", async () => {
       mockTempDir.keys.mockReturnValue(
         toAsyncIterator(["failing-app", "other-app"]),
       );
@@ -506,11 +427,23 @@ describe("OPFSStorage", () => {
         .mockRejectedValueOnce(new Error("NotFoundError"))
         .mockResolvedValueOnce(undefined);
 
-      await cleanupStaleOPFS(TWO_WEEKS_MS, "current-app");
+      await cleanupStaleOPFS("current-app", inUse());
 
       expect(mockTempDir.removeEntry).toHaveBeenCalledWith("other-app", {
         recursive: true,
       });
+    });
+
+    it("removes the last-access keys left by earlier versions", async () => {
+      mockLocalStorageData.set("last-simulation-access:old-app", "{}");
+      mockLocalStorageData.set("last-simulation-access:other-app", "{}");
+      mockLocalStorageData.set("unrelated-key", "kept");
+
+      await cleanupStaleOPFS("current-app", inUse());
+
+      expect(Array.from(mockLocalStorageData.keys())).toEqual([
+        "unrelated-key",
+      ]);
     });
   });
 });

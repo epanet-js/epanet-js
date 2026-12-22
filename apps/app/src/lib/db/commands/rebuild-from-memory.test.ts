@@ -97,7 +97,7 @@ describe("rebuildDbFromMemory", () => {
     const mode = await rebuildDbFromMemory(anInput());
 
     expect(mode).toBe("memory");
-    expect(holdSessionLock).not.toHaveBeenCalled();
+    expect(holdSessionLock).toHaveBeenCalledWith("tab-fresh");
     expect(addToErrorLog).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ name: "NotAllowedError" }),

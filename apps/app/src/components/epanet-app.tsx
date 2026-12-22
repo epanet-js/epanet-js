@@ -110,8 +110,9 @@ export function EpanetApp() {
   const isCustomerAllocationDisabled = useIsCustomerAllocationDisabled();
 
   useEffect(() => {
+    if (!isDbReady) return;
     void initStorage();
-  }, []);
+  }, [isDbReady]);
 
   useEffect(() => {
     if (isSignedIn && user && !hasIdentifiedRef.current) {

@@ -1,5 +1,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { holdSessionLock, isSessionAlive } from "./session-lock";
+import {
+  canDetectLiveSessions,
+  holdSessionLock,
+  isSessionAlive,
+  tryHoldSessionLock,
+} from "./session-lock";
 
 type LockCallback = (lock: { name: string } | null) => unknown;
 
@@ -86,5 +91,30 @@ describe("session lock", () => {
 
     await expect(holdSessionLock("tab-a")).resolves.toBeUndefined();
     expect(await isSessionAlive("tab-a")).toBe(false);
+  });
+
+  it("claims a free session lock and keeps holding it", async () => {
+    stubLocks(createLockManagerStub());
+
+    expect(await tryHoldSessionLock("tab-a")).toBe(true);
+    expect(await isSessionAlive("tab-a")).toBe(true);
+  });
+
+  it("does not wait for a session lock another tab holds", async () => {
+    stubLocks(createLockManagerStub());
+    await holdSessionLock("tab-a");
+
+    expect(await tryHoldSessionLock("tab-a")).toBe(false);
+  });
+
+  it("detects live sessions only when a lock request works", async () => {
+    stubLocks(createLockManagerStub());
+    expect(await canDetectLiveSessions()).toBe(true);
+
+    stubLocks({ request: () => Promise.reject(new Error("denied")) });
+    expect(await canDetectLiveSessions()).toBe(false);
+
+    stubLocks(undefined);
+    expect(await canDetectLiveSessions()).toBe(false);
   });
 });

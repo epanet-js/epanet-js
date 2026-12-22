@@ -13,15 +13,6 @@ import { useAtomValue } from "jotai";
 import { EPSResultsReader } from "src/simulation/epanet/eps-results-reader";
 import { createMockResultsReader } from "src/__helpers__/state";
 
-vi.mock("src/infra/storage/opfs-storage", () => ({
-  OPFSStorage: vi.fn(),
-  isOPFSAvailable: vi.fn().mockResolvedValue(true),
-  opfsUnavailableErrors: [],
-  getAvailableStorageBytes: vi.fn().mockResolvedValue(Number.MAX_SAFE_INTEGER),
-  createTempFile: vi.fn(),
-  cleanupStaleOPFS: vi.fn(),
-}));
-
 const initialResultsReader = createMockResultsReader();
 const nextResultsReader = createMockResultsReader();
 const mockGetResultsForTimestep = vi.fn();

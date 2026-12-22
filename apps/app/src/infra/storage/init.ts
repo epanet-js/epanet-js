@@ -1,9 +1,18 @@
-import { cleanupStaleOPFS } from "@epanet-js/simulation/browser";
+import {
+  cleanupStaleOPFS,
+  isOPFSAvailable,
+} from "@epanet-js/simulation/browser";
 import { getAppId } from "../app-instance";
-
-const TWO_WEEKS_MS = 1000 * 60 * 60 * 24 * 14;
+import { captureWarning } from "../error-tracking";
+import { canDetectLiveSessions, isSessionAlive } from "../session-lock";
 
 export const initStorage = async (): Promise<void> => {
-  const appId = getAppId();
-  await cleanupStaleOPFS(TWO_WEEKS_MS, appId);
+  if (!(await isOPFSAvailable())) return;
+  if (!(await canDetectLiveSessions())) {
+    captureWarning(
+      "Simulation storage cleanup skipped: OPFS available without working Web Locks",
+    );
+    return;
+  }
+  await cleanupStaleOPFS(getAppId(), isSessionAlive);
 };
