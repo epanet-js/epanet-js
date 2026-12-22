@@ -11,7 +11,11 @@ import { useTranslate } from "src/hooks/use-translate";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
 import { useZoneComparison } from "src/hooks/use-zone-comparison";
-import { changeZoneProperty } from "@epanet-js/hydraulic-model-operations";
+import {
+  changeZoneProperty,
+  type ChangeableZoneProperty,
+  type ChangeableZonePropertyValue,
+} from "@epanet-js/hydraulic-model-operations";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { SectionWrapper } from "./asset-panel/ui-components";
 import { CustomAttributeRow } from "./custom-attribute-row";
@@ -34,8 +38,8 @@ export const ZoneCustomAttributesSection = ({
       transact(() =>
         changeZoneProperty(hydraulicModel, {
           zoneIds: [zone.id],
-          property: attributeId,
-          value,
+          property: attributeId as ChangeableZoneProperty,
+          value: value as ChangeableZonePropertyValue<ChangeableZoneProperty>,
         }),
       );
       const attribute = getAttribute(

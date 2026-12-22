@@ -1,17 +1,32 @@
-import type { ZoneId } from "@epanet-js/hydraulic-model";
+import type {
+  ZoneDefinition,
+  ZoneId,
+  ZoneProperties,
+} from "@epanet-js/hydraulic-model";
 import type { ChangeSet } from "@epanet-js/change-set";
 import { HydraulicModel } from "@epanet-js/hydraulic-model";
 import { changeSet, setZone, type Fields } from "../change-sets";
 
-type ZonePropertyChange = {
-  property: string;
-  value: unknown;
+type ChangeableZoneFields = ZoneProperties & {
+  definition: ZoneDefinition | null;
 };
 
-type ChangeZonePropertyData = {
+export type ChangeableZoneProperty = keyof ChangeableZoneFields;
+
+export type ChangeableZonePropertyValue<P extends ChangeableZoneProperty> =
+  ChangeableZoneFields[P];
+
+export type ZonePropertyChange = {
+  [P in ChangeableZoneProperty]: {
+    property: P;
+    value: ChangeableZonePropertyValue<P>;
+  };
+}[ChangeableZoneProperty];
+
+type ChangeZonePropertyData<P extends ChangeableZoneProperty> = {
   zoneIds: ZoneId[];
-  property: string;
-  value: unknown;
+  property: P;
+  value: ChangeableZonePropertyValue<P>;
 };
 
 type ChangeZonePropertiesData = {
@@ -19,9 +34,9 @@ type ChangeZonePropertiesData = {
   changes: ZonePropertyChange[];
 };
 
-export function changeZoneProperty(
+export function changeZoneProperty<P extends ChangeableZoneProperty>(
   model: HydraulicModel,
-  { zoneIds, property, value }: ChangeZonePropertyData,
+  { zoneIds, property, value }: ChangeZonePropertyData<P>,
 ): ChangeSet {
   assertZonesExist(model, zoneIds);
 

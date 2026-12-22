@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   changeZoneProperty,
   changeZoneProperties,
+  type ZonePropertyChange,
 } from "./change-zone-property";
 import type { ZoneDefinition } from "@epanet-js/hydraulic-model";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
@@ -112,8 +113,14 @@ describe("changeZoneProperties", () => {
       zoneIds: [IDS.Z1],
       changes: [
         { property: "label", value: "EAST" },
-        { property: "custom-1", value: "LOW" },
-        { property: "custom-2", value: 5 },
+        {
+          property: "custom-1" as string,
+          value: "LOW" as unknown,
+        } as ZonePropertyChange,
+        {
+          property: "custom-2" as string,
+          value: 5 as unknown,
+        } as ZonePropertyChange,
       ],
     });
     applyOperation(hydraulicModel, changeSet, labelManager);
@@ -144,7 +151,10 @@ describe("changeZoneProperties", () => {
       zoneIds: [IDS.Z1],
       changes: [
         { property: "label", value: "EAST" },
-        { property: "custom-1", value: "LOW" },
+        {
+          property: "custom-1" as string,
+          value: "LOW" as unknown,
+        } as ZonePropertyChange,
       ],
     });
     const { undo } = applyOperation(hydraulicModel, changeSet, labelManager);

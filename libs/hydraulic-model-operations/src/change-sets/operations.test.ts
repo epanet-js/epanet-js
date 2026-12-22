@@ -33,6 +33,7 @@ import {
   changeProperty,
   changeRawControls,
   changeZoneProperty,
+  type ChangeableZoneProperty,
   changeZones,
   deleteAssets,
   disconnectCustomers,
@@ -418,7 +419,7 @@ const cases: OperationCase[] = [
     run: ({ model }) =>
       changeZoneProperty(model, {
         zoneIds: [IDS.Z1],
-        property: "custom-1",
+        property: "custom-1" as ChangeableZoneProperty,
         value: "HIGH",
       }),
     expectApplied: ({ model }) => {

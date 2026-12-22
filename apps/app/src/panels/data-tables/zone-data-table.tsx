@@ -8,6 +8,7 @@ import {
 import {
   changeZoneProperties,
   mergeChangeSets,
+  type ZonePropertyChange,
 } from "@epanet-js/hydraulic-model-operations";
 import type { ChangeSet } from "@epanet-js/change-set";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
@@ -152,7 +153,7 @@ export const ZoneDataTable = memo(function ZoneDataTableInner({
         const oldRow = rowsRef.current?.[i];
         if (!oldRow || newRow === oldRow) continue;
 
-        const changes: { property: string; value: unknown }[] = [];
+        const changes: ZonePropertyChange[] = [];
 
         if (
           typeof newRow.label === "string" &&
@@ -170,7 +171,7 @@ export const ZoneDataTable = memo(function ZoneDataTableInner({
           changes.push({
             property: key,
             value: value === undefined ? null : value,
-          });
+          } as ZonePropertyChange);
           customEditCounts.set(key, (customEditCounts.get(key) ?? 0) + 1);
         }
 

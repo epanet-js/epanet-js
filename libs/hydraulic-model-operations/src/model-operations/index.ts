@@ -19,6 +19,9 @@ export { changeZones } from "./change-zones";
 export {
   changeZoneProperty,
   changeZoneProperties,
+  type ChangeableZoneProperty,
+  type ChangeableZonePropertyValue,
+  type ZonePropertyChange,
 } from "./change-zone-property";
 export { changePipeMaterials } from "./change-pipe-materials";
 export { changeCustomAttributesDefinition } from "./change-custom-attributes-definition";

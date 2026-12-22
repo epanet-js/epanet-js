@@ -11,7 +11,11 @@ import {
 import { useTranslate } from "src/hooks/use-translate";
 import { useUserTracking } from "src/infra/user-tracking";
 import { useModelTransaction } from "src/hooks/persistence/use-model-transaction";
-import { changeZoneProperty } from "@epanet-js/hydraulic-model-operations";
+import {
+  changeZoneProperty,
+  type ChangeableZoneProperty,
+  type ChangeableZonePropertyValue,
+} from "@epanet-js/hydraulic-model-operations";
 import { stagingModelDerivedAtom } from "src/state/derived-branch-state";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { Section, InlineField } from "src/components/form/fields";
@@ -47,8 +51,8 @@ export function MultiZoneCustomAttributesSection({
     (attributeId: CustomAttributeId, value: CustomAttributeValue) => {
       const data = {
         zoneIds: [...zoneIds],
-        property: attributeId,
-        value,
+        property: attributeId as ChangeableZoneProperty,
+        value: value as ChangeableZonePropertyValue<ChangeableZoneProperty>,
       };
       transact(() => changeZoneProperty(hydraulicModel, data));
       const attribute = getAttribute(
