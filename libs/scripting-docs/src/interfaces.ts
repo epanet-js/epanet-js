@@ -72,6 +72,12 @@ export const INTERFACES: InterfaceDef[] = [
     summary: "A time pattern.",
   },
   {
+    name: "DemandAdjustment",
+    path: "adjustment",
+    summary:
+      "A named adjustment that runs apply to the base demands without changing them.",
+  },
+  {
     name: "Curve",
     path: "curve",
     summary: "A shared curve.",

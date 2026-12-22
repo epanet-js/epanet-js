@@ -57,13 +57,22 @@ const BASE_DEMAND_RULE =
 const ADJUSTED_DEMAND_RULE =
   "`demands` and `baseDemand` are base demands, as the model stores them. Simulations and `network.toInp()` use them as the active demand adjustment (`network.activeDemandAdjustment`) changes them, scaled and possibly on another pattern; read `adjustedDemands` on junctions and customer points for the demands a run uses, and `demands` when the user asks about the model's own values.";
 
-const EDITS_RULE: Markdown = `${LISTED_EDITS} ${SWITCH_ADJUSTMENT_EDIT} ${READ_ONLY_RULE}`;
+const ADJUSTMENT_EDITS =
+  "Add demand adjustments with `network.addDemandAdjustment(...)`, change one's label or default factor with `adjustment.set(...)`, set or remove the rule for one pattern with `adjustment.setPatternRule(...)` and `adjustment.deletePatternRule(...)`, and delete one with `network.deleteDemandAdjustment(...)`. A pattern rule's `factor` and `appliedPattern` read what it does; `isFactorSet` tells a factor of its own from the `defaultFactor` it follows.";
 
-const AGENT_RULES: Markdown[] = [
+const editsRule = (features: readonly ScriptingFeature[]): Markdown =>
+  [
+    LISTED_EDITS,
+    SWITCH_ADJUSTMENT_EDIT,
+    ...(features.includes("demandAdjustmentEdits") ? [ADJUSTMENT_EDITS] : []),
+    READ_ONLY_RULE,
+  ].join(" ");
+
+const agentRules = (features: readonly ScriptingFeature[]): Markdown[] => [
   "Orient once: start the first script on an unfamiliar model with `console.log(network.stats)` and `console.log(network.units)`.",
   "Check `network.units` before hard-coding a threshold. A pipe diameter of 100 is 100 mm in one project and 100 in in another.",
   "Prefer `getNode`/`getLink` over `get`; never persist `uid`s; address assets by label.",
-  EDITS_RULE,
+  editsRule(features),
   "No `Date.now()`, `new Date()` or `Math.random()`: they throw in this sandbox.",
   "`JSON.stringify(asset)` is `{}`. Map assets to plain objects of the fields you need before serialising.",
   "Use the app's own checks instead of re-implementing them: `network.validate()`, `findOrphanAssets()`, `findSubnetworks()`, `findProximityAnomalies({ distance })`, `findCrossingPipes()`, `trace`, `boundaryLinks`, `shortestPath`.",
@@ -108,7 +117,7 @@ const sectionWith =
 const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
   title: "epanet-js scripting API",
   apiVersion: SCRIPT_API_VERSION,
-  summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, add, rename and delete custom attributes, activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
+  summary: `Sandboxed JavaScript scripting for epanet-js, a browser-based water network modelling app built on the EPANET engine. A script reads the open network — assets, patterns, curves, controls, the pipe library, settings — queries it spatially and topologically, reads the project's zones, runs the app's own review checks, reads the last simulation's results, exports it as INP, and hands results back as the map selection, a zoom, console output and attached files. Scripts can change asset attributes, asset, customer point and zone labels and pump controls, delete zones, add, change and delete patterns, add, change and delete curves, add, change and delete pipe library materials, replace the \`[CONTROLS]\` lines and \`[RULES]\` blocks, add, rename and delete custom attributes, activate, deactivate and reverse links, add junctions, reservoirs, tanks, pipes, pumps and valves, split pipes, redraw links, move nodes, replace nodes with another type, delete assets, merge nodes, and connect, disconnect and delete customer points${features.includes("demandAdjustmentEdits") ? ", and add, change and delete demand adjustments" : ""}; they cannot otherwise edit the model. Scripts can also run a simulation of the network as they have changed it and read its results.`,
   intro:
     "This is the complete surface a script sees. Everything below is injected into the sandbox; nothing else exists.",
   globals: GLOBALS.filter(isShownWith(features)),
@@ -146,7 +155,7 @@ const buildDocs = (features: readonly ScriptingFeature[]): ScriptingDocs => ({
       ERRORS_SECTION,
     ]),
   }).map(sectionWith(features)),
-  agentRules: [...AGENT_RULES, SIMULATE_RULE],
+  agentRules: [...agentRules(features), SIMULATE_RULE],
   exampleScripts: exampleScripts.map((example) => ({
     ...example,
     source: exampleSource(example, features),
