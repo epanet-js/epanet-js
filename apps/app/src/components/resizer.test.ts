@@ -72,6 +72,37 @@ describe("solveSplits", () => {
     expect(solved.right).toEqual(400);
   });
 
+  it("squeezes the other open panel to make room", () => {
+    onAWideScreen(1000);
+    const bothOpen = { ...defaultSplits, leftOpen: true };
+
+    const solved = solveSplits(bothOpen, "left", 600, false);
+
+    expect(solved.left).toEqual(600);
+    expect(solved.right).toEqual(280);
+    expect(solved.rightOpen).toBe(true);
+  });
+
+  it("stops once the other open panel is at its minimum", () => {
+    onAWideScreen(1000);
+    const bothOpen = { ...defaultSplits, leftOpen: true };
+
+    const solved = solveSplits(bothOpen, "left", 640, false);
+
+    expect(solved.left).toEqual(880 - MIN_SPLITS.right);
+    expect(solved.right).toEqual(MIN_SPLITS.right);
+    expect(solved.rightOpen).toBe(true);
+  });
+
+  it("ignores the width of a closed panel", () => {
+    onAWideScreen(1000);
+
+    const solved = solveSplits(defaultSplits, "right", 640, false);
+
+    expect(solved.right).toEqual(640);
+    expect(solved.left).toEqual(defaultSplits.left);
+  });
+
   it("collapses instead of shrinking past the minimum", () => {
     onAWideScreen(2560);
 

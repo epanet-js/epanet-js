@@ -8,6 +8,9 @@ import {
   MAX_SPLIT,
   MIN_SPLITS,
   OTHER_SIDE,
+  fitSidePanels,
+  showsSidePanels,
+  sidePanelSpace,
 } from "src/state/layout";
 import { useMove } from "@react-aria/interactions";
 import clsx from "clsx";
@@ -15,45 +18,20 @@ import { useMediaQuery } from "react-responsive";
 import { ChevronLeftIcon, ChevronRightIcon } from "src/icons";
 import { useUserTracking } from "src/infra/user-tracking";
 
-const MIN_MAP_WIDTH = 80;
-
 export function useWindowResizeSplits() {
-  const isBigScreen = useBigScreen();
   const setSplits = useSetAtom(splitsAtom);
 
   useEffect(() => {
     function updateSplits() {
-      if (!isBigScreen) return;
-
-      setSplits((splits) => {
-        const windowWidth = window.innerWidth;
-        const panelsCombined = splits.left + splits.right;
-        const remainingSpaceForMap = windowWidth - panelsCombined;
-
-        if (remainingSpaceForMap > MIN_MAP_WIDTH) {
-          return splits;
-        }
-
-        const newSplits = { ...splits };
-
-        // First try reducing the left width.
-        if (windowWidth - splits.right > MIN_MAP_WIDTH) {
-          newSplits.leftOpen = false;
-          return newSplits;
-        }
-
-        newSplits.rightOpen = false;
-        newSplits.leftOpen = false;
-
-        return newSplits;
-      });
+      if (!showsSidePanels()) return;
+      setSplits((splits) => fitSidePanels(splits, window.innerWidth));
     }
 
     window.addEventListener("resize", updateSplits);
     return () => {
       window.removeEventListener("resize", updateSplits);
     };
-  }, [setSplits, isBigScreen]);
+  }, [setSplits]);
 }
 
 /**
@@ -74,7 +52,8 @@ export function solveSplits(
   onToggle?: (shown: boolean) => void,
 ): Splits {
   const otherSide = OTHER_SIDE[side];
-  const windowWidth = window.innerWidth;
+  const space = sidePanelSpace(window.innerWidth);
+  const isOtherOpen = splits[`${otherSide}Open`];
   const newSplits = { ...splits };
 
   if (newValue < MIN_SPLITS[side]) {
@@ -82,27 +61,14 @@ export function solveSplits(
       newSplits[`${side}Open`] = false;
       onToggle?.(false);
     }
-  } else {
-    newSplits[side] = Math.min(
-      newValue,
-      MAX_SPLIT,
-      windowWidth - MIN_MAP_WIDTH,
-    );
+    return newSplits;
   }
 
-  const thisPane = newSplits[side];
-  const panelsCombined = newSplits.left + newSplits.right;
-  const remainingSpaceForMap = windowWidth - panelsCombined;
-  const proposedOtherSide = windowWidth - thisPane - MIN_MAP_WIDTH;
+  const otherMin = isOtherOpen ? MIN_SPLITS[otherSide] : 0;
+  newSplits[side] = Math.min(newValue, MAX_SPLIT, space - otherMin);
 
-  // Maybe we've moved this panel so far out that the panels
-  // will nearly overlap.
-  if (remainingSpaceForMap < MIN_MAP_WIDTH) {
-    if (proposedOtherSide < MIN_SPLITS[otherSide]) {
-      newSplits[`${otherSide}Open`] = false;
-    } else {
-      newSplits[otherSide] = proposedOtherSide;
-    }
+  if (isOtherOpen && newSplits[side] + newSplits[otherSide] > space) {
+    newSplits[otherSide] = space - newSplits[side];
   }
 
   return newSplits;

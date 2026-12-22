@@ -1,4 +1,4 @@
-import { atom } from "jotai";
+import { atom, type SetStateAction } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 
 export type Side = "left" | "right";
@@ -43,9 +43,67 @@ export const defaultSplits: Splits = {
   leftOpen: false,
   left: 300,
 };
-export const splitsAtom = atom<Splits>(defaultSplits);
+export const MIN_MAP_WIDTH = 80;
+export const ACTIVITY_BAR_WIDTH = 40;
+
+const SIDES: Side[] = ["left", "right"];
+
+export const sidePanelSpace = (windowWidth: number) =>
+  windowWidth - MIN_MAP_WIDTH - ACTIVITY_BAR_WIDTH;
+
+export const fitSidePanels = (splits: Splits, windowWidth: number): Splits => {
+  const space = sidePanelSpace(windowWidth);
+  const openSides = SIDES.filter((side) => splits[`${side}Open`]);
+  if (openSides.length === 0) return splits;
+
+  const widthAt = (side: Side, level: number) =>
+    Math.min(
+      splits[side],
+      Math.max(MIN_SPLITS[side], defaultSplits[side] + level),
+    );
+  const totalAt = (level: number) =>
+    openSides.reduce((total, side) => total + widthAt(side, level), 0);
+
+  if (totalAt(Infinity) <= space) return splits;
+
+  let low = Math.min(
+    ...openSides.map((side) => MIN_SPLITS[side] - defaultSplits[side]),
+  );
+  let high = Math.max(
+    ...openSides.map((side) => splits[side] - defaultSplits[side]),
+  );
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (totalAt(mid) <= space) low = mid;
+    else high = mid - 1;
+  }
+
+  const fitted = { ...splits };
+  for (const side of openSides) fitted[side] = widthAt(side, low);
+  return fitted;
+};
 
 export const isNarrowViewportAtom = atom(false);
+
+export const SIDE_PANELS_MIN_WINDOW_WIDTH = 640;
+
+export const showsSidePanels = () =>
+  typeof window !== "undefined" &&
+  window.innerWidth >= SIDE_PANELS_MIN_WINDOW_WIDTH;
+
+const storedSplitsAtom = atom<Splits>(defaultSplits);
+
+export const splitsAtom = atom(
+  (get) => get(storedSplitsAtom),
+  (get, set, update: SetStateAction<Splits>) => {
+    const current = get(storedSplitsAtom);
+    const next = typeof update === "function" ? update(current) : update;
+    set(
+      storedSplitsAtom,
+      showsSidePanels() ? fitSidePanels(next, window.innerWidth) : next,
+    );
+  },
+);
 
 export type MultiAssetPanelCollapse = {
   junction: boolean;
