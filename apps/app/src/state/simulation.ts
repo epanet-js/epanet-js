@@ -38,9 +38,9 @@ export type SimulationState =
   | SimulationFinished
   | SimulationRunning;
 
-export const initialSimulationState: SimulationIdle = {
+export const initialSimulationState: SimulationIdle = Object.freeze({
   status: "idle",
-};
+});
 
 export type SimulationInputVersions = {
   modelVersion: string;

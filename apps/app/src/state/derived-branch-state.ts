@@ -22,6 +22,10 @@ import {
   initialSimulationState,
   simulationStepAtom,
 } from "src/state/simulation";
+import {
+  type SimulationRuns,
+  emptySimulationRuns,
+} from "src/state/simulation-runs";
 import type { ResultsReader } from "@epanet-js/simulation";
 import {
   type SimulationSettings,
@@ -134,12 +138,11 @@ export const simulationDerivedAtom = atom(
   },
 );
 
-export const simulationSourceIdDerivedAtom = atom(
-  (get): string => {
-    return getActiveBranchState(get)?.simulationSourceId ?? "main";
-  },
-  (get, set, value: string) => {
-    updateActiveBranchState(get, set, { simulationSourceId: value });
+export const simulationRunsDerivedAtom = atom(
+  (get): SimulationRuns =>
+    getActiveBranchState(get)?.simulationRuns ?? emptySimulationRuns(),
+  (get, set, value: SimulationRuns) => {
+    updateActiveBranchState(get, set, { simulationRuns: value });
   },
 );
 
@@ -185,10 +188,10 @@ export const simulationSettingsDerivedAtom = atom(
   },
 );
 
-const noDemandAdjustments: DemandAdjustments = {
-  adjustments: [],
+const noDemandAdjustments: DemandAdjustments = Object.freeze({
+  adjustments: Object.freeze([]) as unknown as DemandAdjustments["adjustments"],
   activeId: BASE_DEMAND_ADJUSTMENT_ID,
-};
+});
 
 const demandAdjustmentsOf = (
   state: BranchState | UnloadedBranchState | undefined,

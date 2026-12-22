@@ -4,7 +4,10 @@ import type { Getter, Setter } from "jotai";
 import { useAtomCallback } from "jotai/utils";
 import { nanoid } from "nanoid";
 import {
+  type DemandAdjustmentId,
   type DemandAdjustments,
+  BASE_DEMAND_ADJUSTMENT_ID,
+  activeDemandAdjustment,
   areDemandAdjustmentListsEqual,
 } from "@epanet-js/hydraulic-model";
 import {
@@ -14,7 +17,30 @@ import {
 } from "src/lib/db";
 import { captureError } from "src/infra/error-tracking";
 import { writeQueue } from "src/lib/persistence/write-queue";
-import { demandAdjustmentsDerivedAtom } from "src/state/derived-branch-state";
+import { branchStateAtom } from "src/state/branch-state";
+import {
+  demandAdjustmentsDerivedAtom,
+  simulationDerivedAtom,
+  simulationRunsDerivedAtom,
+  simulationSettingsDerivedAtom,
+  stagingModelDerivedAtom,
+} from "src/state/derived-branch-state";
+import {
+  type SimulationFinished,
+  isSimulationOutdated,
+} from "src/state/simulation";
+import {
+  type StoredSimulationRun,
+  runLocationOf,
+} from "src/state/simulation-runs";
+import {
+  deleteUnreferencedRuns,
+  openStoredRun,
+} from "src/simulation/stored-runs";
+import { handleError } from "src/infra/errors";
+import { opfsUnavailableErrors } from "src/infra/storage";
+import { showStoredSimulationAtom } from "src/state/simulation-step";
+import { clearUnavailableQualityGraphsAtom } from "src/state/quick-graph";
 import { dialogAtom } from "src/state/dialog";
 import { projectDataVersionAtom } from "src/state/project-revision";
 import { worktreeAtom } from "src/state/scenarios";
@@ -51,6 +77,7 @@ export const useDemandAdjustmentsTransaction = () => {
 
         set(demandAdjustmentsDerivedAtom, next);
         set(projectDataVersionAtom, nanoid());
+        followSimulationRuns(get, set, next, activeChanged);
 
         const worktree = get(worktreeAtom);
         const branchId = worktree.activeBranchId;
@@ -90,4 +117,92 @@ export const useDemandAdjustmentsTransaction = () => {
   );
 
   return { transact };
+};
+
+const followSimulationRuns = (
+  get: Getter,
+  set: Setter,
+  next: DemandAdjustments,
+  activeChanged: boolean,
+) => {
+  const runs = get(simulationRunsDerivedAtom);
+  const adjustmentIds = new Set([
+    BASE_DEMAND_ADJUSTMENT_ID,
+    ...next.adjustments.map(({ id }) => id),
+  ]);
+  const deletedRuns = [...runs].filter(([id]) => !adjustmentIds.has(id));
+  if (deletedRuns.length > 0) {
+    set(
+      simulationRunsDerivedAtom,
+      new Map([...runs].filter(([id]) => adjustmentIds.has(id))),
+    );
+    deleteUnreferencedRuns(
+      get(branchStateAtom).values(),
+      deletedRuns.map(([, run]) => run.runLocation),
+    );
+  }
+
+  const stored = runs.get(next.activeId);
+  const shownRunId = runLocationOf(get(simulationDerivedAtom))?.runId;
+  if (
+    activeChanged &&
+    stored &&
+    stored.runLocation.runId !== shownRunId &&
+    isShowableOnActiveBranch(get, stored, next)
+  ) {
+    void showStoredRun(get, set, stored, next.activeId);
+  }
+};
+
+const isShowableOnActiveBranch = (
+  get: Getter,
+  stored: StoredSimulationRun,
+  next: DemandAdjustments,
+): boolean => {
+  const isOwnRun =
+    stored.runLocation.scenarioKey === get(worktreeAtom).activeBranchId;
+  if (isOwnRun) return true;
+  return !isSimulationOutdated(stored, {
+    modelVersion: get(stagingModelDerivedAtom).version,
+    settingsVersion: get(simulationSettingsDerivedAtom).version,
+    demandAdjustmentVersion: activeDemandAdjustment(next)?.version,
+  });
+};
+
+const showStoredRun = async (
+  get: Getter,
+  set: Setter,
+  stored: StoredSimulationRun,
+  adjustmentId: DemandAdjustmentId,
+) => {
+  const branchId = get(worktreeAtom).activeBranchId;
+  let opened: SimulationFinished;
+  try {
+    opened = await openStoredRun(stored);
+  } catch (error) {
+    handleError(error, {
+      as: "Opening a stored simulation run failed",
+      warn: opfsUnavailableErrors,
+      onUnexpected: "capture",
+    });
+    return;
+  }
+
+  const displayed = get(simulationDerivedAtom);
+  const isStillWanted =
+    get(worktreeAtom).activeBranchId === branchId &&
+    get(demandAdjustmentsDerivedAtom).activeId === adjustmentId &&
+    get(simulationRunsDerivedAtom).get(adjustmentId) === stored &&
+    displayed.status !== "running";
+  const hasResults = (opened.epsResultsReader?.timestepCount ?? 0) > 0;
+  if (!isStillWanted || !hasResults) return;
+
+  set(
+    clearUnavailableQualityGraphsAtom,
+    opened.epsResultsReader?.qualityType ?? "none",
+  );
+  set(showStoredSimulationAtom, opened);
+  deleteUnreferencedRuns(get(branchStateAtom).values(), [
+    runLocationOf(displayed),
+  ]);
 };

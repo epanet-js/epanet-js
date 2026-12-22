@@ -1,6 +1,7 @@
 import { atom } from "jotai";
 import type { SessionHistory } from "src/lib/persistence/session-history";
 import type { SimulationState } from "src/state/simulation";
+import type { SimulationRuns } from "src/state/simulation-runs";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import { HydraulicModel } from "src/hydraulic-model";
 import {
@@ -14,7 +15,7 @@ export type BranchState = {
   labelManager: LabelManager;
   sessionHistory: SessionHistory;
   simulation: SimulationState | null;
-  simulationSourceId: string;
+  simulationRuns: SimulationRuns;
   simulationSettings: SimulationSettings;
   demandAdjustments?: DemandAdjustments;
 };

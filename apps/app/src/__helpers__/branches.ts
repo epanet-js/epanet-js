@@ -59,7 +59,7 @@ const branchState = ({
   labelManager: new LabelManager(),
   sessionHistory: new SessionHistory(),
   simulation: initialSimulationState,
-  simulationSourceId: MAIN_ID,
+  simulationRuns: new Map(),
   simulationSettings: defaultSimulationSettings,
   demandAdjustments,
 });

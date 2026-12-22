@@ -7,10 +7,12 @@ import { handleError } from "src/infra/errors";
 import type { HydraulicModel } from "src/hydraulic-model";
 import { mapEditionsTrackerAtom } from "src/state/map";
 import { initialSimulationState } from "src/state/simulation";
+import { emptySimulationRuns } from "src/state/simulation-runs";
 import {
   stagingModelDerivedAtom,
   sessionHistoryDerivedAtom,
   simulationDerivedAtom,
+  simulationRunsDerivedAtom,
   simulationSettingsDerivedAtom,
 } from "src/state/derived-branch-state";
 import { selectionAtom } from "src/state/selection";
@@ -37,6 +39,7 @@ type CustomerPointsImportResetInput = {
 
 const resetAppState = (set: Setter) => {
   set(simulationDerivedAtom, initialSimulationState);
+  set(simulationRunsDerivedAtom, emptySimulationRuns());
   set(mapEditionsTrackerAtom, new MapEditionsTracker());
   set(modeAtom, { mode: Mode.NONE });
   set(ephemeralStateAtom, { type: "none" });

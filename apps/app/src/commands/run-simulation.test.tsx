@@ -7,11 +7,22 @@ import {
 import {
   demandAdjustmentsDerivedAtom,
   simulationDerivedAtom,
+  simulationRunsDerivedAtom,
 } from "src/state/derived-branch-state";
 import type { DemandAdjustment } from "@epanet-js/hydraulic-model";
 import { Store } from "src/state";
 import { HydraulicModelBuilder } from "@epanet-js/hydraulic-model-testing";
 import { setInitialState } from "src/__helpers__/state";
+import { deletedRunIds } from "src/__helpers__/run-recording-storage";
+import {
+  MAIN_ID,
+  SCENARIO_ID,
+  setBranchesState,
+} from "src/__helpers__/branches";
+import { branchStateAtom } from "src/state/branch-state";
+import { runLocationOf, storedRunOf } from "src/state/simulation-runs";
+import { worktreeAtom } from "src/state/scenarios";
+import { BASE_DEMAND_ADJUSTMENT_ID } from "@epanet-js/hydraulic-model";
 import { dialogAtom } from "src/state/dialog";
 import { splitsAtom } from "src/state/layout";
 import { selectedReviewCheckAtom } from "src/state/network-review";
@@ -22,6 +33,17 @@ import { lib } from "src/lib/worker";
 import { Mock } from "vitest";
 import { runSimulation as workerRunSimulation } from "src/simulation/epanet/worker";
 import { patchEpanetLoader } from "src/__helpers__/epanet-loader";
+
+vi.mock("src/infra/storage", async (importOriginal) => {
+  const original = await importOriginal<typeof import("src/infra/storage")>();
+  const { runRecordingStorage } = await import(
+    "src/__helpers__/run-recording-storage"
+  );
+  return {
+    ...original,
+    OPFSStorage: runRecordingStorage(original.InMemoryStorage),
+  };
+});
 
 vi.mock("src/lib/worker", () => ({
   lib: {
@@ -58,6 +80,7 @@ describe("Run simulation", () => {
   afterEach(() => {
     vi.clearAllMocks();
     blockingChecksOverride = null;
+    deletedRunIds.length = 0;
   });
 
   it("persists state the simulation when passes", async () => {
@@ -310,37 +333,227 @@ describe("Run simulation", () => {
       .map((line) => line.split(/\s+/).slice(0, 2).join("\t"));
   };
 
-  describe("results reader disposal", () => {
-    type Reader = NonNullable<SimulationFinished["epsResultsReader"]>;
-
+  describe("stored runs", () => {
     const readerOf = (store: Store) =>
       (store.get(simulationDerivedAtom) as SimulationFinished).epsResultsReader;
 
-    const aStoreWithPreviousReader = (previousReader: Reader) => {
+    const aRun = (runId: string): SimulationFinished => ({
+      status: "success",
+      report: "",
+      modelVersion: "previous",
+      settingsVersion: "previous",
+      epsResultsReader: {} as SimulationFinished["epsResultsReader"],
+      runLocation: { appId: "app", scenarioKey: MAIN_ID, runId },
+    });
+
+    it("deletes the previous run when no branch holds it any more", async () => {
+      const previousRun = aRun("previous-run");
       const store = setInitialState({
         hydraulicModel: aSimulableModel(),
-        simulation: {
-          status: "success",
-          report: "",
-          modelVersion: "previous",
-          settingsVersion: "previous",
-          epsResultsReader: previousReader,
-        },
+        simulation: previousRun,
       });
-      return store;
-    };
-
-    it("disposes the previous reader when no other branch holds it", async () => {
-      const previousReader = {
-        dispose: vi.fn().mockResolvedValue(undefined),
-      } as unknown as Reader;
-      const store = aStoreWithPreviousReader(previousReader);
 
       renderComponent({ store });
       await triggerRun();
-      await waitFor(() => expect(readerOf(store)).not.toBe(previousReader));
+      await waitFor(() =>
+        expect(readerOf(store)).not.toBe(previousRun.epsResultsReader),
+      );
 
-      await waitFor(() => expect(previousReader.dispose).toHaveBeenCalled());
+      expect(deletedRunIds).toContain("previous-run");
+    });
+
+    it("keeps Main's run when a scenario showing it runs", async () => {
+      const mainRun = aRun("main-run");
+      const store = setBranchesState({
+        main: { model: aSimulableModel() },
+        scenario: { model: aSimulableModel() },
+      });
+      const branchStates = new Map(store.get(branchStateAtom));
+      for (const id of [MAIN_ID, SCENARIO_ID]) {
+        branchStates.set(id, {
+          ...branchStates.get(id)!,
+          simulation: mainRun,
+          simulationRuns: new Map([
+            [BASE_DEMAND_ADJUSTMENT_ID, storedRunOf(mainRun)!],
+          ]),
+        });
+      }
+      store.set(branchStateAtom, branchStates);
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() =>
+        expect(readerOf(store)).not.toBe(mainRun.epsResultsReader),
+      );
+
+      const main = store.get(branchStateAtom).get(MAIN_ID)!;
+      expect(main.simulation).toBe(mainRun);
+      expect(deletedRunIds).not.toContain("main-run");
+    });
+
+    it("keeps the stored run of another adjustment", async () => {
+      const otherRun = aRun("other-adjustment-run");
+      const store = setInitialState({ hydraulicModel: aSimulableModel() });
+      store.set(
+        simulationRunsDerivedAtom,
+        new Map([["other-adjustment", storedRunOf(otherRun)!]]),
+      );
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() =>
+        expect([...store.get(simulationRunsDerivedAtom).keys()]).toEqual([
+          "other-adjustment",
+          BASE_DEMAND_ADJUSTMENT_ID,
+        ]),
+      );
+
+      expect(deletedRunIds).not.toContain("other-adjustment-run");
+    });
+
+    it("drops the adjustment's stored run when the new run fails", async () => {
+      passesEveryCheck();
+      const previousRun = aRun("previous-run");
+      const store = setInitialState({
+        hydraulicModel: aNonSimulableModel(),
+        simulation: previousRun,
+      });
+      store.set(
+        simulationRunsDerivedAtom,
+        new Map([[BASE_DEMAND_ADJUSTMENT_ID, storedRunOf(previousRun)!]]),
+      );
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() =>
+        expect(store.get(simulationDerivedAtom).status).toEqual("failure"),
+      );
+
+      expect(store.get(simulationRunsDerivedAtom).size).toEqual(0);
+      expect(deletedRunIds).toEqual(["previous-run"]);
+    });
+
+    it("deletes the new run when its branch was deleted during the run", async () => {
+      const mainRun = aRun("main-run");
+      const store = setBranchesState({
+        main: { model: aSimulableModel() },
+        scenario: { model: aSimulableModel() },
+      });
+      const branchStates = new Map(store.get(branchStateAtom));
+      branchStates.set(MAIN_ID, {
+        ...branchStates.get(MAIN_ID)!,
+        simulation: mainRun,
+      });
+      store.set(branchStateAtom, branchStates);
+      let finishRun = () => {};
+      const runGate = new Promise<void>((resolve) => {
+        finishRun = resolve;
+      });
+      (lib.runSimulation as unknown as Mock).mockImplementationOnce(
+        async (...args: Parameters<typeof workerRunSimulation>) => {
+          await runGate;
+          return workerRunSimulation(...args);
+        },
+      );
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() => expect(lib.runSimulation).toHaveBeenCalled());
+      store.set(worktreeAtom, {
+        ...store.get(worktreeAtom),
+        activeBranchId: MAIN_ID,
+      });
+      const withoutScenario = new Map(store.get(branchStateAtom));
+      withoutScenario.delete(SCENARIO_ID);
+      store.set(branchStateAtom, withoutScenario);
+      finishRun();
+
+      await waitFor(() => expect(deletedRunIds).toHaveLength(1));
+      expect(deletedRunIds).not.toContain("main-run");
+      expect(store.get(branchStateAtom).has(SCENARIO_ID)).toBe(false);
+      expect(store.get(branchStateAtom).get(MAIN_ID)!.simulation).toBe(mainRun);
+    });
+
+    it("does not store a run under an adjustment deleted during the run", async () => {
+      const maxDay: DemandAdjustment = {
+        id: "max-day",
+        version: "max-day-v1",
+        label: "Max day",
+        defaultFactor: 1.5,
+      };
+      const store = setInitialState({ hydraulicModel: aSimulableModel() });
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [maxDay],
+        activeId: maxDay.id,
+      });
+      let finishRun = () => {};
+      const runGate = new Promise<void>((resolve) => {
+        finishRun = resolve;
+      });
+      (lib.runSimulation as unknown as Mock).mockImplementationOnce(
+        async (...args: Parameters<typeof workerRunSimulation>) => {
+          await runGate;
+          return workerRunSimulation(...args);
+        },
+      );
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() => expect(lib.runSimulation).toHaveBeenCalled());
+      store.set(demandAdjustmentsDerivedAtom, {
+        adjustments: [],
+        activeId: BASE_DEMAND_ADJUSTMENT_ID,
+      });
+      finishRun();
+
+      await waitFor(() => expect(readerOf(store)).toBeDefined());
+      expect(store.get(simulationRunsDerivedAtom).has(maxDay.id)).toBe(false);
+    });
+
+    it("files the run under the branch it ran on when the user switched away", async () => {
+      const mainRun = aRun("main-run");
+      const store = setBranchesState({
+        main: { model: aSimulableModel() },
+        scenario: { model: aSimulableModel() },
+      });
+      const branchStates = new Map(store.get(branchStateAtom));
+      branchStates.set(MAIN_ID, {
+        ...branchStates.get(MAIN_ID)!,
+        simulation: mainRun,
+        simulationRuns: new Map([
+          [BASE_DEMAND_ADJUSTMENT_ID, storedRunOf(mainRun)!],
+        ]),
+      });
+      store.set(branchStateAtom, branchStates);
+      let finishRun = () => {};
+      const runGate = new Promise<void>((resolve) => {
+        finishRun = resolve;
+      });
+      (lib.runSimulation as unknown as Mock).mockImplementationOnce(
+        async (...args: Parameters<typeof workerRunSimulation>) => {
+          await runGate;
+          return workerRunSimulation(...args);
+        },
+      );
+
+      renderComponent({ store });
+      await triggerRun();
+      await waitFor(() => expect(lib.runSimulation).toHaveBeenCalled());
+      store.set(worktreeAtom, {
+        ...store.get(worktreeAtom),
+        activeBranchId: MAIN_ID,
+      });
+      finishRun();
+
+      await waitFor(() =>
+        expect(
+          runLocationOf(store.get(branchStateAtom).get(SCENARIO_ID)!.simulation)
+            ?.scenarioKey,
+        ).toEqual(SCENARIO_ID),
+      );
+      const main = store.get(branchStateAtom).get(MAIN_ID)!;
+      expect(main.simulation).toBe(mainRun);
+      expect(deletedRunIds).not.toContain("main-run");
     });
   });
 

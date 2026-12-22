@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 import { useAtomCallback } from "jotai/utils";
 import type { Getter, Setter } from "jotai";
-import type { EPSResultsReader } from "src/simulation";
 import { branchStateAtom } from "src/state/branch-state";
-import type { SimulationState } from "src/state/simulation";
+import { runLocationOf } from "src/state/simulation-runs";
+import { deleteUnreferencedRuns } from "src/simulation/stored-runs";
 import { useSwitchBranch } from "./use-switch-branch";
 
 export const useDeleteBranch = () => {
@@ -26,12 +26,14 @@ export const useDeleteBranch = () => {
         branchStates.delete(branchId);
         set(branchStateAtom, branchStates);
 
-        const reader = deleted && readerOf(deleted.simulation);
-        if (!reader) return;
-        const isShared = Array.from(branchStates.values()).some(
-          (state) => readerOf(state.simulation) === reader,
-        );
-        if (!isShared) void reader.dispose().catch(() => {});
+        if (!deleted) return;
+        deleteUnreferencedRuns(branchStates.values(), [
+          runLocationOf(deleted.simulation),
+          ...Array.from(
+            deleted.simulationRuns.values(),
+            (run) => run.runLocation,
+          ),
+        ]);
       },
       [switchBranch],
     ),
@@ -39,10 +41,3 @@ export const useDeleteBranch = () => {
 
   return { deleteBranch };
 };
-
-const readerOf = (
-  simulation: SimulationState | null,
-): EPSResultsReader | undefined =>
-  simulation && "epsResultsReader" in simulation
-    ? simulation.epsResultsReader
-    : undefined;

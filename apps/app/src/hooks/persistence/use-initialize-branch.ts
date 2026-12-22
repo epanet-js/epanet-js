@@ -60,7 +60,7 @@ const branchFromMain = (
     labelManager,
     sessionHistory: new SessionHistory(mainState.hydraulicModel.version),
     simulation: mainState.simulation,
-    simulationSourceId: mainState.simulationSourceId,
+    simulationRuns: mainState.simulationRuns,
     simulationSettings: mainState.simulationSettings,
     demandAdjustments: mainState.demandAdjustments,
   };
@@ -125,7 +125,7 @@ export const buildUnloadedBranchStates = async (
       version,
       sessionHistory: new SessionHistory(version),
       simulation: mainState.simulation,
-      simulationSourceId: mainState.simulationSourceId,
+      simulationRuns: mainState.simulationRuns,
       simulationSettings: branchSimulationSettings,
       demandAdjustments,
     });
@@ -167,14 +167,14 @@ export const unloadBranch = ({
   version,
   sessionHistory,
   simulation,
-  simulationSourceId,
+  simulationRuns,
   simulationSettings,
   demandAdjustments,
 }: BranchState | UnloadedBranchState): UnloadedBranchState => ({
   version,
   sessionHistory,
   simulation,
-  simulationSourceId,
+  simulationRuns,
   simulationSettings,
   demandAdjustments,
 });

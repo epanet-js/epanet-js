@@ -2357,7 +2357,7 @@ describe("AssetPanel", () => {
             labelManager: new LabelManager(),
             sessionHistory: new SessionHistory(),
             simulation,
-            simulationSourceId: "main",
+            simulationRuns: new Map(),
             simulationSettings: defaultSimulationSettings,
           },
         ],

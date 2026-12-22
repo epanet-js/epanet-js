@@ -4,6 +4,7 @@ import type {
   QuickGraphAssetType,
   QuickGraphPropertyByAssetType,
 } from "src/lib/asset-graph";
+import type { QualitySimulationType } from "src/simulation/simulation-settings";
 
 interface AssetPanelFooterState {
   isPinned: boolean;
@@ -53,5 +54,16 @@ export const clearQuickGraphPropertyAtom = atom(
       }
       return changed ? next : prev;
     });
+  },
+);
+
+export const clearUnavailableQualityGraphsAtom = atom(
+  null,
+  (_get, set, qualityType: QualitySimulationType) => {
+    if (qualityType !== "age") set(clearQuickGraphPropertyAtom, "waterAge");
+    if (qualityType !== "trace") set(clearQuickGraphPropertyAtom, "waterTrace");
+    if (qualityType !== "chemical") {
+      set(clearQuickGraphPropertyAtom, "chemicalConcentration");
+    }
   },
 );

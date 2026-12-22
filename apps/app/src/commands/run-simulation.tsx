@@ -12,7 +12,6 @@ import {
   stagingModelDerivedAtom,
   simulationDerivedAtom,
   simulationSettingsDerivedAtom,
-  simulationSourceIdDerivedAtom,
 } from "src/state/derived-branch-state";
 import { projectSettingsAtom } from "src/state/project-settings";
 import { opfsAvailableAtom } from "src/state/opfs";
@@ -113,11 +112,6 @@ export const useRunSimulation = () => {
           const appId = getAppId();
           const scenarioKey = worktree.activeBranchId;
           const runId = nanoid();
-          const previousReader =
-            "epsResultsReader" in currentSimulation
-              ? currentSimulation.epsResultsReader
-              : undefined;
-          const previousSourceId = get(simulationSourceIdDerivedAtom);
           const runQuality =
             simulationSettings.qualitySimulationType !== "none";
           const { report, status, metadata, errorKind } =
@@ -139,11 +133,9 @@ export const useRunSimulation = () => {
             location: { appId, scenarioKey, runId },
             modelVersion: hydraulicModel.version,
             simulationSettings,
+            demandAdjustmentId: demandAdjustments.activeId,
             demandAdjustmentVersion:
-              demandAdjustments &&
               activeDemandAdjustment(demandAdjustments)?.version,
-            previousReader,
-            previousSourceId,
           });
 
           const end = performance.now();

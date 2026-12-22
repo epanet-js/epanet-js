@@ -130,7 +130,7 @@ export const setInitialState = (
         labelManager,
         sessionHistory,
         simulation: branchSimulation,
-        simulationSourceId: "main",
+        simulationRuns: new Map(),
         simulationSettings: simulationSettings ?? defaultSimulationSettings,
       },
     ],

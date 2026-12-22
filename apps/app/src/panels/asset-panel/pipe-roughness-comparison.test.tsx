@@ -120,7 +120,7 @@ const branchState = (hydraulicModel: HydraulicModel) => ({
   labelManager: new LabelManager(),
   sessionHistory: new SessionHistory(),
   simulation: initialSimulationState,
-  simulationSourceId: "main",
+  simulationRuns: new Map(),
   simulationSettings: defaultSimulationSettings,
 });
 

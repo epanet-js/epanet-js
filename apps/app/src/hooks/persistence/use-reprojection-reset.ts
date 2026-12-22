@@ -8,10 +8,12 @@ import type { HydraulicModel } from "src/hydraulic-model";
 import type { ProjectSettings } from "@epanet-js/project-settings";
 import { mapEditionsTrackerAtom } from "src/state/map";
 import { initialSimulationState } from "src/state/simulation";
+import { emptySimulationRuns } from "src/state/simulation-runs";
 import {
   stagingModelDerivedAtom,
   sessionHistoryDerivedAtom,
   simulationDerivedAtom,
+  simulationRunsDerivedAtom,
   simulationSettingsDerivedAtom,
 } from "src/state/derived-branch-state";
 import { selectionAtom } from "src/state/selection";
@@ -35,6 +37,7 @@ type ReprojectionResetInput = {
 const resetAppState = (set: Setter) => {
   set(mapEditionsTrackerAtom, new MapEditionsTracker());
   set(simulationDerivedAtom, initialSimulationState);
+  set(simulationRunsDerivedAtom, emptySimulationRuns());
   set(modeAtom, { mode: Mode.NONE });
   set(ephemeralStateAtom, { type: "none" });
   set(selectionAtom, USelection.none());

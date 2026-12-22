@@ -1,13 +1,23 @@
 import { useAtomCallback } from "jotai/utils";
 import { useCallback } from "react";
+import {
+  type DemandAdjustmentId,
+  BASE_DEMAND_ADJUSTMENT_ID,
+  isDemandAdjustmentAvailable,
+} from "@epanet-js/hydraulic-model";
 import { EPSResultsReader } from "src/simulation";
 import type { EPSSimulationResult } from "src/simulation/epanet/worker";
 import type { SimulationSettings } from "src/simulation/simulation-settings";
 import { OPFSStorage } from "src/infra/storage";
 import { branchStateAtom } from "src/state/branch-state";
-import { simulationSourceIdDerivedAtom } from "src/state/derived-branch-state";
-import { clearQuickGraphPropertyAtom } from "src/state/quick-graph";
-import type { SimulationRunLocation } from "src/state/simulation";
+import { clearUnavailableQualityGraphsAtom } from "src/state/quick-graph";
+import { worktreeAtom } from "src/state/scenarios";
+import type {
+  SimulationFinished,
+  SimulationRunLocation,
+} from "src/state/simulation";
+import { runLocationOf, storedRunOf } from "src/state/simulation-runs";
+import { deleteUnreferencedRuns } from "src/simulation/stored-runs";
 import { commitSimulationResultAtom } from "src/state/simulation-step";
 
 export type SimulationRunToRecord = {
@@ -17,9 +27,8 @@ export type SimulationRunToRecord = {
   location: SimulationRunLocation;
   modelVersion: string;
   simulationSettings: SimulationSettings;
+  demandAdjustmentId: DemandAdjustmentId;
   demandAdjustmentVersion?: string;
-  previousReader: EPSResultsReader | undefined;
-  previousSourceId: string;
 };
 
 export const useRecordSimulationRun = () => {
@@ -35,9 +44,8 @@ export const useRecordSimulationRun = () => {
           location,
           modelVersion,
           simulationSettings,
+          demandAdjustmentId,
           demandAdjustmentVersion,
-          previousReader,
-          previousSourceId,
         }: SimulationRunToRecord,
       ): Promise<EPSResultsReader | undefined> => {
         const { appId, scenarioKey, runId } = location;
@@ -49,19 +57,7 @@ export const useRecordSimulationRun = () => {
           await epsReader.initialize(metadata);
         }
 
-        if (status === "success" || status === "warning") {
-          if (simulationSettings.qualitySimulationType !== "age") {
-            set(clearQuickGraphPropertyAtom, "waterAge");
-          }
-          if (simulationSettings.qualitySimulationType !== "trace") {
-            set(clearQuickGraphPropertyAtom, "waterTrace");
-          }
-          if (simulationSettings.qualitySimulationType !== "chemical") {
-            set(clearQuickGraphPropertyAtom, "chemicalConcentration");
-          }
-        }
-
-        set(commitSimulationResultAtom, {
+        const result: SimulationFinished = {
           status,
           report,
           modelVersion,
@@ -69,23 +65,48 @@ export const useRecordSimulationRun = () => {
           demandAdjustmentVersion,
           epsResultsReader: epsReader,
           runLocation: epsReader ? { appId, scenarioKey, runId } : undefined,
-        });
-        set(simulationSourceIdDerivedAtom, scenarioKey);
+        };
 
-        if (
-          previousReader &&
-          previousReader !== epsReader &&
-          previousSourceId === scenarioKey
-        ) {
-          const branchStates = get(branchStateAtom);
-          const stillDependedOn = Array.from(branchStates.entries()).some(
-            ([id, state]) =>
-              id !== scenarioKey && state.simulationSourceId === scenarioKey,
-          );
-          if (!stillDependedOn) {
-            void previousReader.dispose().catch(() => {});
-          }
+        const branch = get(branchStateAtom).get(scenarioKey);
+        if (!branch) {
+          deleteUnreferencedRuns(get(branchStateAtom).values(), [
+            result.runLocation,
+          ]);
+          return undefined;
         }
+
+        const replacedRuns = [
+          runLocationOf(branch.simulation),
+          branch.simulationRuns.get(demandAdjustmentId)?.runLocation,
+        ];
+        const runs = new Map(branch.simulationRuns);
+        const storedRun = storedRunOf(result);
+        const adjustmentStillExists = branch.demandAdjustments
+          ? isDemandAdjustmentAvailable(
+              branch.demandAdjustments,
+              demandAdjustmentId,
+            )
+          : demandAdjustmentId === BASE_DEMAND_ADJUSTMENT_ID;
+        if (storedRun && adjustmentStillExists) {
+          runs.set(demandAdjustmentId, storedRun);
+        } else {
+          runs.delete(demandAdjustmentId);
+        }
+
+        const isActive = get(worktreeAtom).activeBranchId === scenarioKey;
+        if (epsReader && isActive) {
+          set(
+            clearUnavailableQualityGraphsAtom,
+            simulationSettings.qualitySimulationType,
+          );
+        }
+        set(commitSimulationResultAtom, {
+          branchId: scenarioKey,
+          simulation: result,
+          simulationRuns: runs,
+        });
+
+        deleteUnreferencedRuns(get(branchStateAtom).values(), replacedRuns);
 
         return epsReader;
       },

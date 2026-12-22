@@ -51,6 +51,7 @@ import {
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
 import { initialSimulationState } from "src/state/simulation";
+import { emptySimulationRuns } from "src/state/simulation-runs";
 import { worktreeAtom } from "src/state/scenarios";
 import { splitsAtom, defaultSplits } from "src/state/layout";
 import { mapEditionsTrackerAtom } from "src/state/map";
@@ -173,7 +174,7 @@ export const buildMainBranchState = ({
   labelManager: factories.labelManager,
   sessionHistory: new SessionHistory(hydraulicModel.version),
   simulation: null,
-  simulationSourceId: "main",
+  simulationRuns: emptySimulationRuns(),
   simulationSettings,
   demandAdjustments,
 });

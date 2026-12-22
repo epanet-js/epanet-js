@@ -54,7 +54,7 @@ describe("canUndo/canRedo derived atoms", () => {
       labelManager: new LabelManager(),
       sessionHistory,
       simulation: null,
-      simulationSourceId: "main",
+      simulationRuns: new Map(),
       simulationSettings: defaultSimulationSettings,
     };
     store.set(branchStateAtom, new Map([["main", branchState]]));

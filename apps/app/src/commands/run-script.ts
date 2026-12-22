@@ -66,7 +66,6 @@ import {
   demandAdjustmentsDerivedAtom,
   simulationDerivedAtom,
   simulationSettingsDerivedAtom,
-  simulationSourceIdDerivedAtom,
   stagingModelDerivedAtom,
 } from "src/state/derived-branch-state";
 import { modelFactoriesAtom } from "src/state/model-factories";
@@ -282,18 +281,14 @@ export const useRunScript = () => {
         store.get(worktreeAtom).activeBranchId === run.location.scenarioKey &&
         store.get(simulationDerivedAtom).status !== "running";
       if (isCurrent) {
-        const previous = store.get(simulationDerivedAtom);
         try {
           await recordSimulationRun({
             ...run,
             modelVersion: store.get(stagingModelDerivedAtom).version,
             simulationSettings: script.simulationSettings,
+            demandAdjustmentId: store.get(demandAdjustmentsDerivedAtom)
+              .activeId,
             demandAdjustmentVersion: script.demandAdjustmentVersion,
-            previousReader:
-              "epsResultsReader" in previous
-                ? previous.epsResultsReader
-                : undefined,
-            previousSourceId: store.get(simulationSourceIdDerivedAtom),
           });
           return true;
         } catch (error) {
