@@ -291,9 +291,13 @@ const READS: SectionDef = {
       tank: Tank;
       level: { open: number; close: number };
       continuous: boolean;
+    }
+  | {
+      type: "valve-timed-setting";
+      steps: { time: number; status: "active" | "open" | "closed" | null; setting: number }[];
     };`,
       summary:
-        "A valve's structured control from the app. A PRV's is `flow-modulating-valve`: the pressure it holds at `controlNode` for the flow through `sensorLink`, with flows in `units.flow` and pressures in `units.pressure`. A PCV's is `level-opening`: it opens fully when `tank` falls below `level.open` and closes when it rises above `level.close`, keeping its state in between; with `continuous`, its opening instead follows the level, from 100 % at `level.open` down to 0 % at `level.close`. Levels are in `units.level`.",
+        "A valve's structured control from the app. A PRV's is `flow-modulating-valve`: the pressure it holds at `controlNode` for the flow through `sensorLink`, with flows in `units.flow` and pressures in `units.pressure`. A PCV's is `level-opening`: it opens fully when `tank` falls below `level.open` and closes when it rises above `level.close`, keeping its state in between; with `continuous`, its opening instead follows the level, from 100 % at `level.open` down to 0 % at `level.close`. Levels are in `units.level`. A valve of any kind but GPV can instead hold `valve-timed-setting`: from each step's `time`, in seconds from the start of the simulation, the valve takes that step's `setting`, in the unit its kind uses; a `status` of `open` or `closed` fixes the valve fully open or closed from then on instead, and `active` or `null` puts it back to regulating at `setting`. On a PRV with a `targetNode`, only the settings apply, as the pressure to hold at that node, and each `status` is ignored.",
     },
     ...RESULTS_TYPES,
   ],
@@ -849,7 +853,7 @@ console.log(tee.label, pipes.map((p) => p.label));`,
       "control",
       "ValveControl | null",
       "The valve's structured control from the app.",
-      "Valve controls are here, not in `network.rawControls`. A PRV takes a `flow-modulating-valve` control and a PCV a `level-opening` one; the other kinds take none.",
+      "Valve controls are here, not in `network.rawControls`. A valve holds one control. Every kind but GPV takes a `valve-timed-setting` control; a PRV can take a `flow-modulating-valve` one instead and a PCV a `level-opening` one. A GPV takes none.",
     ),
     valveResults,
 
@@ -1227,14 +1231,19 @@ const SET_VALVE_CONTROL: Member = memberOf("Valve")({
       /** left out, false: fully open below level.open, closed above level.close; true, the opening follows the level between the two */
       continuous?: boolean;
     }
+  | {
+      type: "valve-timed-setting";
+      /** times in seconds from 0, each later than the one before; status left out or null, none; settings in the unit of the valve kind, not negative */
+      steps: { time: number; status?: "active" | "open" | "closed" | null; setting: number }[];
+    }
   | null
 ): void`,
   summary:
-    "Replaces a PRV's or a PCV's control as a whole, or removes it with `null`, as the controls section in the app does.",
+    "Replaces a valve's control as a whole, or removes it with `null`, as the controls section in the app does.",
   description:
-    "A PRV takes `flow-modulating-valve` and a PCV `level-opening`. Takes the shape `control` reads, so a script can read the control, change it and write it back. Assets are passed as the objects the network hands out. `setting` and `targetNode` keep their values, though a continuous `level-opening` control drives the PCV's opening in the simulation instead of `setting`. Points that break the rule in `points`, levels out of the tank's range and an open level not below the close level are kept and reported by network review. The new control reads straight away and reaches the network with the other changes.",
+    "Every kind but GPV takes `valve-timed-setting`; a PRV also takes `flow-modulating-valve` and a PCV `level-opening`. A valve holds one control, so the new one replaces whichever it had. Takes the shape `control` reads, so a script can read the control, change it and write it back. Assets are passed as the objects the network hands out. `setting` and `targetNode` keep their values, though a continuous `level-opening` control drives the PCV's opening in the simulation instead of `setting`. Points that break the rule in `points`, levels out of the tank's range, an open level not below the close level, and steps with times out of order or a negative setting are kept and reported by network review. The new control reads straight away and reaches the network with the other changes.",
   throws: [
-    "`TypeError` when the valve is neither a prv nor a pcv, `type` is not the one its kind takes, a field is not one it sets, `sensorLink` is not a link, `controlNode` is not a node, or `tank` is not a tank.",
+    "`TypeError` when the valve is a gpv, `type` is not one its kind takes, a field is not one it sets, `sensorLink` is not a link, `controlNode` is not a node, `tank` is not a tank, or a step is not `{ time, status, setting }`.",
   ],
   examples: [
     {
@@ -1248,6 +1257,10 @@ valve.setControl({ ...valve.control, controlNode: network.getNode("J1") });`,
 inlet.setKind("pcv");
 inlet.setControl({ type: "level-opening", tank: network.getNode("T1"), level: { open: 1, close: 4 } });
 inlet.setControl({ ...inlet.control, continuous: true });`,
+    },
+    {
+      code: `const valve = network.getLink("V1");
+valve.setControl({ type: "valve-timed-setting", steps: [{ time: 0, setting: 30 }, { time: 6 * 3600, setting: 45 }, { time: 22 * 3600, status: "closed", setting: 45 }] });`,
     },
   ],
 });
