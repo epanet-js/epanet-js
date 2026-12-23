@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { localizeDecimal } from "@epanet-js/i18n";
+import { Callout } from "@epanet-js/ui-kit";
 import { BaseDialog, SimpleDialogActions } from "../components/dialog";
 import { Checkbox } from "../components/form/Checkbox";
 import { useTranslate } from "src/hooks/use-translate";
@@ -47,12 +48,14 @@ export const SimulationStorageFullDialog = ({
           />
         }
       >
-        <p className="p-4 text-size-base text-default flex items-start gap-2">
-          <span className="mt-0.5 text-error">
-            <ErrorIcon />
-          </span>
-          {translate("simulationStorageFullNothingToFree")}
-        </p>
+        <div className="p-4 text-size-base text-default flex flex-col gap-4">
+          <Callout
+            variant="error"
+            Icon={ErrorIcon}
+            description={translate("simulationStorageFullCallout")}
+          />
+          <p>{translate("simulationStorageFullNothingToFree")}</p>
+        </div>
       </BaseDialog>
     );
   }
@@ -73,13 +76,13 @@ export const SimulationStorageFullDialog = ({
         />
       }
     >
-      <div className="p-4 text-size-base text-default space-y-3">
-        <p className="flex items-start gap-2">
-          <span className="mt-0.5 text-error">
-            <ErrorIcon />
-          </span>
-          {translate("simulationStorageFullExplain")}
-        </p>
+      <div className="p-4 text-size-base text-default flex flex-col gap-4">
+        <Callout
+          variant="error"
+          Icon={ErrorIcon}
+          description={translate("simulationStorageFullCallout")}
+        />
+        <p>{translate("simulationStorageFullExplain")}</p>
         <div className="flex flex-col gap-2 pl-6">
           {canFreeSavedRuns && (
             <label className="flex items-start gap-2 cursor-pointer">

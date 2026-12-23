@@ -1,8 +1,9 @@
 import type { DemandAdjustmentId } from "@epanet-js/hydraulic-model";
-import type {
-  SimulationFinished,
-  SimulationRunLocation,
-  SimulationState,
+import {
+  type SimulationFinished,
+  type SimulationRunLocation,
+  type SimulationState,
+  initialSimulationState,
 } from "src/state/simulation";
 
 export type StoredSimulationRun = Omit<
@@ -86,4 +87,17 @@ export const withoutStoredRuns = <T extends SimulationHolder>(
     }
   }
   return remaining;
+};
+
+export const withoutLostRun = <T extends SimulationHolder>(
+  branchStates: ReadonlyMap<string, T>,
+  runId: string,
+): Map<string, T> => {
+  const next = withoutStoredRuns(branchStates, new Set([runId]));
+  for (const [branchId, state] of next) {
+    if (state.simulation?.status === "running") continue;
+    if (runLocationOf(state.simulation)?.runId !== runId) continue;
+    next.set(branchId, { ...state, simulation: initialSimulationState });
+  }
+  return next;
 };

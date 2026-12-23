@@ -1,3 +1,4 @@
+import type { Getter, Setter } from "jotai";
 import { OPFSStorage, opfsUnavailableErrors } from "src/infra/storage";
 import { handleError } from "src/infra/errors";
 import type {
@@ -9,17 +10,27 @@ import {
   type StoredSimulationRun,
   runLocationOf,
 } from "src/state/simulation-runs";
+import { branchStateAtom } from "src/state/branch-state";
+import { forgetLostRunAtom } from "src/state/simulation-step";
 import { EPSResultsReader } from "./epanet/eps-results-reader";
 
 export const openStoredRun = async (
   run: StoredSimulationRun,
-): Promise<SimulationFinished> => {
+  onResultsMissingLater: () => void,
+): Promise<{ opened: SimulationFinished; isMissing: boolean }> => {
   const { appId, scenarioKey, runId } = run.runLocation;
   const reader = new EPSResultsReader(
     new OPFSStorage(appId, scenarioKey, runId),
   );
+  let isOpening = true;
+  let isMissing = false;
+  reader.onResultsMissing(() => {
+    if (isOpening) isMissing = true;
+    else onResultsMissingLater();
+  });
   await reader.initialize();
-  return { ...run, epsResultsReader: reader };
+  isOpening = false;
+  return { opened: { ...run, epsResultsReader: reader }, isMissing };
 };
 
 export const deleteUnreferencedRuns = async (
@@ -51,4 +62,14 @@ export const deleteUnreferencedRuns = async (
     );
   }
   await Promise.all(deletions);
+};
+
+export const forgetLostRun = (
+  get: Getter,
+  set: Setter,
+  location: SimulationRunLocation,
+): { wasShown: boolean } => {
+  const forgotten = set(forgetLostRunAtom, location.runId);
+  void deleteUnreferencedRuns(get(branchStateAtom).values(), [location]);
+  return forgotten;
 };

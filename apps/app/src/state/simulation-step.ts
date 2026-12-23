@@ -7,7 +7,7 @@ import {
 import { simulationDerivedAtom } from "src/state/derived-branch-state";
 import { branchStateAtom } from "src/state/branch-state";
 import { worktreeAtom } from "src/state/scenarios";
-import type { SimulationRuns } from "src/state/simulation-runs";
+import { type SimulationRuns, withoutLostRun } from "src/state/simulation-runs";
 
 // All writes land in one batch so simulationResultsAsyncDerivedAtom never
 // recomputes against the incoming step paired with the outgoing reader, which
@@ -55,6 +55,24 @@ export const showStoredSimulationAtom = atom(
         ? null
         : Math.min(get(simulationStepAtom) ?? 0, timestepCount - 1),
     );
+  },
+);
+
+export const forgetLostRunAtom = atom(
+  null,
+  (get, set, runId: string): { wasShown: boolean } => {
+    const branchStates = get(branchStateAtom);
+    const next = withoutLostRun(branchStates, runId);
+    const hasChanged = [...next].some(
+      ([branchId, state]) => branchStates.get(branchId) !== state,
+    );
+    if (hasChanged) set(branchStateAtom, next);
+    const activeBranchId = get(worktreeAtom).activeBranchId;
+    const wasShown =
+      next.get(activeBranchId)?.simulation !==
+      branchStates.get(activeBranchId)?.simulation;
+    if (wasShown) set(simulationStepAtom, null);
+    return { wasShown };
   },
 );
 

@@ -282,7 +282,7 @@ export const useRunScript = () => {
         store.get(simulationDerivedAtom).status !== "running";
       if (isCurrent) {
         try {
-          await recordSimulationRun({
+          const { isMissing } = await recordSimulationRun({
             ...run,
             modelVersion: store.get(stagingModelDerivedAtom).version,
             simulationSettings: script.simulationSettings,
@@ -290,7 +290,7 @@ export const useRunScript = () => {
               .activeId,
             demandAdjustmentVersion: script.demandAdjustmentVersion,
           });
-          return true;
+          if (!isMissing) return true;
         } catch (error) {
           captureError(error as Error);
         }

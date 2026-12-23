@@ -17,7 +17,11 @@ import type {
   SimulationRunLocation,
 } from "src/state/simulation";
 import { runLocationOf, storedRunOf } from "src/state/simulation-runs";
-import { deleteUnreferencedRuns } from "src/simulation/stored-runs";
+import {
+  deleteUnreferencedRuns,
+  forgetLostRun,
+} from "src/simulation/stored-runs";
+import { useNotifyResultsLost } from "src/hooks/use-notify-results-lost";
 import { commitSimulationResultAtom } from "src/state/simulation-step";
 
 export type SimulationRunToRecord = {
@@ -31,7 +35,13 @@ export type SimulationRunToRecord = {
   demandAdjustmentVersion?: string;
 };
 
+export type RecordedSimulationRun = {
+  epsReader: EPSResultsReader | undefined;
+  isMissing: boolean;
+};
+
 export const useRecordSimulationRun = () => {
+  const notifyResultsLost = useNotifyResultsLost();
   return useAtomCallback(
     useCallback(
       async (
@@ -47,37 +57,50 @@ export const useRecordSimulationRun = () => {
           demandAdjustmentId,
           demandAdjustmentVersion,
         }: SimulationRunToRecord,
-      ): Promise<EPSResultsReader | undefined> => {
+      ): Promise<RecordedSimulationRun> => {
         const { appId, scenarioKey, runId } = location;
         let epsReader: EPSResultsReader | undefined = undefined;
+        let isMissing = false;
 
         if (status === "success" || status === "warning") {
           const storage = new OPFSStorage(appId, scenarioKey, runId);
           epsReader = new EPSResultsReader(storage);
+          let isOpening = true;
+          epsReader.onResultsMissing(() => {
+            if (isOpening) isMissing = true;
+            else if (forgetLostRun(get, set, location).wasShown) {
+              notifyResultsLost();
+            }
+          });
           await epsReader.initialize(metadata);
+          isOpening = false;
         }
 
+        const usableReader = isMissing ? undefined : epsReader;
         const result: SimulationFinished = {
-          status,
+          status: isMissing ? "failure" : status,
           report,
           modelVersion,
           settingsVersion: simulationSettings.version,
           demandAdjustmentVersion,
-          epsResultsReader: epsReader,
-          runLocation: epsReader ? { appId, scenarioKey, runId } : undefined,
+          epsResultsReader: usableReader,
+          runLocation: usableReader ? location : undefined,
         };
+        const lostRun = isMissing ? location : undefined;
 
         const branch = get(branchStateAtom).get(scenarioKey);
         if (!branch) {
           void deleteUnreferencedRuns(get(branchStateAtom).values(), [
             result.runLocation,
+            lostRun,
           ]);
-          return undefined;
+          return { epsReader: undefined, isMissing };
         }
 
         const replacedRuns = [
           runLocationOf(branch.simulation),
           branch.simulationRuns.get(demandAdjustmentId)?.runLocation,
+          lostRun,
         ];
         const runs = new Map(branch.simulationRuns);
         const storedRun = storedRunOf(result);
@@ -94,7 +117,7 @@ export const useRecordSimulationRun = () => {
         }
 
         const isActive = get(worktreeAtom).activeBranchId === scenarioKey;
-        if (epsReader && isActive) {
+        if (usableReader && isActive) {
           set(
             clearUnavailableQualityGraphsAtom,
             simulationSettings.qualitySimulationType,
@@ -111,9 +134,9 @@ export const useRecordSimulationRun = () => {
           replacedRuns,
         );
 
-        return epsReader;
+        return { epsReader: usableReader, isMissing };
       },
-      [],
+      [notifyResultsLost],
     ),
   );
 };

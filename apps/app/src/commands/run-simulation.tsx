@@ -132,7 +132,7 @@ export const useRunSimulation = () => {
 
           isCompleted = true;
 
-          const epsReader = await recordSimulationRun({
+          const { epsReader, isMissing } = await recordSimulationRun({
             status,
             report,
             metadata,
@@ -146,6 +146,11 @@ export const useRunSimulation = () => {
 
           const end = performance.now();
           const duration = end - start;
+
+          if (isMissing) {
+            setDialogState({ type: "simulationStorageError", kind: "storage" });
+            return;
+          }
 
           if (options?.onContinue && status === "success") {
             setDialogState(null);

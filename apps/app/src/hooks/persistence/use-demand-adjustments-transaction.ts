@@ -35,8 +35,10 @@ import {
 } from "src/state/simulation-runs";
 import {
   deleteUnreferencedRuns,
+  forgetLostRun,
   openStoredRun,
 } from "src/simulation/stored-runs";
+import { useNotifyResultsLost } from "src/hooks/use-notify-results-lost";
 import { handleError } from "src/infra/errors";
 import { opfsUnavailableErrors } from "src/infra/storage";
 import { showStoredSimulationAtom } from "src/state/simulation-step";
@@ -50,6 +52,7 @@ import { useWriteFailureHandler } from "src/hooks/persistence/use-write-failure-
 export const useDemandAdjustmentsTransaction = () => {
   const setDialog = useSetAtom(dialogAtom);
   const onWriteFailure = useWriteFailureHandler();
+  const notifyResultsLost = useNotifyResultsLost();
 
   const transact = useAtomCallback(
     useCallback(
@@ -77,7 +80,7 @@ export const useDemandAdjustmentsTransaction = () => {
 
         set(demandAdjustmentsDerivedAtom, next);
         set(projectDataVersionAtom, nanoid());
-        followSimulationRuns(get, set, next, activeChanged);
+        followSimulationRuns(get, set, next, activeChanged, notifyResultsLost);
 
         const worktree = get(worktreeAtom);
         const branchId = worktree.activeBranchId;
@@ -112,7 +115,7 @@ export const useDemandAdjustmentsTransaction = () => {
 
         return true;
       },
-      [setDialog, onWriteFailure],
+      [setDialog, onWriteFailure, notifyResultsLost],
     ),
   );
 
@@ -124,6 +127,7 @@ const followSimulationRuns = (
   set: Setter,
   next: DemandAdjustments,
   activeChanged: boolean,
+  notifyResultsLost: () => void,
 ) => {
   const runs = get(simulationRunsDerivedAtom);
   const adjustmentIds = new Set([
@@ -150,7 +154,7 @@ const followSimulationRuns = (
     stored.runLocation.runId !== shownRunId &&
     isShowableOnActiveBranch(get, stored, next)
   ) {
-    void showStoredRun(get, set, stored, next.activeId);
+    void showStoredRun(get, set, stored, next.activeId, notifyResultsLost);
   }
 };
 
@@ -174,11 +178,16 @@ const showStoredRun = async (
   set: Setter,
   stored: StoredSimulationRun,
   adjustmentId: DemandAdjustmentId,
+  notifyResultsLost: () => void,
 ) => {
   const branchId = get(worktreeAtom).activeBranchId;
-  let opened: SimulationFinished;
+  let opening: { opened: SimulationFinished; isMissing: boolean };
   try {
-    opened = await openStoredRun(stored);
+    opening = await openStoredRun(stored, () => {
+      if (forgetLostRun(get, set, stored.runLocation).wasShown) {
+        notifyResultsLost();
+      }
+    });
   } catch (error) {
     handleError(error, {
       as: "Opening a stored simulation run failed",
@@ -194,6 +203,14 @@ const showStoredRun = async (
     get(demandAdjustmentsDerivedAtom).activeId === adjustmentId &&
     get(simulationRunsDerivedAtom).get(adjustmentId) === stored &&
     displayed.status !== "running";
+
+  const { opened, isMissing } = opening;
+  if (isMissing) {
+    forgetLostRun(get, set, stored.runLocation);
+    if (isStillWanted) notifyResultsLost();
+    return;
+  }
+
   const hasResults = (opened.epsResultsReader?.timestepCount ?? 0) > 0;
   if (!isStillWanted || !hasResults) return;
 

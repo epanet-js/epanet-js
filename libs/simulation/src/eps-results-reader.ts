@@ -245,16 +245,21 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   private nodeMaxPressureTime: Uint32Array | null = null;
   private hasLinkLeakage = false;
   private hasNodeLeakage = false;
-  // Diagnostic only: reported with read failures to tell a superseded run
-  // (disposed, its directory deleted) apart from results vanishing under a
-  // live one. Does not gate reads.
+  // Tells a superseded run (disposed, its directory deleted) apart from
+  // results vanishing under a live one. Does not gate reads.
   private wasDisposed = false;
+  private resultsMissingListener: (() => void) | null = null;
+  private hasReportedMissing = false;
 
   constructor(
     storage: S,
     private readonly reporter: ResultsErrorReporter = consoleReporter,
   ) {
     this.storage = storage;
+  }
+
+  onResultsMissing(listener: () => void): void {
+    this.resultsMissingListener = listener;
   }
 
   async initialize(
@@ -274,7 +279,11 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   private async hasStoredData(key: string): Promise<boolean> {
     try {
       return (await this.storage.getFile(key)).size > 0;
-    } catch {
+    } catch (error) {
+      this.readFailed(error, {
+        as: "epsResultsReader: results file check failed",
+        contexts: { "simulation results": { file: key } },
+      });
       return false;
     }
   }
@@ -384,18 +393,14 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     try {
       const read = this.seriesReadOf(assetId, assetType, property);
       if (!read) return null;
-      const series = this.storage
-        .readBlockSeries(
-          read.key,
-          read.baseOffset,
-          FLOAT_SIZE,
-          read.blockSize,
-          this.metadata.simulationMetadata.reportingStepsCount,
-        )
-        .then((values) => this.seriesFrom(read, values));
-      return assetType === "pump" && property === "head"
-        ? await series
-        : series;
+      const values = await this.storage.readBlockSeries(
+        read.key,
+        read.baseOffset,
+        FLOAT_SIZE,
+        read.blockSize,
+        this.metadata.simulationMetadata.reportingStepsCount,
+      );
+      return this.seriesFrom(read, values);
     } catch (error) {
       this.seriesReadFailed(error);
       return null;
@@ -434,7 +439,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
   }
 
   private seriesReadFailed(error: unknown): void {
-    this.reporter.readFailed(error, {
+    this.readFailed(error, {
       as: "epsResultsReader: time series read failed",
       contexts: { "simulation results": { wasDisposed: this.wasDisposed } },
     });
@@ -554,7 +559,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
 
       return { pumpPositionByLinkIndex, pumpEnergy };
     } catch (error) {
-      this.reporter.readFailed(error, {
+      this.readFailed(error, {
         as: "epsResultsReader: pump energy read failed",
       });
       return emptyResult;
@@ -595,8 +600,10 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       this.nodeMaxHeadTime = new Uint32Array(b5);
       this.nodeMinPressureTime = new Uint32Array(b6);
       this.nodeMaxPressureTime = new Uint32Array(b7);
-    } catch {
-      // File absent for old/single-step simulations — ranges stay null.
+    } catch (error) {
+      this.readFailed(error, {
+        as: "epsResultsReader: node stats read failed",
+      });
     }
   }
 
@@ -857,7 +864,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     } catch (error) {
       // Cancellation must propagate; only OPFS-unavailable reads degrade.
       if (errorName(error) === "AbortError") throw error;
-      this.reporter.readFailed(error, {
+      this.readFailed(error, {
         as: "epsResultsReader: iterate time series read failed",
         contexts: { "simulation results": { wasDisposed: this.wasDisposed } },
       });
@@ -883,8 +890,10 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     if (pumpCount > 0) {
       try {
         pumpStatusFile = await this.storage.getFile(PUMP_STATUS_KEY);
-      } catch {
-        // Pump status file unavailable
+      } catch (error) {
+        this.readFailed(error, {
+          as: "epsResultsReader: pump status read failed",
+        });
       }
     }
 
@@ -1250,22 +1259,22 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         results.length,
       );
 
-      const tankVolumesForTimestep = await this.readOptionalSlice(
+      const tankVolumesForTimestep = await this.readRecordedSlice(
         TANK_VOLUMES_KEY,
         tankVolumes,
       );
 
-      const pumpStatuses = await this.readOptionalSlice(
+      const pumpStatuses = await this.readRecordedSlice(
         PUMP_STATUS_KEY,
         pumpStatus,
       );
 
-      const linkLeakageForTimestep = await this.readOptionalSlice(
+      const linkLeakageForTimestep = await this.readRecordedSlice(
         LINK_LEAKAGE_KEY,
         linkLeakage,
       );
 
-      const nodeLeakageForTimestep = await this.readOptionalSlice(
+      const nodeLeakageForTimestep = await this.readRecordedSlice(
         NODE_LEAKAGE_KEY,
         nodeLeakage,
       );
@@ -1299,10 +1308,10 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       );
       return this.timestepReaderOf(
         timestepData,
-        this.readOptionalSliceSync(TANK_VOLUMES_KEY, tankVolumes),
-        this.readOptionalSliceSync(PUMP_STATUS_KEY, pumpStatus),
-        this.readOptionalSliceSync(LINK_LEAKAGE_KEY, linkLeakage),
-        this.readOptionalSliceSync(NODE_LEAKAGE_KEY, nodeLeakage),
+        this.readRecordedSliceSync(TANK_VOLUMES_KEY, tankVolumes),
+        this.readRecordedSliceSync(PUMP_STATUS_KEY, pumpStatus),
+        this.readRecordedSliceSync(LINK_LEAKAGE_KEY, linkLeakage),
+        this.readRecordedSliceSync(NODE_LEAKAGE_KEY, nodeLeakage),
       );
     } catch (error) {
       this.timestepReadFailed(error, timestepIndex);
@@ -1404,8 +1413,20 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     );
   }
 
+  private readFailed(error: unknown, failure: ReadFailure): void {
+    if (
+      errorName(error) === "NotFoundError" &&
+      !this.wasDisposed &&
+      !this.hasReportedMissing
+    ) {
+      this.hasReportedMissing = true;
+      this.resultsMissingListener?.();
+    }
+    this.reporter.readFailed(error, failure);
+  }
+
   private timestepReadFailed(error: unknown, timestepIndex: number): void {
-    this.reporter.readFailed(error, {
+    this.readFailed(error, {
       as: "epsResultsReader: timestep read failed",
       contexts: {
         "simulation results": {
@@ -1472,7 +1493,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         timestepBlockSize,
       };
     } catch (error) {
-      this.reporter.readFailed(error, {
+      this.readFailed(error, {
         as: "epsResultsReader: metadata read failed",
       });
       return EPSResultsReader.EMPTY_METADATA;
@@ -1583,7 +1604,7 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
     return new Float32Array(data);
   }
 
-  private async readOptionalSlice(
+  private async readRecordedSlice(
     key: string,
     slice: Slice | null,
   ): Promise<Float32Array | null> {
@@ -1595,12 +1616,16 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
         slice.length,
       );
       return new Float32Array(data);
-    } catch {
+    } catch (error) {
+      this.readFailed(error, {
+        as: "epsResultsReader: results file read failed",
+        contexts: { "simulation results": { file: key } },
+      });
       return null;
     }
   }
 
-  private readOptionalSliceSync(
+  private readRecordedSliceSync(
     this: EPSResultsReader<SyncKeyBufferStore>,
     key: string,
     slice: Slice | null,
@@ -1610,7 +1635,11 @@ export class EPSResultsReader<S extends IKeyBufferStore = IKeyBufferStore> {
       return new Float32Array(
         this.storage.readSliceSync(key, slice.offset, slice.length),
       );
-    } catch {
+    } catch (error) {
+      this.readFailed(error, {
+        as: "epsResultsReader: results file read failed",
+        contexts: { "simulation results": { file: key } },
+      });
       return null;
     }
   }

@@ -24,7 +24,7 @@ const appReporter: ResultsErrorReporter = {
     handleError(error, {
       as,
       ignore,
-      warn: opfsUnavailableErrors,
+      warn: [...opfsUnavailableErrors, "NotFoundError"],
       onUnexpected: "capture",
       contexts,
     }),
