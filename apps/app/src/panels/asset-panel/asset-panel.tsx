@@ -118,7 +118,6 @@ import {
 } from "src/components/form/fields";
 import { localizeDecimal } from "@epanet-js/i18n";
 import { useTranslateUnit } from "src/hooks/use-translate-unit";
-import { useFeatureFlag } from "src/hooks/use-feature-flags";
 import { useQuickGraph } from "./quick-graph";
 import {
   useAssetComparison,
@@ -2313,13 +2312,11 @@ const ValveEditor = ({
 
   const isPrv = valve.kind === "prv";
   const isPcv = valve.kind === "pcv";
-  const isTimedControlsOn = useFeatureFlag("FLAG_VALVE_TIMED_CONTROLS");
-  const canBeTimeBased = isTimedControlsOn && valve.kind !== "gpv";
-  const showControls = isPrv || isPcv || canBeTimeBased;
+  const showControls = valve.kind !== "gpv";
   const valveControl = showControls
     ? getValveControl(hydraulicModel.controlsLookup, valve.id)
     : null;
-  const timeBased: ValveTimeBasedConfig | undefined = canBeTimeBased
+  const timeBased: ValveTimeBasedConfig | undefined = showControls
     ? {
         initialStatus: valve.initialStatus,
         initialSetting: valve.setting ?? 0,
