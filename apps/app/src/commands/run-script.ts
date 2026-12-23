@@ -268,7 +268,7 @@ export const useRunScript = () => {
         simulationSettings: SimulationSettings;
         demandAdjustmentVersion: string | undefined;
       },
-    ): Promise<boolean> => {
+    ): Promise<ScriptRunKept> => {
       const isCurrent =
         script.areEditsInModel &&
         (script.hasEdits ||
@@ -290,16 +290,13 @@ export const useRunScript = () => {
               .activeId,
             demandAdjustmentVersion: script.demandAdjustmentVersion,
           });
-          if (!isMissing) return true;
+          return isMissing ? "missing" : "kept";
         } catch (error) {
           captureError(error as Error);
         }
       }
-      const { appId, scenarioKey, runId } = run.location;
-      void new OPFSStorage(appId, scenarioKey, runId)
-        .clearRun()
-        .catch(() => {});
-      return false;
+      clearScriptRun(run.location);
+      return "changed";
     },
     [store, recordSimulationRun],
   );
@@ -408,7 +405,12 @@ export const useRunScript = () => {
           editionBlockRef.current && EDITS_BLOCKED[editionBlockRef.current],
         pipeDefaults: pipeDefaultsOf(store.get(projectSettingsAtom)),
         parameterValues,
-        simulate: simulateForScript(store, simulationSettings, scriptRuns),
+        simulate: simulateForScript(
+          store,
+          simulationSettings,
+          scriptRuns,
+          addLine,
+        ),
         fetchElevations: (positions) =>
           fetchElevations(positions.map(([lng, lat]) => ({ lng, lat }))),
         onEvent,
@@ -464,21 +466,7 @@ export const useRunScript = () => {
                   )
                 : demandAdjustments,
             ),
-          }).then((isKept) =>
-            addLine(
-              isKept
-                ? {
-                    type: "text",
-                    level: "log",
-                    text: "The app's simulation results now show this script's last run.",
-                  }
-                : {
-                    type: "text",
-                    level: "warn",
-                    text: "This script's last run was not kept as the app's simulation results: the network, the simulation settings or the scenario changed while the script ran.",
-                  },
-            ),
-          );
+          }).then((kept) => addLine(KEPT_RUN_LINES[kept]));
         }
         if (store.get(dialogAtom)?.type === "scriptRun") setDialog(null);
         showScriptOutput();
@@ -533,6 +521,7 @@ const simulateForScript =
     store: ReturnType<typeof useStore>,
     simulationSettings: SimulationSettings,
     runs: Map<string, ScriptSimulationRecord>,
+    addLine: (line: ScriptConsoleLine) => void,
   ) =>
   async (inp: SimulationInp): Promise<ScriptSimulationRun> => {
     if (
@@ -547,7 +536,7 @@ const simulateForScript =
       const scenarioKey = store.get(worktreeAtom).activeBranchId;
       const runId = nanoid();
       const runQuality = simulationSettings.qualitySimulationType !== "none";
-      const { status, report, metadata } = await runSimulation(
+      const { status, report, metadata, errorKind } = await runSimulation(
         inp,
         appId,
         undefined,
@@ -555,6 +544,9 @@ const simulateForScript =
         scenarioKey,
         runId,
       );
+      if (errorKind === "quota" || errorKind === "storage") {
+        addLine(RESULTS_NOT_SAVED_LINES[errorKind]);
+      }
       const location = { appId, scenarioKey, runId };
       runs.set(runId, { status, report, metadata, location });
       const hasResults = status === "success" || status === "warning";
@@ -573,6 +565,48 @@ const simulateForScript =
       store.set(isScriptSimulatingAtom, false);
     }
   };
+
+type ScriptRunKept = "kept" | "changed" | "missing";
+
+const KEPT_RUN_LINES: Record<ScriptRunKept, ScriptConsoleLine> = {
+  kept: {
+    type: "text",
+    level: "log",
+    text: "The app's simulation results now show this script's last run.",
+  },
+  changed: {
+    type: "text",
+    level: "warn",
+    text: "This script's last run was not kept as the app's simulation results: the network, the simulation settings or the scenario changed while the script ran.",
+  },
+  missing: {
+    type: "text",
+    level: "warn",
+    text: "This script's last run was not kept as the app's simulation results: its results are no longer available in your browser's storage. Run the script again to keep them.",
+  },
+};
+
+const RESULTS_NOT_SAVED_LINES: Record<"quota" | "storage", ScriptConsoleLine> =
+  {
+    quota: {
+      type: "text",
+      level: "error",
+      text: "The simulation ran successfully, but its results couldn't be saved: your browser ran out of storage space. Free up disk space, then run the script again.",
+    },
+    storage: {
+      type: "text",
+      level: "error",
+      text: "The simulation ran successfully, but its results couldn't be saved to your browser's storage. Run the script again.",
+    },
+  };
+
+const clearScriptRun = ({
+  appId,
+  scenarioKey,
+  runId,
+}: SimulationRunLocation) => {
+  void new OPFSStorage(appId, scenarioKey, runId).clearRun().catch(() => {});
+};
 
 const EDITS_BLOCKED: Record<EditionBlock, string> = {
   branchLocked:
