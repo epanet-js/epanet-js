@@ -87,6 +87,16 @@ describe("rebuildDbFromMemory", () => {
     expect(holdSessionLock).toHaveBeenCalledWith("tab-fresh");
   });
 
+  it("holds the new pool's lock before creating it, so no other tab can take it for a closed one", async () => {
+    reinstallSahpool.mockResolvedValue("sahpool");
+
+    await rebuildDbFromMemory(anInput());
+
+    expect(holdSessionLock.mock.invocationCallOrder[0]).toBeLessThan(
+      reinstallSahpool.mock.invocationCallOrder[0],
+    );
+  });
+
   it("falls back to memory and records why when OPFS cannot be reinstalled", async () => {
     reinstallSahpool.mockResolvedValue("memory");
     sahpoolFailure.mockReturnValue({

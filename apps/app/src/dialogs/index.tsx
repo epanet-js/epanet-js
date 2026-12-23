@@ -31,6 +31,7 @@ import { SimulationReportDialog } from "src/dialogs/simulation-report";
 import { SimulationSummaryDialog } from "src/dialogs/simulation-summary";
 import { SimulationOutOfMemoryDialog } from "src/dialogs/simulation-out-of-memory";
 import { SimulationStorageErrorDialog } from "src/dialogs/simulation-storage-error";
+import { SimulationStorageFullDialog } from "src/dialogs/simulation-storage-full";
 import { UnsavedChangesDialog } from "src/dialogs/unsaved-changes";
 import { AlertInpOutputDialog } from "src/dialogs/alert-inp-output";
 import { AlertExportInpDialog } from "src/dialogs/alert-export-inp";
@@ -155,7 +156,16 @@ export const Dialogs = memo(function Dialogs() {
         userTracking.capture({ name: "simulationOutOfMemory.seen" });
       }
       if (dialog.type === "simulationStorageError") {
-        userTracking.capture({ name: "simulationStorageError.seen" });
+        userTracking.capture({
+          name: "simulationStorageError.seen",
+          kind: dialog.kind,
+        });
+      }
+      if (dialog.type === "simulationStorageFull") {
+        userTracking.capture({
+          name: "simulationStorageError.seen",
+          kind: "quota",
+        });
       }
       if (dialog.type === "unexpectedError") {
         userTracking.capture({ name: "unexpectedError.seen" });
@@ -201,6 +211,9 @@ export const Dialogs = memo(function Dialogs() {
   }
   if (dialog.type === "simulationStorageError") {
     return <SimulationStorageErrorDialog onClose={onClose} />;
+  }
+  if (dialog.type === "simulationStorageFull") {
+    return <SimulationStorageFullDialog modal={dialog} onClose={onClose} />;
   }
   if (dialog.type === "importCustomerPointsWizard") {
     return <ImportCustomerPointsWizard isOpen={true} onClose={onClose} />;

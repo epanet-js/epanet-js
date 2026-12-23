@@ -5,4 +5,7 @@ export {
   getAvailableStorageBytes,
   createTempFile,
   cleanupStaleOPFS,
+  listSimulationAppIds,
+  measureSimulationBytes,
+  measureOpfsBytes,
 } from "./opfs-storage";

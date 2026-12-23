@@ -136,7 +136,7 @@ const followSimulationRuns = (
       simulationRunsDerivedAtom,
       new Map([...runs].filter(([id]) => adjustmentIds.has(id))),
     );
-    deleteUnreferencedRuns(
+    void deleteUnreferencedRuns(
       get(branchStateAtom).values(),
       deletedRuns.map(([, run]) => run.runLocation),
     );
@@ -202,7 +202,7 @@ const showStoredRun = async (
     opened.epsResultsReader?.qualityType ?? "none",
   );
   set(showStoredSimulationAtom, opened);
-  deleteUnreferencedRuns(get(branchStateAtom).values(), [
+  void deleteUnreferencedRuns(get(branchStateAtom).values(), [
     runLocationOf(displayed),
   ]);
 };

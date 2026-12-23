@@ -50,3 +50,40 @@ export const runLocationOf = (
   simulation && "runLocation" in simulation
     ? simulation.runLocation
     : undefined;
+
+export const storedRunsNotShown = (
+  holders: Iterable<SimulationHolder>,
+): SimulationRunLocation[] => {
+  const branches = [...holders];
+  const shown = new Set(
+    branches.flatMap(({ simulation }) => {
+      const location = runLocationOf(simulation);
+      return location ? [location.runId] : [];
+    }),
+  );
+  const notShown = new Map<string, SimulationRunLocation>();
+  for (const { simulationRuns } of branches) {
+    for (const { runLocation } of simulationRuns.values()) {
+      if (!shown.has(runLocation.runId)) {
+        notShown.set(runLocation.runId, runLocation);
+      }
+    }
+  }
+  return [...notShown.values()];
+};
+
+export const withoutStoredRuns = <T extends SimulationHolder>(
+  branchStates: ReadonlyMap<string, T>,
+  runIds: ReadonlySet<string>,
+): Map<string, T> => {
+  const remaining = new Map(branchStates);
+  for (const [branchId, state] of branchStates) {
+    const kept = [...state.simulationRuns].filter(
+      ([, run]) => !runIds.has(run.runLocation.runId),
+    );
+    if (kept.length !== state.simulationRuns.size) {
+      remaining.set(branchId, { ...state, simulationRuns: new Map(kept) });
+    }
+  }
+  return remaining;
+};

@@ -49,6 +49,12 @@ export const runSimulation = withDebugInstrumentation(
         : undefined;
       if (result.errorKind === "oom") {
         captureWarning(`Out of memory: ${result.jsError}`, undefined, contexts);
+      } else if (result.errorKind === "quota") {
+        captureWarning(
+          `Simulation results storage is full: ${result.jsError}`,
+          undefined,
+          contexts,
+        );
       } else if (result.errorKind === "storage") {
         captureWarning(
           `Simulation results storage failed: ${result.jsError}`,

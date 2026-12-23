@@ -30,10 +30,13 @@ export class OPFSStorage implements IKeyBufferStore, ISyncKeyBufferReader {
     // @ts-expect-error createSyncAccessHandle is only available in Web Workers (lib.webworker.d.ts)
     // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-assignment
     const accessHandle = await fileHandle.createSyncAccessHandle();
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    accessHandle.write(data);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-    accessHandle.close();
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      accessHandle.write(data);
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      accessHandle.close();
+    }
   }
 
   async openSyncReads(filenames: string[]): Promise<void> {
@@ -274,6 +277,44 @@ export async function cleanupStaleOPFS(
   await removeUnusedAppDirs(TEMP_ROOT_DIR, currentAppId, isAppInUse);
 }
 
+export async function listSimulationAppIds(): Promise<string[]> {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const rootDir = await root.getDirectoryHandle(ROOT_DIR);
+    const appIds: string[] = [];
+    for await (const [name, handle] of rootDir.entries()) {
+      if (handle.kind === "directory") appIds.push(name);
+    }
+    return appIds;
+  } catch {
+    return [];
+  }
+}
+
+export const measureSimulationBytes = (...path: string[]): Promise<number> =>
+  measureOpfsBytes(ROOT_DIR, ...path);
+
+export async function measureOpfsBytes(...path: string[]): Promise<number> {
+  try {
+    let dir = await navigator.storage.getDirectory();
+    for (const name of path) dir = await dir.getDirectoryHandle(name);
+    return await directoryBytes(dir);
+  } catch {
+    return 0;
+  }
+}
+
+async function directoryBytes(dir: FileSystemDirectoryHandle): Promise<number> {
+  let total = 0;
+  for await (const [, handle] of dir.entries()) {
+    total +=
+      handle.kind === "file"
+        ? (await handle.getFile()).size
+        : await directoryBytes(handle);
+  }
+  return total;
+}
+
 async function getRootDir(): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory();
   return await root.getDirectoryHandle(ROOT_DIR, { create: true });
@@ -290,16 +331,15 @@ async function removeUnusedAppDirs(
   isAppInUse: (appId: string) => Promise<boolean>,
 ): Promise<void> {
   let rootDir: FileSystemDirectoryHandle;
+  const appIds: string[] = [];
   try {
     const root = await navigator.storage.getDirectory();
     rootDir = await root.getDirectoryHandle(rootName);
+    for await (const appId of rootDir.keys()) {
+      if (appId !== currentAppId) appIds.push(appId);
+    }
   } catch {
     return;
-  }
-
-  const appIds: string[] = [];
-  for await (const appId of rootDir.keys()) {
-    if (appId !== currentAppId) appIds.push(appId);
   }
 
   for (const appId of appIds) {

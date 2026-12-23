@@ -69,7 +69,7 @@ export const useRecordSimulationRun = () => {
 
         const branch = get(branchStateAtom).get(scenarioKey);
         if (!branch) {
-          deleteUnreferencedRuns(get(branchStateAtom).values(), [
+          void deleteUnreferencedRuns(get(branchStateAtom).values(), [
             result.runLocation,
           ]);
           return undefined;
@@ -106,7 +106,10 @@ export const useRecordSimulationRun = () => {
           simulationRuns: runs,
         });
 
-        deleteUnreferencedRuns(get(branchStateAtom).values(), replacedRuns);
+        void deleteUnreferencedRuns(
+          get(branchStateAtom).values(),
+          replacedRuns,
+        );
 
         return epsReader;
       },

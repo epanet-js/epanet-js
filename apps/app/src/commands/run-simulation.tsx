@@ -35,6 +35,10 @@ import {
 } from "src/lib/network-review";
 import { useReviewChecks } from "src/hooks/use-review-checks";
 import { errorName, handleError } from "src/infra/errors";
+import {
+  measureFreeableSimulationSpace,
+  removeClosedTabsLeftovers,
+} from "src/commands/free-simulation-space";
 export const runSimulationShortcut = "shift+enter";
 
 // Small models settle well inside this, so the dialog never flashes for them.
@@ -51,6 +55,7 @@ export const useRunSimulation = () => {
   const isCheckingRef = useRef(false);
   const recordSimulationRun = useRecordSimulationRun();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
+  const isFreeSimulationSpaceOn = useFeatureFlag("FLAG_FREE_SIMULATION_SPACE");
 
   const runSimulation = useAtomCallback(
     useCallback(
@@ -114,6 +119,7 @@ export const useRunSimulation = () => {
           const runId = nanoid();
           const runQuality =
             simulationSettings.qualitySimulationType !== "none";
+          if (isFreeSimulationSpaceOn) await removeClosedTabsLeftovers();
           const { report, status, metadata, errorKind } =
             await runSimulationWorker(
               inp,
@@ -152,8 +158,23 @@ export const useRunSimulation = () => {
             return;
           }
 
-          if (status === "failure" && errorKind === "storage") {
-            setDialogState({ type: "simulationStorageError" });
+          if (
+            status === "failure" &&
+            errorKind === "quota" &&
+            isFreeSimulationSpaceOn
+          ) {
+            setDialogState({
+              type: "simulationStorageFull",
+              ...(await measureFreeableSimulationSpace(get)),
+            });
+            return;
+          }
+
+          if (
+            status === "failure" &&
+            (errorKind === "storage" || errorKind === "quota")
+          ) {
+            setDialogState({ type: "simulationStorageError", kind: errorKind });
             return;
           }
 
@@ -303,6 +324,7 @@ export const useRunSimulation = () => {
         ensureFresh,
         recordSimulationRun,
         isInpBufferOn,
+        isFreeSimulationSpaceOn,
       ],
     ),
   );

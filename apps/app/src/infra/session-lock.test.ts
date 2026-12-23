@@ -3,6 +3,7 @@ import {
   canDetectLiveSessions,
   holdSessionLock,
   isSessionAlive,
+  otherLiveSessionIds,
   tryHoldSessionLock,
 } from "./session-lock";
 
@@ -12,6 +13,7 @@ const createLockManagerStub = () => {
   const held = new Set<string>();
   return {
     held,
+    query: () => Promise.resolve({ held: [...held].map((name) => ({ name })) }),
     request: (
       name: string,
       optionsOrCallback: { ifAvailable?: boolean } | LockCallback,
@@ -116,5 +118,16 @@ describe("session lock", () => {
 
     stubLocks(undefined);
     expect(await canDetectLiveSessions()).toBe(false);
+  });
+
+  it("lists the sessions other tabs hold, not this tab's or the probe", async () => {
+    const locks = createLockManagerStub();
+    stubLocks(locks);
+    await holdSessionLock("this-tab");
+    locks.held.add("epanet-session-other-tab");
+    locks.held.add("epanet-session-probe");
+    locks.held.add("unrelated-lock");
+
+    expect(await otherLiveSessionIds()).toEqual(["other-tab"]);
   });
 });

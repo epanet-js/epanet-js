@@ -13,6 +13,7 @@ import { SimulationMetadata } from "./simulation-metadata";
 import { Mock } from "vitest";
 import { patchEpanetLoader } from "src/__helpers__/epanet-loader";
 import { captureError, captureWarning } from "src/infra/error-tracking";
+import { InMemoryStorage } from "src/infra/storage";
 
 vi.mock("src/lib/worker", () => ({
   lib: {
@@ -318,6 +319,69 @@ describe("EPS simulation", () => {
     expect(progressUpdates[progressUpdates.length - 1].phase).toBe(
       "finalizing",
     );
+  });
+
+  describe("when the results cannot be saved", () => {
+    const aSimulableInp = () => {
+      const IDS = { R1: 1, J1: 2, P1: 3 } as const;
+      const hydraulicModel = HydraulicModelBuilder.with()
+        .aReservoir(IDS.R1, { head: 100 })
+        .aJunction(IDS.J1, { elevation: 0 })
+        .aPipe(IDS.P1, {
+          startNodeId: IDS.R1,
+          endNodeId: IDS.J1,
+          length: 100,
+          diameter: 100,
+          roughness: 100,
+        })
+        .build();
+      return buildInp(hydraulicModel, {
+        units: presets.LPS.units,
+        simulationSettings: defaultSimulationSettings,
+      });
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("reports a full disk apart from other storage failures", async () => {
+      vi.spyOn(InMemoryStorage.prototype, "save").mockRejectedValue(
+        new DOMException("Quota exceeded", "QuotaExceededError"),
+      );
+
+      const { status, errorKind } = await runSimulation(
+        aSimulableInp(),
+        "test-quota",
+      );
+
+      expect(status).toEqual("failure");
+      expect(errorKind).toEqual("quota");
+    });
+
+    it("reports any other failure as a storage failure", async () => {
+      vi.spyOn(InMemoryStorage.prototype, "save").mockRejectedValue(
+        new DOMException("Handle invalidated", "InvalidStateError"),
+      );
+
+      const { errorKind } = await runSimulation(
+        aSimulableInp(),
+        "test-storage",
+      );
+
+      expect(errorKind).toEqual("storage");
+    });
+
+    it("deletes what was partly saved", async () => {
+      vi.spyOn(InMemoryStorage.prototype, "save").mockRejectedValue(
+        new DOMException("Quota exceeded", "QuotaExceededError"),
+      );
+      const clearRun = vi.spyOn(InMemoryStorage.prototype, "clearRun");
+
+      await runSimulation(aSimulableInp(), "test-partial");
+
+      expect(clearRun).toHaveBeenCalled();
+    });
   });
 
   it("reports an out-of-memory failure as a warning with sizing context", async () => {

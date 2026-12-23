@@ -50,6 +50,14 @@ export type SimulationOutOfMemoryDialogState = {
 
 export type SimulationStorageErrorDialogState = {
   type: "simulationStorageError";
+  kind: "storage" | "quota";
+};
+
+export type SimulationStorageFullDialogState = {
+  type: "simulationStorageFull";
+  savedRunsBytes: number;
+  otherTabsBytes: number;
+  closingOtherTabsBytes: number;
 };
 
 export type WelcomeDialogState = {
@@ -423,6 +431,7 @@ export type DialogState =
   | SimulationReportDialogState
   | SimulationOutOfMemoryDialogState
   | SimulationStorageErrorDialogState
+  | SimulationStorageFullDialogState
   | WelcomeDialogState
   | InpIssuesDialogState
   | ConvertModelFailedDialogState

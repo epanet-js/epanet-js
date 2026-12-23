@@ -2221,7 +2221,8 @@ export type UserEvent =
     }
   | { name: "unexpectedError.seen" }
   | { name: "simulationOutOfMemory.seen" }
-  | { name: "simulationStorageError.seen" }
+  | { name: "simulationStorageError.seen"; kind: "storage" | "quota" }
+  | { name: "simulationStorage.freed"; savedRuns: boolean; otherTabs: boolean }
   | { name: "fitMapToNetworkExtent.clicked" }
   | {
       name: "controls.changed";

@@ -28,7 +28,7 @@ export type EPSSimulationResult = {
   report: string;
   metadata: ArrayBuffer;
   jsError?: string;
-  errorKind?: "oom" | "storage";
+  errorKind?: "oom" | "storage" | "quota";
   simulationStats?: { nodeCount: number; linkCount: number; stepCount: number };
 };
 
@@ -194,12 +194,14 @@ export const runSimulation = async (
       await store.save(NODE_LEAKAGE_KEY, missingDataAccumulator.nodeLeakage());
     } catch (error) {
       // The simulation succeeded; only persisting results to the store failed.
+      await store.clearRun().catch(() => {});
       return {
         status: "failure",
         report: curateReport(report),
         metadata: new ArrayBuffer(PROLOG_SIZE + EPILOG_SIZE),
         jsError: (error as Error).message,
-        errorKind: "storage",
+        errorKind:
+          (error as Error).name === "QuotaExceededError" ? "quota" : "storage",
         simulationStats: { nodeCount, linkCount, stepCount: timestepCount },
       };
     }

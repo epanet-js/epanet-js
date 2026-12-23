@@ -5,6 +5,8 @@ import {
   createTempFile,
   getAvailableStorageBytes,
   isOPFSAvailable,
+  listSimulationAppIds,
+  measureSimulationBytes,
 } from "./opfs-storage";
 
 describe("OPFSStorage", () => {
@@ -131,6 +133,25 @@ describe("OPFSStorage", () => {
       });
       expect(mockAccessHandle.write).toHaveBeenCalledWith(data);
       expect(mockAccessHandle.close).toHaveBeenCalled();
+    });
+
+    it("releases the file when the write fails", async () => {
+      const accessHandle = {
+        write: vi.fn(() => {
+          throw new DOMException("Quota exceeded", "QuotaExceededError");
+        }),
+        close: vi.fn(),
+      };
+      mockAppDir.getFileHandle.mockResolvedValue(
+        createMockFileHandle(new ArrayBuffer(0), accessHandle),
+      );
+
+      const storage = new OPFSStorage("test-app-id");
+      await expect(
+        storage.save("results.out", new Uint8Array([1]).buffer),
+      ).rejects.toThrow("Quota exceeded");
+
+      expect(accessHandle.close).toHaveBeenCalled();
     });
   });
 
@@ -419,6 +440,18 @@ describe("OPFSStorage", () => {
       ).resolves.not.toThrow();
     });
 
+    it("gives up quietly when the folders cannot be listed", async () => {
+      mockSimulationDir.keys.mockImplementation(async function* () {
+        yield await Promise.reject(
+          new DOMException("Handle invalidated", "InvalidStateError"),
+        );
+      });
+
+      await expect(
+        cleanupStaleOPFS("current-app", inUse()),
+      ).resolves.not.toThrow();
+    });
+
     it("keeps cleaning when one removal fails", async () => {
       mockTempDir.keys.mockReturnValue(
         toAsyncIterator(["failing-app", "other-app"]),
@@ -445,6 +478,74 @@ describe("OPFSStorage", () => {
         "unrelated-key",
       ]);
     });
+  });
+});
+
+describe("simulation folder inspection", () => {
+  type Entry = [string, { kind: "file" | "directory" }];
+  const aFile = (size: number) => ({
+    kind: "file" as const,
+    getFile: () => Promise.resolve({ size }),
+  });
+  const aDir = (entries: Record<string, unknown>) => ({
+    kind: "directory" as const,
+    getDirectoryHandle: (name: string) =>
+      name in entries
+        ? Promise.resolve(entries[name])
+        : Promise.reject(new DOMException("missing", "NotFoundError")),
+    entries: async function* () {
+      for (const entry of Object.entries(entries)) {
+        yield await Promise.resolve(entry as Entry);
+      }
+    },
+  });
+
+  const stubSimulationRoot = (simulationRoot: unknown) => {
+    vi.stubGlobal("navigator", {
+      storage: {
+        getDirectory: () =>
+          Promise.resolve(aDir({ "epanet-simulation": simulationRoot })),
+      },
+    });
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("adds up the sizes of every file under a folder", async () => {
+    stubSimulationRoot(
+      aDir({
+        "tab-a": aDir({
+          main: aDir({ "run-1": aDir({ "results.out": aFile(100) }) }),
+          "scenario-1": aDir({
+            "run-2": aDir({
+              "results.out": aFile(40),
+              "node_stats.bin": aFile(2),
+            }),
+          }),
+        }),
+      }),
+    );
+
+    expect(await measureSimulationBytes("tab-a")).toEqual(142);
+    expect(
+      await measureSimulationBytes("tab-a", "scenario-1", "run-2"),
+    ).toEqual(42);
+  });
+
+  it("measures a missing folder as empty", async () => {
+    stubSimulationRoot(aDir({}));
+
+    expect(await measureSimulationBytes("tab-a", "main", "run-1")).toEqual(0);
+  });
+
+  it("lists the folders of every tab", async () => {
+    stubSimulationRoot(
+      aDir({ "tab-a": aDir({}), "tab-b": aDir({}), "stray.bin": aFile(1) }),
+    );
+
+    expect(await listSimulationAppIds()).toEqual(["tab-a", "tab-b"]);
   });
 });
 

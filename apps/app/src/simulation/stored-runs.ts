@@ -22,10 +22,10 @@ export const openStoredRun = async (
   return { ...run, epsResultsReader: reader };
 };
 
-export const deleteUnreferencedRuns = (
+export const deleteUnreferencedRuns = async (
   holders: Iterable<SimulationHolder>,
   candidates: Iterable<SimulationRunLocation | undefined>,
-): void => {
+): Promise<void> => {
   const referenced = new Set<string>();
   for (const { simulation, simulationRuns } of holders) {
     const shown = runLocationOf(simulation);
@@ -34,17 +34,21 @@ export const deleteUnreferencedRuns = (
       referenced.add(run.runLocation.runId);
     }
   }
+  const deletions: Promise<void>[] = [];
   for (const location of candidates) {
     if (!location || referenced.has(location.runId)) continue;
     referenced.add(location.runId);
     const { appId, scenarioKey, runId } = location;
-    void new OPFSStorage(appId, scenarioKey, runId).clearRun().catch((error) =>
-      handleError(error, {
-        as: "Simulation run cleanup failed",
-        ignore: ["NotFoundError"],
-        warn: opfsUnavailableErrors,
-        onUnexpected: "capture",
-      }),
+    deletions.push(
+      new OPFSStorage(appId, scenarioKey, runId).clearRun().catch((error) =>
+        handleError(error, {
+          as: "Simulation run cleanup failed",
+          ignore: ["NotFoundError"],
+          warn: opfsUnavailableErrors,
+          onUnexpected: "capture",
+        }),
+      ),
     );
   }
+  await Promise.all(deletions);
 };

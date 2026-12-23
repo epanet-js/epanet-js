@@ -27,7 +27,7 @@ export const useDeleteBranch = () => {
         set(branchStateAtom, branchStates);
 
         if (!deleted) return;
-        deleteUnreferencedRuns(branchStates.values(), [
+        void deleteUnreferencedRuns(branchStates.values(), [
           runLocationOf(deleted.simulation),
           ...Array.from(
             deleted.simulationRuns.values(),

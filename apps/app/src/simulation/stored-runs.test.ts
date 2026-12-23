@@ -56,8 +56,8 @@ describe("deleteUnreferencedRuns", () => {
     deletedRunIds.length = 0;
   });
 
-  it("deletes a run no branch shows or stores", () => {
-    deleteUnreferencedRuns(
+  it("deletes a run no branch shows or stores", async () => {
+    await deleteUnreferencedRuns(
       [aBranch({ shown: "kept", stored: ["kept"] })],
       [locationOf("dropped")],
     );
@@ -65,8 +65,8 @@ describe("deleteUnreferencedRuns", () => {
     expect(deletedRunIds).toEqual(["dropped"]);
   });
 
-  it("keeps a run a branch still shows", () => {
-    deleteUnreferencedRuns(
+  it("keeps a run a branch still shows", async () => {
+    await deleteUnreferencedRuns(
       [aBranch({ shown: "outdated-fallback" })],
       [locationOf("outdated-fallback")],
     );
@@ -74,8 +74,8 @@ describe("deleteUnreferencedRuns", () => {
     expect(deletedRunIds).toEqual([]);
   });
 
-  it("keeps a run another branch still stores", () => {
-    deleteUnreferencedRuns(
+  it("keeps a run another branch still stores", async () => {
+    await deleteUnreferencedRuns(
       [
         { simulation: null, simulationRuns: emptySimulationRuns() },
         aBranch({ stored: ["inherited"] }),

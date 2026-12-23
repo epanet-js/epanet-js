@@ -52,6 +52,37 @@ export const dbPoolExists = async (id: string): Promise<boolean> => {
   }
 };
 
+export const measureDbPoolBytes = async (id: string): Promise<number> => {
+  if (!isOpfsAvailable()) {
+    return 0;
+  }
+
+  try {
+    const root = await navigator.storage.getDirectory();
+    const poolRoot = await root.getDirectoryHandle(SAHPOOL_ROOT_DIR);
+    return await directoryBytes(await poolRoot.getDirectoryHandle(id));
+  } catch {
+    return 0;
+  }
+};
+
+const directoryBytes = async (
+  dir: FileSystemDirectoryHandle,
+): Promise<number> => {
+  let total = 0;
+  for await (const [, handle] of (
+    dir as FileSystemDirectoryHandle & {
+      entries(): AsyncIterableIterator<[string, FileSystemHandle]>;
+    }
+  ).entries()) {
+    total +=
+      handle.kind === "file"
+        ? (await (handle as FileSystemFileHandle).getFile()).size
+        : await directoryBytes(handle as FileSystemDirectoryHandle);
+  }
+  return total;
+};
+
 const isOpfsAvailable = (): boolean =>
   typeof navigator !== "undefined" &&
   navigator.storage?.getDirectory !== undefined;

@@ -5,6 +5,8 @@ const getLockManager = (): LockManager | null =>
 
 const PROBE_LOCK_NAME = "epanet-session-probe";
 
+const heldByThisTab = new Set<string>();
+
 export const canDetectLiveSessions = async (): Promise<boolean> => {
   const locks = getLockManager();
   if (!locks) return false;
@@ -26,6 +28,7 @@ export const tryHoldSessionLock = (appId: string): Promise<boolean> =>
     if (!locks) return resolveClaimed(true);
     void locks
       .request(lockName(appId), { ifAvailable: true }, (lock) => {
+        if (lock !== null) heldByThisTab.add(appId);
         resolveClaimed(lock !== null);
         return lock === null ? undefined : new Promise(() => {});
       })
@@ -38,6 +41,7 @@ export const holdSessionLock = (appId: string): Promise<void> =>
     if (!locks) return resolveAcquired();
     void locks
       .request(lockName(appId), () => {
+        heldByThisTab.add(appId);
         resolveAcquired();
         return new Promise(() => {});
       })
@@ -55,5 +59,23 @@ export const isSessionAlive = async (appId: string): Promise<boolean> => {
     )) as boolean;
   } catch {
     return false;
+  }
+};
+
+export const otherLiveSessionIds = async (): Promise<string[]> => {
+  const locks = getLockManager();
+  if (!locks) return [];
+  try {
+    const { held = [] } = await locks.query();
+    const prefix = lockName("");
+    return held.flatMap(({ name }) => {
+      if (!name || !name.startsWith(prefix) || name === PROBE_LOCK_NAME) {
+        return [];
+      }
+      const appId = name.slice(prefix.length);
+      return heldByThisTab.has(appId) ? [] : [appId];
+    });
+  } catch {
+    return [];
   }
 };
