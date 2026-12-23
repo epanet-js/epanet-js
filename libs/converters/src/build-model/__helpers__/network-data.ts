@@ -100,6 +100,7 @@ export const aNetwork = (data: Partial<NetworkData> = {}): NetworkData => ({
   selectionSetGroups: [],
   selectionSets: [],
   customerPoints: [],
+  scripts: [],
   units: {},
   crs: { type: "unknown" },
   ...data,

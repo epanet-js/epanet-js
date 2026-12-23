@@ -154,6 +154,11 @@ export type SelectionSetData = {
   linkRefs: string[];
 };
 
+export type ScriptData = {
+  name: string;
+  script: string;
+};
+
 export type RuleOperator = "<" | "<=" | "=" | ">=" | ">" | "!=";
 
 export type RuleNodeQuantity = "pressure" | "head" | "level" | "demand";
@@ -300,6 +305,7 @@ export type NetworkData = {
   selectionSetGroups: SelectionSetGroupData[];
   selectionSets: SelectionSetData[];
   customerPoints: CustomerPointData[];
+  scripts: ScriptData[];
   pipeMaterials?: PipeMaterialData[];
   patternTimeStep?: number;
   simulationDuration?: number;
@@ -331,6 +337,7 @@ export const emptyNetworkData = (): NetworkData => ({
   selectionSetGroups: [],
   selectionSets: [],
   customerPoints: [],
+  scripts: [],
   units: {},
   crs: { type: "unknown" },
 });

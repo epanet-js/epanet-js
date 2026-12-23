@@ -10,7 +10,9 @@ import {
   type SourceModelOption,
 } from "@epanet-js/converters";
 import type { Projection } from "@epanet-js/projections";
+import { SCRIPT_API_VERSION } from "@epanet-js/scripting-docs";
 import { LngLatBoundsLike } from "mapbox-gl";
+import { nanoid } from "nanoid";
 import { defaultProjectSettings } from "@epanet-js/project-settings";
 import { useUnsavedChangesCheck } from "./check-unsaved-changes";
 import {
@@ -23,6 +25,7 @@ import {
 import { dialogAtom } from "src/state/dialog";
 import { inpFileInfoAtom, projectFileInfoAtom } from "src/state/file-system";
 import { markProjectUnsavedAtom } from "src/state/project-revision";
+import type { UserScript } from "src/state/scripts";
 import { captureError } from "src/infra/error-tracking";
 import { handleError } from "src/infra/errors";
 import { ConvertModelStarted, useUserTracking } from "src/infra/user-tracking";
@@ -159,6 +162,7 @@ const useConvertParserResult = () => {
         const started = await startNewProject({
           hydraulicModel,
           ...toCollections(selectionSetGroups, selectionSets),
+          scripts: toUserScripts(network.scripts),
           factories,
           projectSettings: {
             ...defaultProjectSettings,
@@ -424,6 +428,15 @@ const withSourceHydraulics = (
     timing,
   };
 };
+
+const toUserScripts = (scripts: NetworkData["scripts"]): UserScript[] =>
+  scripts.map(({ name, script }) => ({
+    id: nanoid(),
+    name,
+    source: script,
+    apiVersion: SCRIPT_API_VERSION,
+    updatedAt: Date.now(),
+  }));
 
 const toCollections = (
   builtGroups: BuildModelResult["selectionSetGroups"],

@@ -25,6 +25,7 @@ import {
   selectionSetGroupsAtom,
   selectionSetsAtom,
 } from "src/state/collections";
+import { userScriptsAtom } from "src/state/scripts";
 import type { SelectionSet, SelectionSetGroup } from "src/lib/collections";
 import { Store } from "src/state";
 import { dialogAtom } from "src/state/dialog";
@@ -250,6 +251,27 @@ describe("convertModel", () => {
 
     const saved = await fetchProject();
     expectGrouped(saved.selectionSetGroups, saved.selectionSets);
+  });
+
+  it("opens the project with the scripts the converter generated", async () => {
+    stubFileOpen();
+    stubConverter("synergi", {
+      network: aNetwork({ scripts: [{ name: "My script", script: "" }] }),
+      issues: [],
+    });
+    const store = setInitialState();
+
+    renderComponent({ store });
+    await triggerCommand();
+    await doFileSelection(aTestFile({ filename: "my-network.mdb" }));
+
+    await waitForNotLoading();
+
+    const scripts = store.get(userScriptsAtom);
+    expect(scripts).toMatchObject([{ name: "My script", source: "" }]);
+
+    const saved = await fetchProject();
+    expect(saved.scripts).toEqual(scripts);
   });
 
   it("opens the project with the custom attributes the converter parsed", async () => {
@@ -587,6 +609,7 @@ const aNetwork = (data: Partial<NetworkData> = {}): NetworkData => ({
   selectionSetGroups: [],
   selectionSets: [],
   customerPoints: [],
+  scripts: [],
   units: {},
   crs: { type: "unknown" },
   ...data,

@@ -32,6 +32,7 @@ export type {
   RuleNodeQuantity,
   RuleOperator,
   RulePremiseData,
+  ScriptData,
   SelectionSetData,
   SelectionSetGroupData,
   SourceCrs,
