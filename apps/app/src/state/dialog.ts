@@ -50,7 +50,6 @@ export type SimulationOutOfMemoryDialogState = {
 
 export type SimulationStorageErrorDialogState = {
   type: "simulationStorageError";
-  kind: "storage" | "quota";
 };
 
 export type SimulationStorageFullDialogState = {

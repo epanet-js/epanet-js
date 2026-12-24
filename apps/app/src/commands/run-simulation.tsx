@@ -55,7 +55,6 @@ export const useRunSimulation = () => {
   const isCheckingRef = useRef(false);
   const recordSimulationRun = useRecordSimulationRun();
   const isInpBufferOn = useFeatureFlag("FLAG_INP_BUFFER");
-  const isFreeSimulationSpaceOn = useFeatureFlag("FLAG_FREE_SIMULATION_SPACE");
 
   const runSimulation = useAtomCallback(
     useCallback(
@@ -119,7 +118,7 @@ export const useRunSimulation = () => {
           const runId = nanoid();
           const runQuality =
             simulationSettings.qualitySimulationType !== "none";
-          if (isFreeSimulationSpaceOn) await removeClosedTabsLeftovers();
+          await removeClosedTabsLeftovers();
           const { report, status, metadata, errorKind } =
             await runSimulationWorker(
               inp,
@@ -148,7 +147,7 @@ export const useRunSimulation = () => {
           const duration = end - start;
 
           if (isMissing) {
-            setDialogState({ type: "simulationStorageError", kind: "storage" });
+            setDialogState({ type: "simulationStorageError" });
             return;
           }
 
@@ -163,11 +162,7 @@ export const useRunSimulation = () => {
             return;
           }
 
-          if (
-            status === "failure" &&
-            errorKind === "quota" &&
-            isFreeSimulationSpaceOn
-          ) {
+          if (status === "failure" && errorKind === "quota") {
             setDialogState({
               type: "simulationStorageFull",
               ...(await measureFreeableSimulationSpace(get)),
@@ -175,11 +170,8 @@ export const useRunSimulation = () => {
             return;
           }
 
-          if (
-            status === "failure" &&
-            (errorKind === "storage" || errorKind === "quota")
-          ) {
-            setDialogState({ type: "simulationStorageError", kind: errorKind });
+          if (status === "failure" && errorKind === "storage") {
+            setDialogState({ type: "simulationStorageError" });
             return;
           }
 
@@ -329,7 +321,6 @@ export const useRunSimulation = () => {
         ensureFresh,
         recordSimulationRun,
         isInpBufferOn,
-        isFreeSimulationSpaceOn,
       ],
     ),
   );

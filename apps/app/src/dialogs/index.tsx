@@ -158,7 +158,7 @@ export const Dialogs = memo(function Dialogs() {
       if (dialog.type === "simulationStorageError") {
         userTracking.capture({
           name: "simulationStorageError.seen",
-          kind: dialog.kind,
+          kind: "storage",
         });
       }
       if (dialog.type === "simulationStorageFull") {
