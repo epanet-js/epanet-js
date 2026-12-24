@@ -1,5 +1,4 @@
 import { memberOf, propertyOf } from "../members";
-import type { FeatureScope } from "../features";
 import type { Member, SectionDef } from "../types";
 
 const network = memberOf("Network");
@@ -57,23 +56,19 @@ pattern.set({ label: "WEEKDAY" });`,
 const PATTERN_USERS =
   "a junction or customer point demand, a reservoir's head, a node's quality source, a pump's speed or energy price, or the simulation's global energy price names it";
 
-const deletePatternDescription = (ruleRemoval: string) =>
-  `A pattern is in use while ${PATTERN_USERS}, or a demand adjustment uses it in a pattern rule. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first. ${ruleRemoval} Its label is free again straight away. The deletion reaches the network with the other changes.`;
-
-const deletePattern = (member: Pick<Member, "description"> & FeatureScope) =>
-  network({
-    name: "deletePattern",
-    signature: "deletePattern(label: string): void",
-    summary:
-      "Deletes a pattern found by its label, ignoring case, when nothing uses it.",
-    ...member,
-    throws: [
-      "`TypeError` when no pattern has `label`, or the pattern is in use.",
-    ],
-    examples: [
-      {
-        title: "Delete every pattern nothing uses",
-        code: `for (const { label } of network.patterns) {
+const DELETE_PATTERN: Member = network({
+  name: "deletePattern",
+  signature: "deletePattern(label: string): void",
+  summary:
+    "Deletes a pattern found by its label, ignoring case, when nothing uses it.",
+  description: `A pattern is in use while ${PATTERN_USERS}, or a demand adjustment uses it in a pattern rule. Use is judged on the network as the script has changed it so far, so take the pattern off what uses it first. Remove a demand adjustment's rule for it, or a rule that replaces with it, with \`adjustment.deletePatternRule\` or \`adjustment.setPatternRule\` first. Its label is free again straight away. The deletion reaches the network with the other changes.`,
+  throws: [
+    "`TypeError` when no pattern has `label`, or the pattern is in use.",
+  ],
+  examples: [
+    {
+      title: "Delete every pattern nothing uses",
+      code: `for (const { label } of network.patterns) {
   try {
     network.deletePattern(label);
     console.log("deleted", label);
@@ -81,22 +76,8 @@ const deletePattern = (member: Pick<Member, "description"> & FeatureScope) =>
     console.log("kept", label, error.message);
   }
 }`,
-      },
-    ],
-  });
-
-const DELETE_PATTERN: Member = deletePattern({
-  replacedBy: "demandAdjustmentEdits",
-  description: deletePatternDescription(
-    "Scripts can't change demand adjustments, so a pattern rule has to be removed in the Demands dialog before the pattern can be deleted.",
-  ),
-});
-
-const DELETE_PATTERN_WITH_RULES: Member = deletePattern({
-  addedBy: "demandAdjustmentEdits",
-  description: deletePatternDescription(
-    "Remove a demand adjustment's rule for it, or a rule that replaces with it, with `adjustment.deletePatternRule` or `adjustment.setPatternRule` first.",
-  ),
+    },
+  ],
 });
 
 export const SECTION: SectionDef = {
@@ -123,6 +104,5 @@ export const SECTION: SectionDef = {
     ADD_PATTERN,
     SET_PATTERN,
     DELETE_PATTERN,
-    DELETE_PATTERN_WITH_RULES,
   ],
 };

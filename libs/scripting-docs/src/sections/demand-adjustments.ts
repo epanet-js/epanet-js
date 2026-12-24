@@ -22,18 +22,6 @@ export const SECTION: SectionDef = {
   types: [
     {
       name: "PatternRule",
-      replacedBy: "demandAdjustmentEdits",
-      definition: `interface PatternRule {
-  pattern: string | null;
-  factor: number;
-  appliedPattern: string | null;
-}`,
-      summary: PATTERN_RULE_SUMMARY,
-      description: PATTERN_RULE_DESCRIPTION,
-    },
-    {
-      name: "PatternRule",
-      addedBy: "demandAdjustmentEdits",
       definition: `interface PatternRule {
   pattern: string | null;
   factor: number;
@@ -53,7 +41,6 @@ export const SECTION: SectionDef = {
     }),
     network({
       name: "getDemandAdjustment",
-      addedBy: "demandAdjustmentEdits",
       signature: "getDemandAdjustment(label: string): DemandAdjustment | null",
       summary: "One demand adjustment by label, or `null`.",
       description: FOUND_BY_LABEL,
@@ -101,7 +88,6 @@ const base = await network.simulate();`,
     ),
     network({
       name: "addDemandAdjustment",
-      addedBy: "demandAdjustmentEdits",
       signature: `addDemandAdjustment(adjustment: {
   /** unique among the adjustments, whatever its case and surrounding spaces */
   label: string;
@@ -126,7 +112,6 @@ const results = await network.simulate();`,
     }),
     adjustment({
       name: "set",
-      addedBy: "demandAdjustmentEdits",
       signature: `set(changes: {
   /** unique among the adjustments, whatever its case and surrounding spaces */
   label?: string;
@@ -148,7 +133,6 @@ adjustment.set({ defaultFactor: adjustment.defaultFactor * 1.1 });`,
     }),
     adjustment({
       name: "setPatternRule",
-      addedBy: "demandAdjustmentEdits",
       signature: `setPatternRule(pattern: string | null, changes: {
   /** null: the rule follows defaultFactor */
   factor?: number | null;
@@ -172,7 +156,6 @@ adjustment.setPatternRule(null, { factor: 0.5, appliedPattern: "SUMMER" });`,
     }),
     adjustment({
       name: "deletePatternRule",
-      addedBy: "demandAdjustmentEdits",
       signature: "deletePatternRule(pattern: string | null): void",
       summary:
         "Removes the rule for the demands on `pattern`, or with no pattern for `null`, so they follow `defaultFactor` on their own pattern.",
@@ -183,7 +166,6 @@ adjustment.setPatternRule(null, { factor: 0.5, appliedPattern: "SUMMER" });`,
     }),
     network({
       name: "deleteDemandAdjustment",
-      addedBy: "demandAdjustmentEdits",
       signature: "deleteDemandAdjustment(label: string): void",
       summary: "Deletes the demand adjustment with this label.",
       description: `${FOUND_BY_LABEL} Deleting the active adjustment leaves none active, so runs use the base demands as they are. Its label is free again straight away. The deletion reaches the scenario when the script ends, with the other changes.`,
